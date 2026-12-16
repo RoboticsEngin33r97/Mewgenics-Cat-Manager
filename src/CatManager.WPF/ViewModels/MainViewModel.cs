@@ -1,0 +1,192 @@
+using System.Collections.ObjectModel;
+using CatManager.Core.Models;
+using CatManager.SaveParser.Discovery;
+using CatManager.WPF.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace CatManager.WPF.ViewModels;
+
+public sealed record SaveChoice(string Path, string Label);
+
+public sealed partial class MainViewModel : ObservableObject
+{
+    private readonly ColonyService _colony;
+    private readonly SettingsService _settings;
+    private readonly DialogService _dialogs;
+    private readonly SaveWatcher _watcher;
+    private readonly Dictionary<string, object> _pages;
+
+    public MainViewModel(ColonyService colony, SettingsService settings, DialogService dialogs, SaveWatcher watcher,
+        Portraits.PortraitService portraits, DashboardViewModel dashboard, CatDetailsViewModel details, SettingsViewModel settingsPage)
+    {
+        _colony = colony;
+        _settings = settings;
+        _dialogs = dialogs;
+        _watcher = watcher;
+        Details = details;
+        Registry = new RegistryViewModel(colony, settings, dialogs, portraits, OpenDetails);
+        details.NavigateRequested += (_, id) => OpenDetails(id);
+
+        _pages = new Dictionary<string, object>
+        {
+            ["dashboard"] = dashboard,
+            ["registry"] = Registry,
+            ["details"] = details,
+            ["tree"] = new PlaceholderViewModel("Family Tree", "Interactive individual and colony family trees are planned for Phase 4 (genealogy)."),
+            ["breeding"] = new PlaceholderViewModel("Breeding Planner", "Offspring inheritance probabilities are planned for Phase 5. Only mechanics with a stated source and confidence label will be shown."),
+            ["ranking"] = new PlaceholderViewModel("Pair Ranking", "Ranking of breeding pairs by configurable objectives is planned for Phase 6."),
+            ["genetics"] = new PlaceholderViewModel("Genetic Analysis", "Kinship, Wright's inbreeding coefficient and shared ancestors are planned for Phase 4."),
+            ["stats"] = new PlaceholderViewModel("Colony Statistics", "Charts and colony statistics are planned for Phase 6. The dashboard shows the basic counts already."),
+            ["settings"] = settingsPage,
+        };
+
+        NavItems =
+        [
+            new("dashboard", "Dashboard", "\uE80F", "Ctrl+1"),
+            new("registry", "Cat Registry", "\uE8FD", "Ctrl+2"),
+            new("details", "Cat Details", "\uE77B", "Ctrl+3"),
+            new("tree", "Family Tree", "\uE8D4", "Ctrl+4"),
+            new("breeding", "Breeding Planner", "\uE8C9", "Ctrl+5"),
+            new("ranking", "Pair Ranking", "\uE8CB", "Ctrl+6"),
+            new("genetics", "Genetic Analysis", "\uE9D9", "Ctrl+7"),
+            new("stats", "Colony Statistics", "\uE9D2", "Ctrl+8"),
+            new("settings", "Settings", "\uE713", "Ctrl+9"),
+        ];
+        SelectedNav = NavItems[0];
+
+        _colony.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ColonyService.SavePath) or nameof(ColonyService.Colony) or nameof(ColonyService.IsLoading) or nameof(ColonyService.LoadError))
+            {
+                OnPropertyChanged(nameof(IsLoading));
+                OnPropertyChanged(nameof(LoadError));
+                UpdateTitle();
+            }
+        };
+        _watcher.Changed += (_, _) => SaveChangedOnDisk = true;
+        UpdateTitle();
+    }
+
+    public IReadOnlyList<NavItem> NavItems { get; }
+    public RegistryViewModel Registry { get; }
+    public CatDetailsViewModel Details { get; }
+    public ObservableCollection<SaveChoice> DiscoveredSaves { get; } = [];
+
+    public bool IsLoading => _colony.IsLoading;
+    public string? LoadError => _colony.LoadError;
+
+    [ObservableProperty] public partial NavItem SelectedNav { get; set; }
+    [ObservableProperty] public partial object? CurrentPage { get; private set; }
+    [ObservableProperty] public partial string WindowTitle { get; private set; } = "Mewgenics Cat Manager";
+    [ObservableProperty] public partial string SaveText { get; private set; } = "";
+    [ObservableProperty] public partial bool SaveChangedOnDisk { get; private set; }
+    [ObservableProperty] public partial bool HasSave { get; private set; }
+
+    partial void OnSelectedNavChanged(NavItem value) => CurrentPage = _pages[value.Key];
+
+    /// <summary>On start: discover saves and reopen the last one (or the newest found).</summary>
+    public async Task InitializeAsync()
+    {
+        var report = await Task.Run(SaveLocator.Discover);
+        DiscoveredSaves.Clear();
+        foreach (var s in report.Saves)
+        {
+            DiscoveredSaves.Add(new SaveChoice(s.Path, $"{Path.GetFileName(s.Path)} – {s.AccountName ?? s.SteamId} ({s.LastWriteUtc.LocalDateTime:g})"));
+        }
+
+        var last = _settings.Current.LastSavePath;
+        var start = last is not null && File.Exists(last) ? last : report.Saves.FirstOrDefault(s => !s.IsTest)?.Path;
+        if (start is not null)
+        {
+            await LoadAsync(start);
+        }
+        else
+        {
+            SelectedNav = NavItems[0];
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenFile()
+    {
+        var dir = _colony.SavePath is { } p ? Path.GetDirectoryName(p) : (SaveLocator.SaveRoots() is { Count: > 0 } roots ? roots[0] : null);
+        if (_dialogs.PickSaveFile(dir) is { } file)
+        {
+            await LoadAsync(file);
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenDiscovered(SaveChoice? choice)
+    {
+        if (choice is not null)
+        {
+            await LoadAsync(choice.Path);
+        }
+    }
+
+    [RelayCommand]
+    private async Task Reload()
+    {
+        if (_colony.SavePath is { } path)
+        {
+            await LoadAsync(path);
+        }
+    }
+
+    [RelayCommand]
+    private void DismissReload() => SaveChangedOnDisk = false;
+
+    [RelayCommand]
+    private void Navigate(string? index)
+    {
+        if (int.TryParse(index, out var i) && i >= 1 && i <= NavItems.Count)
+        {
+            SelectedNav = NavItems[i - 1];
+        }
+    }
+
+    [RelayCommand]
+    private void FocusSearch()
+    {
+        SelectedNav = NavItems[1];
+        Registry.RequestSearchFocus();
+    }
+
+    private async Task LoadAsync(string path)
+    {
+        SaveChangedOnDisk = false;
+        var keepCat = Details.CurrentId;
+        if (await _colony.LoadAsync(path))
+        {
+            _watcher.Watch(path);
+            Details.Show(keepCat);
+            if (SelectedNav.Key == "settings")
+            {
+                SelectedNav = NavItems[0];
+            }
+        }
+    }
+
+    private void OpenDetails(CatId id)
+    {
+        Details.Show(id);
+        SelectedNav = NavItems[2];
+    }
+
+    private void UpdateTitle()
+    {
+        HasSave = _colony.Colony is not null;
+        if (_colony.Colony is { } c && _colony.SavePath is { } path)
+        {
+            SaveText = $"{Path.GetFileName(path)} · day {c.Snapshot.CurrentDay?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?"} · {c.Cats.Count} cats · read {c.Snapshot.ReadAtUtc.LocalDateTime:T}";
+            WindowTitle = $"Mewgenics Cat Manager – {Path.GetFileName(path)}";
+        }
+        else
+        {
+            SaveText = _colony.IsLoading ? "Loading…" : "No save loaded";
+            WindowTitle = "Mewgenics Cat Manager";
+        }
+    }
+}

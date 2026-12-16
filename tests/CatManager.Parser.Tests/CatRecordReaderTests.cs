@@ -35,7 +35,7 @@ public class CatRecordReaderTests
         Assert.Equal(38, cat.Stats.Heritable.Total);
 
         Assert.Equal(14, cat.Appearance.Parts.Count);
-        Assert.True(cat.Appearance[BodyPartSlot.LeftEar].IsMutation);
+        Assert.True(cat.Appearance[BodyPartSlot.LeftEar].IsMutationTableEntry);
         Assert.True(cat.Appearance[BodyPartSlot.Mouth].IsMissing);
         Assert.Equal("voice_a", cat.Appearance.Voice);
 

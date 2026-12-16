@@ -1,0 +1,283 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CatManager.Core.Colony;
+using CatManager.Core.Models;
+using CatManager.WPF.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace CatManager.WPF.ViewModels;
+
+public sealed record StatRow(string Name, int Base, int Levelling, int Injury, int Current)
+{
+    public string LevellingText => Levelling == 0 ? "" : Formatting.WithSign(Levelling);
+    public string InjuryText => Injury == 0 ? "" : Formatting.WithSign(Injury);
+}
+
+/// <summary>A named thing with an optional description (ability, passive, mutation, item).</summary>
+public sealed record TraitRow(string Name, string? Detail, string? Description, bool IsNegative = false, bool IsUnknown = false);
+
+public sealed record KeyValueRow(string Key, string Value);
+
+/// <summary>A link to another cat; <see cref="Id"/> null for pedigree-only ancestors without a record.</summary>
+public sealed record CatLink(CatId Id, string Label, bool HasRecord);
+
+public sealed partial class CatDetailsViewModel : ObservableObject
+{
+    private readonly ColonyService _colony;
+    private readonly Portraits.PortraitService _portraits;
+    private bool _loadingMetadata;
+
+    public CatDetailsViewModel(ColonyService colony, Portraits.PortraitService portraits)
+    {
+        _colony = colony;
+        _portraits = portraits;
+        _colony.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ColonyService.Colony))
+            {
+                Show(CurrentId);
+            }
+        };
+    }
+
+    public event EventHandler<CatId>? NavigateRequested;
+
+    [ObservableProperty] public partial CatId? CurrentId { get; private set; }
+    [ObservableProperty] public partial bool HasCat { get; private set; }
+    [ObservableProperty] public partial string Title { get; private set; } = "";
+    [ObservableProperty] public partial string Subtitle { get; private set; } = "";
+    [ObservableProperty] public partial string StatusText { get; private set; } = "";
+    [ObservableProperty] public partial CatStatus StatusKind { get; private set; }
+    [ObservableProperty] public partial string Note { get; set; } = "";
+    [ObservableProperty] public partial string TagsText { get; set; } = "";
+    [ObservableProperty] public partial bool IsFavorite { get; set; }
+    [ObservableProperty] public partial bool MetadataDirty { get; private set; }
+    [ObservableProperty] public partial System.Windows.Media.ImageSource? Picture { get; private set; }
+    [ObservableProperty] public partial string PictureStatus { get; private set; } = "";
+
+    public ObservableCollection<KeyValueRow> Facts { get; } = [];
+    public ObservableCollection<StatRow> Stats { get; } = [];
+    public ObservableCollection<TraitRow> Abilities { get; } = [];
+    public ObservableCollection<TraitRow> Passives { get; } = [];
+    public ObservableCollection<TraitRow> Disorders { get; } = [];
+    public ObservableCollection<TraitRow> Mutations { get; } = [];
+    public ObservableCollection<TraitRow> Equipment { get; } = [];
+    public ObservableCollection<KeyValueRow> Injuries { get; } = [];
+    public ObservableCollection<CatLink> Parents { get; } = [];
+    public ObservableCollection<CatLink> Children { get; } = [];
+    public ObservableCollection<CatLink> Siblings { get; } = [];
+    public ObservableCollection<KeyValueRow> Relationships { get; } = [];
+
+    public void Show(CatId? id)
+    {
+        CurrentId = id;
+        foreach (var c in new System.Collections.IList[] { Facts, Stats, Abilities, Passives, Disorders, Mutations, Equipment, Injuries, Parents, Children, Siblings, Relationships })
+        {
+            c.Clear();
+        }
+
+        var colony = _colony.Colony;
+        if (id is not { } catId || colony is null || !colony.Cats.TryGetValue(catId, out var cat))
+        {
+            HasCat = false;
+            Title = colony is null ? "No save loaded" : "Select a cat in the registry";
+            Subtitle = StatusText = "";
+            LoadMetadata(null);
+            return;
+        }
+
+        HasCat = true;
+        var r = cat.Record;
+        var catalog = colony.Catalog;
+        var className = catalog.ClassName(r.Collar) ?? r.Collar;
+        Title = r.Name;
+        Subtitle = $"{Formatting.SexGlyph(r.Sex)} {Formatting.Sex(r.Sex)} · {className} · Level {r.Level} · #{r.Id}";
+        StatusText = Formatting.Status(cat.Whereabouts) + (cat.Whereabouts.Room is { } room ? " – " + Formatting.Room(room) : "");
+        StatusKind = cat.Whereabouts.Status;
+
+        string Inv(IFormattable v, string f = "") => v.ToString(f, CultureInfo.InvariantCulture);
+        Facts.Add(new("Generation", cat.Generation is { } g ? Inv(g) : "unknown (no pedigree entry)"));
+        Facts.Add(new("Pedigree depth", cat.PedigreeDepth is { } d ? $"{d} generation(s) recorded" : "unknown"));
+        Facts.Add(new("Age", cat.AgeDays is { } age ? $"{age} days (born day {r.Birthday})" : $"born day {r.Birthday}"));
+        Facts.Add(new("Life stage", r.Lifestage.ToString()));
+        Facts.Add(new("HP", r.Campaign.Hp is { } hp ? Inv(hp) : "not set"));
+        Facts.Add(new("Inbreeding (game COI)", $"{Formatting.Percent(r.CoefficientOfInbreeding)} – {Descriptors.Label(Descriptors.Inbreeding(r.CoefficientOfInbreeding))}"));
+        Facts.Add(new("Orientation", $"{Descriptors.OrientationOf(r.Personality.Sexuality)} ({Inv(r.Personality.Sexuality, "0.00")})"));
+        Facts.Add(new("Libido", Inv(r.Personality.Libido, "0.00")));
+        Facts.Add(new("Aggression", Inv(r.Personality.Aggression, "0.00")));
+        Facts.Add(new("Fertility", Inv(r.Personality.Fertility, "0.00")));
+        if (r.DeathdayHouse is { } dd)
+        {
+            Facts.Add(new("Died", $"day {dd}"));
+        }
+
+        Facts.Add(new("Voice", $"{r.Appearance.Voice} (pitch {Inv(r.Appearance.VoicePitch, "0.00")})"));
+
+        var h = r.Stats.Heritable;
+        foreach (var k in Enum.GetValues<StatKind>())
+        {
+            Stats.Add(new StatRow(Formatting.StatShort(k), h[k], r.Stats.Levelling[k], r.Stats.Injuries[k], r.Stats.Current[k]));
+        }
+
+        Stats.Add(new StatRow("Total", h.Total, r.Stats.Levelling.Total, r.Stats.Injuries.Total, r.Stats.Current.Total));
+
+        foreach (var a in cat.ActiveAbilities)
+        {
+            var info = catalog.Ability(a);
+            Abilities.Add(new TraitRow(info?.Name ?? a, info?.Name is null ? null : a, info?.Description, IsUnknown: info is null && catalog.IsAvailable));
+        }
+
+        foreach (var a in r.Abilities.Basic.Where(a => !CatAbilities.IsEmpty(a)))
+        {
+            var info = catalog.Ability(a);
+            Abilities.Add(new TraitRow((info?.Name ?? a) + " (basic)", a, info?.Description));
+        }
+
+        foreach (var p in cat.Passives)
+        {
+            var info = catalog.Passive(p.Id);
+            Passives.Add(new TraitRow(info?.Name ?? p.Id, $"{p.Id}, level {p.Level}", info?.Describe(p.Level), info?.IsDisorder == true));
+        }
+
+        foreach (var p in cat.Disorders)
+        {
+            var info = catalog.Passive(p.Id);
+            Disorders.Add(new TraitRow(info?.Name ?? p.Id, $"{p.Id}, level {p.Level}", info?.Describe(p.Level), IsNegative: true));
+        }
+
+        foreach (var m in cat.Mutations)
+        {
+            var mods = m.Info?.StatModifiers is { Count: > 0 } sm
+                ? " · " + string.Join(", ", sm.Select(kv => $"{Formatting.StatShort(kv.Key)} {Formatting.WithSign(kv.Value)}"))
+                : "";
+            var kind = m.IsBirthDefect switch { true => "Birth defect", false => "Mutation", null => "Mutation table entry" };
+            Mutations.Add(new TraitRow($"{m.Part}: {m.Info?.Label ?? "#" + Inv(m.Index)}", $"{kind} · {m.Group} {m.Index}{mods}", m.Info?.Description,
+                IsNegative: m.IsBirthDefect == true, IsUnknown: m.Info is null));
+        }
+
+        foreach (var e in r.Equipment)
+        {
+            if (e.Item is { } item)
+            {
+                var info = catalog.Item(item.Id);
+                Equipment.Add(new TraitRow($"{e.Slot}: {info?.Name ?? item.Id}", $"uses left {item.UsesLeft}", info?.Description));
+            }
+        }
+
+        for (var i = 0; i < r.Injuries.Counts.Count; i++)
+        {
+            if (r.Injuries.Counts[i] > 0)
+            {
+                Injuries.Add(new(CatInjuries.Names[i].Replace('_', ' '), Inv(r.Injuries.Counts[i])));
+            }
+        }
+
+        CatLink Link(CatId other) => colony.Cats.TryGetValue(other, out var o)
+            ? new CatLink(other, $"{o.Name} (#{other}, {Formatting.StatusShort(o.Whereabouts.Status)})", true)
+            : new CatLink(other, $"#{other} (no record in save)", false);
+
+        if (!cat.ParentageKnown)
+        {
+            Parents.Add(new CatLink(default, "Parentage not recorded in the save", false));
+        }
+        else if (cat.Parents.Count == 0)
+        {
+            Parents.Add(new CatLink(default, "Founder (no parents)", false));
+        }
+
+        foreach (var p in cat.Parents)
+        {
+            Parents.Add(Link(p));
+        }
+
+        foreach (var c in cat.Children.Distinct().Order())
+        {
+            Children.Add(Link(c));
+        }
+
+        foreach (var s in colony.Graph.SiblingsOf(catId).Order())
+        {
+            Siblings.Add(Link(s));
+        }
+
+        if (r.Personality.Lover is { } lover)
+        {
+            Relationships.Add(new("Lover", $"{Link(lover).Label}, affinity {Inv(r.Personality.LoverAffinity, "0.00")}"));
+        }
+
+        if (r.Personality.Rival is { } rival)
+        {
+            Relationships.Add(new("Rival", $"{Link(rival).Label}, affinity {Inv(r.Personality.RivalAffinity, "0.00")}"));
+        }
+
+        LoadMetadata(catId);
+        _ = LoadPictureAsync(catId, r.Appearance);
+    }
+
+    private async Task LoadPictureAsync(CatId id, CatAppearance appearance)
+    {
+        Picture = null;
+        PictureStatus = "Drawing…";
+        var image = await _portraits.GetAsync(appearance, wholeBody: true);
+        if (CurrentId != id)
+        {
+            return;
+        }
+
+        Picture = image;
+        PictureStatus = image is not null ? "" : _portraits.UnavailableReason ?? "This cat could not be drawn.";
+    }
+
+    private void LoadMetadata(CatId? id)
+    {
+        _loadingMetadata = true;
+        var m = id is { } i ? _colony.MetadataOf(i) : null;
+        Note = m?.Note ?? "";
+        TagsText = m is null ? "" : string.Join(", ", m.Tags);
+        IsFavorite = m?.IsFavorite ?? false;
+        MetadataDirty = false;
+        _loadingMetadata = false;
+    }
+
+    partial void OnNoteChanged(string value) => MarkDirty();
+    partial void OnTagsTextChanged(string value) => MarkDirty();
+
+    partial void OnIsFavoriteChanged(bool value)
+    {
+        if (!_loadingMetadata)
+        {
+            _ = SaveMetadata();
+        }
+    }
+
+    private void MarkDirty()
+    {
+        if (!_loadingMetadata)
+        {
+            MetadataDirty = true;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveMetadata()
+    {
+        if (CurrentId is not { } id || !HasCat)
+        {
+            return;
+        }
+
+        var tags = TagsText.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        await _colony.UpdateMetadataAsync(_colony.MetadataOf(id) with { Note = Note, Tags = tags, IsFavorite = IsFavorite });
+        MetadataDirty = false;
+    }
+
+    [RelayCommand]
+    private void Navigate(CatLink? link)
+    {
+        if (link is { HasRecord: true })
+        {
+            NavigateRequested?.Invoke(this, link.Id);
+        }
+    }
+}

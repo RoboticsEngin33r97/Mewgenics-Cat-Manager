@@ -1,0 +1,5 @@
+# WPF app: view models and services are created by DI/XAML, and are not a public API.
+[*.cs]
+dotnet_diagnostic.CA1515.severity = none
+dotnet_diagnostic.CA1812.severity = none
+dotnet_diagnostic.CA1822.severity = suggestion

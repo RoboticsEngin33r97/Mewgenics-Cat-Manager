@@ -2,6 +2,45 @@
 
 ## Unreleased
 
+### Cat pictures (2026-12-16)
+
+Added
+- Pictures of your own cats, drawn from the game's Flash art in your installation at run time (`swfs/catparts.swf`, `swfs/familytree.swf`, `textures/palette.png` inside `resources.gpak`). Nothing is extracted, bundled or written to disk.
+- `CatManager.GameData`: SWF reader (shapes, sprites, bitmaps, symbols) and `CatArtComposer`, which builds the head (ears, eyes, eyebrows, mouth, fur texture) and the whole cat (body, tail, legs, arms on the family-tree pose) from the parts, fur texture and palette stored for each cat. Mutated parts, birth defects and special sets use the same part frames, so they are drawn as the game draws them.
+- WPF: the registry shows each cat's face in the Name column; the details view shows the whole cat (240 × 240, vector, scales without blur). Pictures load in the background; the neutral icon stays until a picture is ready or when the game is not installed (the details view then says why).
+- `catmanager-diag catart <save>`: checks that every cat can be composed.
+- 10 tests (synthetic SWF and PNG; one draws all cats of the supplied save from the installed game). 88 tests in total.
+
+Verified
+- All 59 cats of the supplied save are drawn (face and whole body), checked visually on a contact sheet and in the app (registry and Lady Oscar's details). Composing all 59 takes about 0.2 s after the art has loaded (about 30 ms).
+
+Known limitations
+- The pose is the static family-tree pose; no animation, equipment, scars or collar colour.
+- Colours follow MewTree's palette shader (grey → palette entry); small differences from the game's own shader are possible.
+
+### Phase 3 – Core application (2026-12-16)
+
+Added
+- `CatManager.GameData`: reads names and descriptions from the user's `resources.gpak` at run time (gpak index, GON parser ported from MewTree, localisation CSV with language choice and markup/placeholder cleaning). Catalog of 3076 abilities, 511 passives, 1134 items and 760 mutation entries on game 1.1, loaded in about 0.3 s. Variants are named "<base>+"; mutation names come from the GON comments; birth defects from the `birth_defect` tag and missing parts (-2).
+- Core: `PedigreeGraph` (recorded parentage only, including ancestors without a cat record; generation, ancestors, descendants, siblings, pedigree depth; cycle-safe), `ColonyModel`/`CatOverview`, `CatFilterCriteria` + `CatFilter` (name, class, sex, status, generation, per-stat and total minimums, inbreeding range, mutations, disorders, abilities, passives, parent/child/ancestor/descendant, favourites, tags), inbreeding labels.
+- `CatManager.Infrastructure`: SQLite store for notes, tags and favourites per campaign; JSON settings (theme, last save, gpak path, text language, hidden columns, filter presets); file logging.
+- `CatManager.WPF`: main window with the nine sections (Family Tree, Breeding Planner, Pair Ranking, Genetic Analysis and Colony Statistics are placeholders that say which phase brings them), dark Fluent theme by default with a light option, automatic save discovery and reopening, open dialog, reload, a banner when the save changes on disk, dashboard with counts and parser messages, cat registry (virtualised, sortable, filterable, saved presets, show/hide columns, colour-coded stats and status, neutral portrait icon), cat details (stats split into base / level-up / injury, abilities, passives, disorders, mutations and equipment with game descriptions, family links, lover/rival, notes, tags, favourite). Shortcuts: Ctrl+O, F5, Ctrl+F, Ctrl+1–9, Enter, Space.
+- `catmanager-diag gamedata`.
+- 37 new tests (`CatManager.Tests`); 78 in total.
+
+Changed
+- `BodyPart.IsMutation` renamed to `IsMutationTableEntry`: an index of 300 or more also covers birth defects (700+) and special sets (900), which only game data can tell apart.
+
+Verified
+- The app loads the supplied campaign (59 cats, 0 issues) and shows registry, search and details correctly (checked by screenshots). Values shown for cat 23 match the parser tests.
+
+Known limitations
+- The reload banner was not exercised against a live game save (it needs the game to write the file).
+- Without game data (no installation found), mutation entries that are not missing parts cannot be classified and the Defects column shows "?".
+- Generation is computed from recorded parents (founders = 0); the game does not store a generation number.
+- Inbreeding shown is the coefficient the game stored for each cat; our own Wright calculation arrives in Phase 4.
+- UI text is English, like the game data shown next to it.
+
 ### Phase 2 – Save parser (2026-12-16)
 
 Added

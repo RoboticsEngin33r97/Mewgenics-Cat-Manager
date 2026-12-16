@@ -3,7 +3,17 @@
 Unofficial Windows companion for Mewgenics: read your save, browse every cat, family trees and breeding analysis.
 It never modifies the game's save.
 
-Status: **Phase 2 (save parser) done.** See `docs/CHANGELOG.md`.
+Status: **Phase 3 (core application: registry and cat details) done.** Family tree, breeding and statistics follow in later phases. See `docs/CHANGELOG.md`.
+
+## Run
+
+```
+dotnet run --project src/CatManager.WPF
+```
+
+The app finds your Steam saves and opens the most recent one (or use Ctrl+O). Names and descriptions come from
+`resources.gpak` in your Mewgenics installation. Your notes, tags, favourites and settings are stored in
+`%LOCALAPPDATA%\MewgenicsCatManager`.
 
 ## Build and test
 
@@ -22,6 +32,7 @@ Tests in `RealSaveTests` use save files in `saves/` (not committed) and are skip
 dotnet run --project src/CatManager.DiagnosticCli -- list
 dotnet run --project src/CatManager.DiagnosticCli -- summary <path-to.sav>
 dotnet run --project src/CatManager.DiagnosticCli -- export <path-to.sav> --out out/cats.json
+dotnet run --project src/CatManager.DiagnosticCli -- gamedata [path-to-resources.gpak]
 ```
 
 ## Documentation

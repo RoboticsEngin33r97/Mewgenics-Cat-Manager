@@ -1,0 +1,60 @@
+using CatManager.Infrastructure;
+using CatManager.WPF.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace CatManager.WPF.ViewModels;
+
+public sealed partial class SettingsViewModel : ObservableObject
+{
+    private readonly SettingsService _settings;
+    private readonly DialogService _dialogs;
+    private readonly GameCatalogService _catalogs;
+
+    public SettingsViewModel(SettingsService settings, DialogService dialogs, GameCatalogService catalogs)
+    {
+        _settings = settings;
+        _dialogs = dialogs;
+        _catalogs = catalogs;
+        var s = settings.Current;
+        IsDarkTheme = s.Theme == AppTheme.Dark;
+        GamePackagePath = s.GamePackagePath ?? "";
+        Language = s.GameTextLanguage;
+    }
+
+    public IReadOnlyList<string> Languages { get; } = ["en", "de", "fr", "sp", "it", "pt-br", "ru", "ko", "ja", "zh-cn"];
+
+    public string DataDirectory => AppPaths.DataDirectory;
+
+    public string DetectedPackage => _catalogs.PackagePath ?? "(not found yet)";
+
+    [ObservableProperty] public partial bool IsDarkTheme { get; set; }
+    [ObservableProperty] public partial string GamePackagePath { get; set; }
+    [ObservableProperty] public partial string Language { get; set; }
+    [ObservableProperty] public partial string? Message { get; private set; }
+
+    partial void OnIsDarkThemeChanged(bool value) => _settings.Update(s => s with { Theme = value ? AppTheme.Dark : AppTheme.Light });
+
+    partial void OnLanguageChanged(string value)
+    {
+        _settings.Update(s => s with { GameTextLanguage = value });
+        Message = "Reload the save (F5) to apply the new game-text language.";
+    }
+
+    [RelayCommand]
+    private void BrowseGamePackage()
+    {
+        if (_dialogs.PickGamePackage() is { } p)
+        {
+            GamePackagePath = p;
+            ApplyGamePackage();
+        }
+    }
+
+    [RelayCommand]
+    private void ApplyGamePackage()
+    {
+        _settings.Update(s => s with { GamePackagePath = string.IsNullOrWhiteSpace(GamePackagePath) ? null : GamePackagePath.Trim() });
+        Message = "Reload the save (F5) to apply the game data path.";
+    }
+}

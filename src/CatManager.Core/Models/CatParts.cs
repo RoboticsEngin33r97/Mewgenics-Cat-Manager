@@ -1,8 +1,10 @@
 namespace CatManager.Core.Models;
 
 /// <summary>
-/// One body part as stored (5 × s32). Part index semantics (from game data and MewTree):
-/// values ≥ 300 are mutations, -2 is a missing part (birth defect), other values are ordinary parts.
+/// One body part as stored (5 × s32). Part index semantics (game data files data/mutations/*.gon):
+/// indices below 300 are ordinary parts; 300 and above are entries of the mutation tables, which hold
+/// mutations, birth defects (700+, tagged birth_defect) and special sets (900); -2 is a missing part.
+/// Which of these an index is can only be told with the game data (IGameCatalog).
 /// Field names after <see cref="PartIndex"/> are not yet verified.
 /// </summary>
 public sealed record BodyPart(BodyPartSlot Slot, int PartIndex, int TextureIndex, int ScarIndex, int Unknown1, int Unknown2)
@@ -10,7 +12,7 @@ public sealed record BodyPart(BodyPartSlot Slot, int PartIndex, int TextureIndex
     public const int MutationThreshold = 300;
     public const int MissingPartIndex = -2;
 
-    public bool IsMutation => PartIndex >= MutationThreshold;
+    public bool IsMutationTableEntry => PartIndex >= MutationThreshold || IsMissing;
     public bool IsMissing => PartIndex == MissingPartIndex;
 }
 

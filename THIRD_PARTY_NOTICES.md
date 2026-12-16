@@ -7,7 +7,9 @@ No game assets, art, fonts or texts are included in this repository; they are re
 
 ### MewTree
 https://github.com/TotSamiyMorzh/mewgenics-mewtree — used for: Steam/save discovery (`SaveLocator`), the house_state and
-pedigree layouts, status flag meanings.
+pedigree layouts, status flag meanings, the resources.gpak index layout and the GON parser (`GonParser`), and the
+cat picture renderer (`src/catface.py`: SWF shape/sprite/bitmap parsing, palette.png reading, the palette shader and how
+the head and family-tree rig are assembled), ported to C# in `CatManager.GameData/Swf` and `CatArt`.
 
 ```
 MIT License
@@ -60,7 +62,8 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 |---|---|
 | K4os.Compression.LZ4 | MIT |
 | Microsoft.Data.Sqlite (with SQLitePCLRaw / SQLite) | MIT / Apache-2.0 / public domain |
-| Microsoft.Extensions.Logging.* | MIT |
+| Microsoft.Extensions.Logging.*, Microsoft.Extensions.DependencyInjection | MIT |
+| CommunityToolkit.Mvvm | MIT |
 | xunit, Microsoft.NET.Test.Sdk, coverlet.collector | Apache-2.0 / MIT |
 
 ## Consulted but not used as code

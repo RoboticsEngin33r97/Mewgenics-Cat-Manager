@@ -1,0 +1,227 @@
+<UserControl x:Class="CatManager.WPF.Views.RegistryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:RegistryViewModel}">
+    <UserControl.Resources>
+        <Style x:Key="StatCell" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource StatBrush}, ConverterParameter=x}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="TextCell" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="NumCell" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="16,4,16,12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="270" />
+            <ColumnDefinition Width="6" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Filter panel -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+            <StackPanel>
+                <TextBlock Text="Search" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
+                <TextBox x:Name="SearchBox" Text="{Binding NameText, UpdateSourceTrigger=PropertyChanged, Delay=200}" ToolTip="Name contains (Ctrl+F)" />
+
+                <TextBlock Text="Preset" Style="{StaticResource FilterLabel}" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="&#xE74D;" FontFamily="{StaticResource IconFont}" ToolTip="Delete preset" Command="{Binding DeletePresetCommand}" Margin="4,0,0,0" />
+                    <Button DockPanel.Dock="Right" Content="&#xE74E;" FontFamily="{StaticResource IconFont}" ToolTip="Save current filters as a preset" Command="{Binding SavePresetCommand}" Margin="4,0,0,0" />
+                    <ComboBox ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}" DisplayMemberPath="Name" />
+                </DockPanel>
+                <Button Content="Clear all filters" Command="{Binding ClearFiltersCommand}" Margin="0,8,0,0" HorizontalAlignment="Stretch" />
+
+                <Expander Header="Class, sex, status" IsExpanded="True" Margin="0,10,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Class" Style="{StaticResource FilterLabel}" />
+                        <ItemsControl ItemsSource="{Binding ClassOptions}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}" MinWidth="110" /></DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Sex" Style="{StaticResource FilterLabel}" />
+                        <ItemsControl ItemsSource="{Binding SexOptions}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}" MinWidth="110" /></DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Status" Style="{StaticResource FilterLabel}" />
+                        <ItemsControl ItemsSource="{Binding StatusOptions}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}" MinWidth="110" /></DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Generation (min – max)" Style="{StaticResource FilterLabel}" />
+                        <UniformGrid Columns="2">
+                    <TextBox Text="{Binding MinGeneration, TargetNullValue='', UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="Minimum generation" Margin="0,0,4,4" />
+                    <TextBox Text="{Binding MaxGeneration, TargetNullValue='', UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="Maximum generation" Margin="0,0,4,4" />
+                        </UniformGrid>
+                    </StackPanel>
+                </Expander>
+
+                <Expander Header="Base stats (minimum)" Margin="0,6,0,0">
+                    <StackPanel>
+                        <UniformGrid Columns="4" Margin="0,6,0,0">
+                            <TextBlock Text="STR" Style="{StaticResource FilterLabel}" /><TextBlock Text="DEX" Style="{StaticResource FilterLabel}" />
+                            <TextBlock Text="CON" Style="{StaticResource FilterLabel}" /><TextBlock Text="INT" Style="{StaticResource FilterLabel}" />
+                    <TextBox Text="{Binding MinStr, TargetNullValue='', UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="Minimum base Strength" Margin="0,0,4,4" />
+                    <TextBox Text="{Binding MinDex, TargetNullValue='', UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="Minimum base Dexterity" Margin="0,0,4,4" />
+                    <TextBox Text="{Binding MinCon, TargetNullValue='', UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="Minimum base Constitution" Margin="0,0,4,4" />
+                    <TextBox Text="{Binding MinInt, TargetNullValue='', UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="Minimum base Intelligence" Margin="0,0,4,4" />
+                            <TextBlock Text="SPD" Style="{StaticResource FilterLabel}" /><TextBlock Text="CHA" Style="{StaticResource FilterLabel}" />
+                            <TextBlock Text="LCK" Style="{StaticResource FilterLabel}" /><TextBlock Text="Total" Style="{StaticResource FilterLabel}" />
+                    <TextBox Text="{Binding MinSpd, TargetNullValue='', UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="Minimum base Speed" Margin="0,0,4,4" />
+                    <TextBox Text="{Binding MinCha, TargetNullValue='', UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="Minimum base Charisma" Margin="0,0,4,4" />
+                    <TextBox Text="{Binding MinLck, TargetNullValue='', UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="Minimum base Luck" Margin="0,0,4,4" />
+                    <TextBox Text="{Binding MinTotal, TargetNullValue='', UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="Minimum total of the seven base stats" Margin="0,0,4,4" />
+                        </UniformGrid>
+                    </StackPanel>
+                </Expander>
+
+                <Expander Header="Genetics and traits" Margin="0,6,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Inbreeding % (min – max)" Style="{StaticResource FilterLabel}" />
+                        <UniformGrid Columns="2">
+                    <TextBox Text="{Binding MinInbreedingPercent, TargetNullValue='', UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="Minimum coefficient of inbreeding, in percent" Margin="0,0,4,4" />
+                    <TextBox Text="{Binding MaxInbreedingPercent, TargetNullValue='', UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="Maximum coefficient of inbreeding, in percent" Margin="0,0,4,4" />
+                        </UniformGrid>
+                        <UniformGrid Columns="2">
+                            <TextBlock Text="Has mutation" Style="{StaticResource FilterLabel}" />
+                            <TextBlock Text="Has disorder" Style="{StaticResource FilterLabel}" />
+                            <ComboBox ItemsSource="{x:Static vm:RegistryViewModel.TriStates}" SelectedItem="{Binding MutationChoice}" DisplayMemberPath="Label" Margin="0,0,4,0" />
+                            <ComboBox ItemsSource="{x:Static vm:RegistryViewModel.TriStates}" SelectedItem="{Binding DisorderChoice}" DisplayMemberPath="Label" Margin="0,0,4,0" />
+                        </UniformGrid>
+                        <TextBlock Text="Mutation name contains" Style="{StaticResource FilterLabel}" />
+                        <TextBox Text="{Binding MutationText, UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="Needs game data from your installation" />
+                        <TextBlock Text="Disorder contains" Style="{StaticResource FilterLabel}" />
+                        <TextBox Text="{Binding DisorderText, UpdateSourceTrigger=PropertyChanged, Delay=300}" />
+                        <TextBlock Text="Active ability contains" Style="{StaticResource FilterLabel}" />
+                        <TextBox Text="{Binding AbilityText, UpdateSourceTrigger=PropertyChanged, Delay=300}" />
+                        <TextBlock Text="Passive contains" Style="{StaticResource FilterLabel}" />
+                        <TextBox Text="{Binding PassiveText, UpdateSourceTrigger=PropertyChanged, Delay=300}" />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Header="Family" Margin="0,6,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Relation" Style="{StaticResource FilterLabel}" />
+                        <ComboBox ItemsSource="{Binding RelationKinds}" SelectedItem="{Binding RelationKindChoice}" DisplayMemberPath="Label" />
+                        <ComboBox ItemsSource="{Binding CatChoices}" SelectedItem="{Binding RelationCat}" DisplayMemberPath="Label" Margin="0,4,0,0"
+                                  IsEditable="True" IsTextSearchEnabled="True" ToolTip="The cat whose relatives are shown" />
+                        <TextBlock Text="Uses recorded parentage only." Style="{StaticResource Muted}" FontSize="11" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Header="Your notes" Margin="0,6,0,0">
+                    <StackPanel>
+                        <CheckBox Content="Favourites only" IsChecked="{Binding FavoritesOnly}" Margin="0,6,0,0" />
+                        <TextBlock Text="Tag" Style="{StaticResource FilterLabel}" />
+                        <ComboBox ItemsSource="{Binding KnownTags}" Text="{Binding TagText, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Header="Columns" Margin="0,6,0,0">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding Columns}" Margin="0,6,0,0">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{Binding Header}" IsChecked="{Binding IsVisible}" MinWidth="110" /></DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Show all columns" Command="{Binding ShowAllColumnsCommand}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+
+        <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
+
+        <DockPanel Grid.Column="2">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}" VerticalAlignment="Center"
+                           Text="Double-click or Enter: details · Space: favourite" />
+                <TextBlock Text="{Binding ShownText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
+            <DataGrid x:Name="Grid" ItemsSource="{Binding RowsView}" SelectedItem="{Binding SelectedRow}"
+                      AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="True" CanUserReorderColumns="True"
+                      CanUserResizeColumns="True" SelectionMode="Single" SelectionUnit="FullRow"
+                      EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeight="38" LoadingRow="OnLoadingRow">
+                <DataGrid.InputBindings>
+                    <MouseBinding Gesture="LeftDoubleClick" Command="{Binding OpenDetailsCommand}" CommandParameter="{Binding SelectedItem, ElementName=Grid}" />
+                    <KeyBinding Key="Return" Command="{Binding OpenDetailsCommand}" CommandParameter="{Binding SelectedItem, ElementName=Grid}" />
+                    <KeyBinding Key="Space" Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedItem, ElementName=Grid}" />
+                </DataGrid.InputBindings>
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="★" SortMemberPath="IsFavorite" Width="34">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="★" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gold"
+                                           Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="ID" Binding="{Binding Id}" SortMemberPath="Id" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
+                    <DataGridTemplateColumn Header="Name" SortMemberPath="Name" Width="170">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Grid Width="30" Height="30" Margin="2,0,8,0">
+                                        <Border CornerRadius="15" Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                                Visibility="{Binding Portrait, Converter={x:Static vm:Ui.NullToVisible}}">
+                                            <Path Data="{StaticResource CatGlyph}" Fill="{Binding StatusKind, Converter={StaticResource StatusBrush}}" Width="14" Height="14" Stretch="Uniform" />
+                                        </Border>
+                                        <Image Source="{Binding Portrait}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Class" Binding="{Binding ClassName}" SortMemberPath="ClassName" Width="Auto" MinWidth="40" ElementStyle="{StaticResource TextCell}" />
+                    <DataGridTextColumn Header="Gen" Binding="{Binding Generation, TargetNullValue='?'}" SortMemberPath="Generation" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
+                    <DataGridTextColumn Header="Sex" Binding="{Binding SexGlyph}" SortMemberPath="Sex" Width="Auto" MinWidth="40" FontFamily="Segoe UI Symbol" ElementStyle="{StaticResource TextCell}" />
+                    <DataGridTemplateColumn Header="Status" SortMemberPath="Status" Width="150">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Foreground="{Binding StatusKind, Converter={StaticResource StatusBrush}}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Room" Binding="{Binding Room}" SortMemberPath="Room" Width="120" ElementStyle="{StaticResource TextCell}" />
+                    <DataGridTextColumn Header="Level" Binding="{Binding Level}" SortMemberPath="Level" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
+                    <DataGridTextColumn Header="Age" Binding="{Binding Age, TargetNullValue='?'}" SortMemberPath="Age" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
+                <DataGridTextColumn Header="STR" Binding="{Binding Strength}" SortMemberPath="Strength" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
+                <DataGridTextColumn Header="DEX" Binding="{Binding Dexterity}" SortMemberPath="Dexterity" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
+                <DataGridTextColumn Header="CON" Binding="{Binding Constitution}" SortMemberPath="Constitution" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
+                <DataGridTextColumn Header="INT" Binding="{Binding Intelligence}" SortMemberPath="Intelligence" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
+                <DataGridTextColumn Header="SPD" Binding="{Binding Speed}" SortMemberPath="Speed" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
+                <DataGridTextColumn Header="CHA" Binding="{Binding Charisma}" SortMemberPath="Charisma" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
+                <DataGridTextColumn Header="LCK" Binding="{Binding Luck}" SortMemberPath="Luck" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
+                    <DataGridTextColumn Header="Total" Binding="{Binding TotalBase}" SortMemberPath="TotalBase" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
+                    <DataGridTextColumn Header="Mutations" Binding="{Binding MutationCount}" SortMemberPath="MutationCount" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
+                    <DataGridTextColumn Header="Defects" Binding="{Binding DefectCount, TargetNullValue='?'}" SortMemberPath="DefectCount" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
+                    <DataGridTextColumn Header="Actives" Binding="{Binding AbilityCount}" SortMemberPath="AbilityCount" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
+                    <DataGridTextColumn Header="Passives" Binding="{Binding PassiveCount}" SortMemberPath="PassiveCount" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
+                    <DataGridTextColumn Header="Disorders" Binding="{Binding DisorderCount}" SortMemberPath="DisorderCount" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
+                    <DataGridTemplateColumn Header="Inbreeding" SortMemberPath="Inbreeding" Width="Auto" MinWidth="40">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding InbreedingText}" HorizontalAlignment="Right" Margin="0,0,6,0" VerticalAlignment="Center"
+                                           Foreground="{Binding Inbreeding, Converter={StaticResource InbreedingBrush}}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Tags" Binding="{Binding Tags}" SortMemberPath="Tags" Width="Auto" MinWidth="140" ElementStyle="{StaticResource TextCell}" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
+    </Grid>
+</UserControl>

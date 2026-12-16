@@ -23,6 +23,7 @@ if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
         catmanager-diag list
         catmanager-diag summary <save.sav>
         catmanager-diag export  <save.sav> [--out file.json]
+        catmanager-diag gamedata [resources.gpak]
 
         The save is never modified: it is copied to a temporary folder and read from there.
         """);
@@ -37,6 +38,10 @@ try
             return List();
         case "summary" when args.Length >= 2:
             return Summary(await Read(args[1]));
+        case "catart" when args.Length >= 2:
+            return await CatArtReport(args[1]);
+        case "gamedata":
+            return GameDataReport(args.Length >= 2 ? args[1] : null);
         case "export" when args.Length >= 2:
             var outIndex = Array.IndexOf(args, "--out");
             var outPath = outIndex > 0 && outIndex + 1 < args.Length
@@ -172,4 +177,72 @@ static CatWhereabouts Whereabouts(SaveSnapshot s, CatRecord c)
     var room = s.House.FirstOrDefault(h => h.Cat == c.Id)?.Room;
     var inParty = s.Adventure?.Members.Contains(c.Id) ?? false;
     return CatStatusResolver.Resolve(c, room, inParty);
+}
+
+static int GameDataReport(string? gpakPath)
+{
+    var path = gpakPath ?? SaveLocator.Discover().GamePackagePath;
+    if (path is null)
+    {
+        Console.Error.WriteLine("resources.gpak not found; pass its path.");
+        return 1;
+    }
+
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    var catalog = CatManager.GameData.GameCatalog.Load(CatManager.GameData.GpakArchive.Open(path));
+    Console.WriteLine($"Loaded {path} in {sw.ElapsedMilliseconds} ms (language {catalog.Language})");
+    Console.WriteLine($"Abilities {catalog.AbilityCount}, passives {catalog.PassiveCount}, items {catalog.ItemCount}, mutation entries {catalog.MutationCount}");
+    foreach (var issue in catalog.LoadIssues)
+    {
+        Console.WriteLine("  issue: " + issue);
+    }
+
+    Console.WriteLine($"Class Medic      -> {catalog.ClassName("Medic")}");
+    Console.WriteLine($"Ability Surf2    -> {catalog.Ability("Surf2")}");
+    Console.WriteLine($"Passive Paranoia -> {catalog.Passive("Paranoia")?.Name} (disorder {catalog.Passive("Paranoia")?.IsDisorder})");
+    Console.WriteLine($"Item Pipe        -> {catalog.Item("Pipe")?.Name}");
+    foreach (var (g, i) in new[] { (CatManager.Core.GameData.MutationGroup.Body, 301), (CatManager.Core.GameData.MutationGroup.Eyes, -2), (CatManager.Core.GameData.MutationGroup.Head, 900), (CatManager.Core.GameData.MutationGroup.Eyes, 700) })
+    {
+        var m = catalog.Mutation(g, i);
+        Console.WriteLine($"Mutation {g} {i} -> {m?.Label} [{m?.Kind}] {m?.Description} stats: {string.Join(",", m?.StatModifiers.Select(kv => $"{kv.Key}{kv.Value:+0;-0}") ?? [])}");
+    }
+
+    return 0;
+}
+
+static async Task<int> CatArtReport(string savePath)
+{
+    var gpakPath = SaveLocator.Discover().GamePackagePath;
+    if (gpakPath is null)
+    {
+        Console.Error.WriteLine("resources.gpak not found.");
+        return 1;
+    }
+
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    var composer = CatManager.GameData.CatArt.CatArtComposer.Load(CatManager.GameData.GpakArchive.Open(gpakPath));
+    Console.WriteLine($"Loaded cat art in {sw.ElapsedMilliseconds} ms; whole-cat pose available: {composer.CanDrawBody}");
+    var snapshot = await new CatManager.SaveParser.SaveFileReader().ReadAsync(savePath);
+    sw.Restart();
+    int faces = 0, bodies = 0;
+    foreach (var cat in snapshot.Cats.Values.OrderBy(c => c.Id))
+    {
+        var look = CatManager.GameData.CatArt.CatLook.From(cat.Appearance);
+        var face = composer.Face(look);
+        var body = composer.Body(look);
+        faces += face is null ? 0 : 1;
+        bodies += body is null ? 0 : 1;
+        Console.WriteLine($"{cat.Id,4} {cat.Name,-18} face {(face is null ? "-" : CountShapes(face.Root).ToString(System.Globalization.CultureInfo.InvariantCulture)),4}  body {(body is null ? "-" : CountShapes(body.Root).ToString(System.Globalization.CultureInfo.InvariantCulture)),4}  {look}");
+    }
+
+    Console.WriteLine($"{faces} faces, {bodies} bodies of {snapshot.Cats.Count} cats in {sw.ElapsedMilliseconds} ms");
+    return 0;
+
+    static int CountShapes(CatManager.GameData.CatArt.ArtNode n) => n switch
+    {
+        CatManager.GameData.CatArt.ArtShape => 1,
+        CatManager.GameData.CatArt.ArtGroup g => g.Children.Sum(CountShapes),
+        CatManager.GameData.CatArt.ArtClip c => c.Children.Sum(CountShapes),
+        _ => 0,
+    };
 }
