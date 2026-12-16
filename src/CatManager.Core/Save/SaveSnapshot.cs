@@ -1,0 +1,90 @@
+using CatManager.Core.Models;
+
+namespace CatManager.Core.Save;
+
+/// <summary>One parent/child row of <c>files/pedigree</c>. Parents are null where the game wrote -1 (founders, strays).</summary>
+public sealed record PedigreeEntry(CatId Child, CatId? ParentA, CatId? ParentB, double CoefficientOfInbreeding)
+{
+    public bool IsFounder => ParentA is null && ParentB is null;
+}
+
+/// <summary>The game's memo of a parent pair's kitten COI (second table in <c>files/pedigree</c>).</summary>
+public sealed record ParentPairCoi(CatId ParentA, CatId ParentB, double CoefficientOfInbreeding);
+
+/// <summary>Parsed <c>files/pedigree</c>.</summary>
+public sealed record PedigreeData(
+    IReadOnlyDictionary<CatId, PedigreeEntry> Entries,
+    IReadOnlyList<ParentPairCoi> PairMemo,
+    IReadOnlySet<CatId> AccessibleCats);
+
+/// <summary>A cat placed in the house (<c>files/house_state</c>). The three doubles are not yet understood.</summary>
+public sealed record HouseAssignment(CatId Cat, string Room, double Unknown0, double Unknown1, double Unknown2);
+
+/// <summary>
+/// The current adventure party (<c>files/adventure_state</c>). Only the header and member list are understood;
+/// the rest of the blob (party classes, team name, map state) is counted but not interpreted.
+/// </summary>
+public sealed record AdventureParty(uint FormatVersion, IReadOnlyList<CatId> Members, int UninterpretedBytes);
+
+/// <summary>A row of the <c>furniture</c> table.</summary>
+public sealed record FurniturePlacement(
+    long Key,
+    uint FormatVersion,
+    string FurnitureId,
+    string AuxString,
+    string Room,
+    int X,
+    int Y,
+    IReadOnlyList<int> TrailingValues);
+
+/// <summary>A value of the <c>properties</c> table (SQLite column type ANY).</summary>
+public sealed record SaveProperty(string Key, long? IntValue, double? RealValue, string? TextValue, byte[]? BlobValue)
+{
+    public object? Value => (object?)IntValue ?? (object?)RealValue ?? (object?)TextValue ?? BlobValue;
+}
+
+/// <summary>Versions found in the save, for detecting format changes.</summary>
+/// <param name="GameVersionString">properties.version_string (e.g. "1.1").</param>
+/// <param name="CatRecordVersions">Distinct cat record format versions seen.</param>
+/// <param name="IsSupported">True when every versioned structure matches a version this parser was verified against.</param>
+public sealed record GameVersionInfo(
+    string? GameVersionString,
+    long? CompatibilityIndex,
+    IReadOnlyList<uint> CatRecordVersions,
+    ulong? PedigreeMapVersion,
+    uint? HouseStateVersion,
+    uint? AdventureStateVersion,
+    bool IsSupported);
+
+/// <summary>Identity of the save file that was read.</summary>
+public sealed record SaveFileInfo(string Path, long Length, DateTimeOffset LastWriteUtc, string Sha256);
+
+public enum ParseSeverity
+{
+    /// <summary>An assumption about the format did not hold; data was still read.</summary>
+    Warning,
+    /// <summary>A record or structure could not be read and was skipped.</summary>
+    Error,
+}
+
+/// <summary>A problem found while reading. Never silently dropped.</summary>
+public sealed record ParseIssue(ParseSeverity Severity, string Scope, string? Key, string Message);
+
+/// <summary>Everything read from one save file at one point in time.</summary>
+public sealed record SaveSnapshot
+{
+    public required SaveFileInfo File { get; init; }
+    public required GameVersionInfo Version { get; init; }
+    public required DateTimeOffset ReadAtUtc { get; init; }
+
+    /// <summary>properties.current_day; null if missing.</summary>
+    public required long? CurrentDay { get; init; }
+
+    public required IReadOnlyDictionary<CatId, CatRecord> Cats { get; init; }
+    public required PedigreeData? Pedigree { get; init; }
+    public required IReadOnlyList<HouseAssignment> House { get; init; }
+    public required AdventureParty? Adventure { get; init; }
+    public required IReadOnlyList<FurniturePlacement> Furniture { get; init; }
+    public required IReadOnlyDictionary<string, SaveProperty> Properties { get; init; }
+    public required IReadOnlyList<ParseIssue> Issues { get; init; }
+}

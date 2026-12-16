@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+# reference clones (third-party repos, not part of this project)
+reference/
+# user's save files: never commit
+saves/
+*.sav
+*.savbackup
+# diagnostic output
+out/
