@@ -4,6 +4,7 @@
     <ProjectReference Include="..\CatManager.SaveParser\CatManager.SaveParser.csproj" />
     <ProjectReference Include="..\CatManager.Core\CatManager.Core.csproj" />
     <ProjectReference Include="..\CatManager.GameData\CatManager.GameData.csproj" />
+    <ProjectReference Include="..\CatManager.Breeding\CatManager.Breeding.csproj" />
   </ItemGroup>
 
   <ItemGroup>

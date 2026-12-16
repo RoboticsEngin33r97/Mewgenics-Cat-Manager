@@ -1,0 +1,98 @@
+<UserControl x:Class="CatManager.WPF.Views.GeneticAnalysisView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:GeneticAnalysisViewModel}">
+    <UserControl.Resources>
+        <Style x:Key="Cell" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="Num" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+    </UserControl.Resources>
+    <DockPanel Margin="16,8,16,16">
+        <TextBlock DockPanel.Dock="Top" Text="Genetic Analysis" Style="{StaticResource PageTitle}" />
+        <TextBlock DockPanel.Dock="Top" Margin="0,6,0,10" Style="{StaticResource Muted}" MaxWidth="900" HorizontalAlignment="Left"
+                   Text="Wright's coefficient of inbreeding for every cat, recomputed from the recorded parents with the method the game uses, and checked against the values the game stored. Confidence says whether every line of ancestry reaches a recorded founder; lines that stop at a cat without a record count as unrelated (as in the game). Double-click a cat to see its family tree. Colony-wide diversity statistics follow in Phase 6." />
+
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <Border Style="{StaticResource Card}" Margin="0,0,12,0" MaxWidth="560" VerticalAlignment="Top">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" FontFamily="{StaticResource IconFont}" FontSize="22" Margin="0,0,12,0" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="&#xE7BA;" />
+                                <Setter Property="Foreground" Value="#E0A040" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ValidationOk}" Value="True">
+                                        <Setter Property="Text" Value="&#xE73E;" />
+                                        <Setter Property="Foreground" Value="#4CC26A" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <StackPanel>
+                        <TextBlock Text="Check against the game" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding ValidationText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+                <ItemsControl ItemsSource="{Binding Summary}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:KeyValueRow}">
+                            <StackPanel Margin="0,0,24,6">
+                                <TextBlock Text="{Binding Key}" Style="{StaticResource Muted}" FontSize="12" />
+                                <TextBlock Text="{Binding Value}" FontSize="16" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+        </WrapPanel>
+
+        <DataGrid x:Name="Grid" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" AutoGenerateColumns="False" IsReadOnly="True"
+                  HeadersVisibility="Column" GridLinesVisibility="None" RowHeight="32" CanUserAddRows="False" SelectionMode="Single"
+                  EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" MouseDoubleClick="OnDoubleClick">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="ID" Binding="{Binding Id}" SortMemberPath="Id.Value" ElementStyle="{StaticResource Num}" />
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="150" ElementStyle="{StaticResource Cell}" />
+                <DataGridTemplateColumn Header="Status" SortMemberPath="Status" Width="150">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Foreground="{Binding StatusKind, Converter={StaticResource StatusBrush}}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Gen" Binding="{Binding Generation, TargetNullValue='?'}" ElementStyle="{StaticResource Num}" />
+                <DataGridTemplateColumn Header="COI (Wright)" SortMemberPath="Wright">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding WrightText}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,6,0" FontWeight="SemiBold"
+                                       Foreground="{Binding Wright, Converter={StaticResource InbreedingBrush}}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Game's value" Binding="{Binding GameText}" SortMemberPath="Game" ElementStyle="{StaticResource Num}" />
+                <DataGridTextColumn Header="Same" Binding="{Binding MatchText}" SortMemberPath="Matches" ElementStyle="{StaticResource Cell}" />
+                <DataGridTextColumn Header="Risk (descriptive)" Binding="{Binding Risk}" Width="160" ElementStyle="{StaticResource Cell}" />
+                <DataGridTextColumn Header="Pedigree" Binding="{Binding Confidence}" ElementStyle="{StaticResource Cell}" />
+                <DataGridTextColumn Header="Depth" Binding="{Binding Depth}" ElementStyle="{StaticResource Num}" />
+                <DataGridTextColumn Header="Complete for" Binding="{Binding CompleteDepth}" ElementStyle="{StaticResource Num}" />
+                <DataGridTextColumn Header="Founder lines" Binding="{Binding FounderLines}" ElementStyle="{StaticResource Num}" />
+                <DataGridTextColumn Header="Unrecorded lines" Binding="{Binding UnknownLines}" ElementStyle="{StaticResource Num}" />
+                <DataGridTextColumn Header="Ancestors" Binding="{Binding Ancestors}" ElementStyle="{StaticResource Num}" />
+                <DataGridTextColumn Header="Descendants" Binding="{Binding Descendants}" ElementStyle="{StaticResource Num}" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

@@ -20,6 +20,9 @@ public sealed partial class ColonyService(
 {
     private Dictionary<CatId, CatUserMetadata> _metadata = [];
 
+    /// <summary>Wright kinship and inbreeding for the loaded colony, recomputed from parentage. Set before <see cref="Colony"/>.</summary>
+    public CatManager.Breeding.Genetics.KinshipCalculator? Kinship { get; private set; }
+
     [ObservableProperty]
     public partial ColonyModel? Colony { get; private set; }
 
@@ -49,9 +52,11 @@ public sealed partial class ColonyService(
             var key = AppPaths.SaveKey(path);
             var meta = await metadataStore.LoadAsync(key, ct);
             var colony = await Task.Run(() => ColonyModel.Build(snapshot, catalog), ct);
+            var kinship = await Task.Run(() => new CatManager.Breeding.Genetics.KinshipCalculator(snapshot.Pedigree), ct);
 
             _metadata = meta.ToDictionary();
             SavePath = path;
+            Kinship = kinship;
             Colony = colony;
             settings.Update(s => s with { LastSavePath = path });
             return true;

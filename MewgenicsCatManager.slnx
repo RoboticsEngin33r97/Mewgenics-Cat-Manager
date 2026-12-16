@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/CatManager.Core/CatManager.Core.csproj" />
     <Project Path="src/CatManager.SaveParser/CatManager.SaveParser.csproj" />
+    <Project Path="src/CatManager.Breeding/CatManager.Breeding.csproj" />
     <Project Path="src/CatManager.GameData/CatManager.GameData.csproj" />
     <Project Path="src/CatManager.Infrastructure/CatManager.Infrastructure.csproj" />
     <Project Path="src/CatManager.WPF/CatManager.WPF.csproj" />

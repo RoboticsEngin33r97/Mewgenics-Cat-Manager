@@ -1,6 +1,6 @@
 # Architecture
 
-Current state after Phase 3. The full target layout is in `INITIAL_ANALYSIS.md` §6.
+Current state after Phase 4. The full target layout is in `INITIAL_ANALYSIS.md` §6.
 
 ```
 src/
@@ -12,6 +12,7 @@ src/
     Colony/                  PedigreeGraph (parents/children/generation/ancestors/descendants/siblings/depth),
                              ColonyModel + CatOverview (snapshot + graph + catalog), CatFilterCriteria/CatFilter,
                              Descriptors (inbreeding labels, orientation)
+                             GenealogyLayouts (individual tree and colony layout, pure geometry)
     Abstractions/            ISaveReader, IUserMetadataStore (+ CatUserMetadata)
   CatManager.SaveParser      Microsoft.Data.Sqlite, K4os.Compression.LZ4, Logging.Abstractions
     Binary/ Records/ Discovery/ SaveWorkingCopy SaveFileReader CatRecordValidator   (see Phase 2)
@@ -24,6 +25,8 @@ src/
                              strokes, lossless bitmaps (ported from MewTree catface.py)
     CatArt/                  PalettePng (palette.png rows), CatArtComposer: CatLook → face or whole-cat ArtNode tree
                              (CatHeadPlacements + familytree_fla.cat_6 rig, per-cat parts, palette shader, clip masks)
+  CatManager.Breeding       Genetics/: KinshipCalculator (game COI algorithm + validation), RelationshipAnalyzer
+                             (shared ancestors, Wright paths, r), PedigreeCompleteness, InbreedingRiskScale
   CatManager.Infrastructure  Microsoft.Data.Sqlite, Logging.Abstractions
     AppPaths                 %LOCALAPPDATA%\MewgenicsCatManager (override: CATMANAGER_DATA_DIR), save key
     SqliteUserMetadataStore  userdata.db: notes, tags, favourites per (save key, cat id)
@@ -35,14 +38,17 @@ src/
                              SaveWatcher (FileSystemWatcher, debounced), DialogService
     Portraits/               ArtDrawingBuilder (ArtNode → frozen WPF Drawing, off the UI thread, shared geometry cache),
                              PortraitService (loads the art once, caches DrawingImage per appearance)
-    ViewModels/              Main (navigation, load, shortcuts), Dashboard, Registry, CatRow, CatDetails, Settings,
+    Controls/               ZoomPanHost (zoom around cursor, pan, fit, centre on a point)
+    ViewModels/              Main (navigation, load, shortcuts), Dashboard, Registry, CatRow, CatDetails, FamilyTree,
+                             GeneticAnalysis, Settings,
                              Placeholder (sections of later phases)
     Views/ Themes/ Converters/
-  CatManager.DiagnosticCli   catmanager-diag list | summary | export | gamedata | catart <save>
+  CatManager.DiagnosticCli   catmanager-diag list | summary | export | gamedata | catart | kinship <save>
 tests/
   CatManager.Parser.Tests    Parser; synthetic records + real-save tests (skipped without saves/)
   CatManager.Tests           GameData (synthetic gpak/GON/CSV), SWF/palette/composer (synthetic SWF + PNG;
-                             one test draws every cat of saves/ from the installed game, skipped without it), PedigreeGraph, CatFilter, metadata store, settings
+                             one test draws every cat of saves/ from the installed game, skipped without it), PedigreeGraph, CatFilter, metadata store, settings,
+                             kinship/COI, Wright paths, pedigree completeness, genealogy layouts
 ```
 
 Principles in force:

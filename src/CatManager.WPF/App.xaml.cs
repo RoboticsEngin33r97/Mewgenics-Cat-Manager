@@ -33,6 +33,8 @@ public partial class App
         services.AddSingleton<SaveWatcher>();
         services.AddSingleton<DashboardViewModel>();
         services.AddSingleton<CatDetailsViewModel>();
+        services.AddSingleton<FamilyTreeViewModel>();
+        services.AddSingleton<GeneticAnalysisViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<MainViewModel>();
         _services = services.BuildServiceProvider();

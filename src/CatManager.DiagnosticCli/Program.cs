@@ -38,6 +38,8 @@ try
             return List();
         case "summary" when args.Length >= 2:
             return Summary(await Read(args[1]));
+        case "kinship" when args.Length >= 2:
+            return await KinshipReport(args[1]);
         case "catart" when args.Length >= 2:
             return await CatArtReport(args[1]);
         case "gamedata":
@@ -245,4 +247,44 @@ static async Task<int> CatArtReport(string savePath)
         CatManager.GameData.CatArt.ArtClip c => c.Children.Sum(CountShapes),
         _ => 0,
     };
+}
+
+static async Task<int> KinshipReport(string savePath)
+{
+    var snapshot = await new CatManager.SaveParser.SaveFileReader().ReadAsync(savePath);
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    var kin = new CatManager.Breeding.Genetics.KinshipCalculator(snapshot.Pedigree);
+    var v = kin.Validate(snapshot.Cats.Values);
+    Console.WriteLine($"Computed in {sw.ElapsedMilliseconds} ms. Compared {v.PedigreeEntries} pedigree entries, {v.PairMemos} pair memos, {v.CatRecords} cat records: {v.Mismatches.Count} mismatch(es).");
+    foreach (var m in v.Mismatches.Take(30))
+    {
+        Console.WriteLine($"  {m.Source} {m.Cat} {m.Other} game {m.Game:R} ours {m.Ours:R}");
+    }
+
+    foreach (var issue in kin.Issues)
+    {
+        Console.WriteLine("  issue: " + issue);
+    }
+
+    var analyzer = new CatManager.Breeding.Genetics.RelationshipAnalyzer(kin);
+    foreach (var c in snapshot.Cats.Values.Where(c => c.CoefficientOfInbreeding > 0).OrderByDescending(c => c.CoefficientOfInbreeding))
+    {
+        var (a, b) = kin.ParentsOf(c.Id);
+        if (a is not { } pa || b is not { } pb)
+        {
+            continue;
+        }
+
+        var r = analyzer.Analyze(pa, pb);
+        var comp = CatManager.Breeding.Genetics.PedigreeCompleteness.Of(kin, c.Id);
+        Console.WriteLine($"{c.Id,4} {c.Name,-16} COI {kin.InbreedingOf(c.Id):P2} (game {c.CoefficientOfInbreeding:P2}) paths sum {r.PathSum:P2}; {comp.Confidence}, depth {comp.Depth}, founders {comp.FounderLines}, unknown {comp.UnknownLines}");
+        foreach (var ca in r.CommonAncestors)
+        {
+            Console.WriteLine($"      via {ca.Ancestor}: {ca.Contribution:P2} over {ca.Paths.Count} path(s): " + string.Join(" | ", ca.Paths.Select(p => string.Join("-", p.FromA.Select(x => x.Value)) + " / " + string.Join("-", p.FromB.Select(x => x.Value)))));
+        }
+    }
+
+    var noEntry = snapshot.Cats.Keys.Count(id => !kin.HasEntry(id));
+    Console.WriteLine($"Cats without a pedigree entry: {noEntry}");
+    return v.AllMatch ? 0 : 2;
 }

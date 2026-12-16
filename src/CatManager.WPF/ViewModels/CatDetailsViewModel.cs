@@ -43,6 +43,9 @@ public sealed partial class CatDetailsViewModel : ObservableObject
 
     public event EventHandler<CatId>? NavigateRequested;
 
+    /// <summary>The user wants this cat's family tree.</summary>
+    public event EventHandler<CatId>? ShowTreeRequested;
+
     [ObservableProperty] public partial CatId? CurrentId { get; private set; }
     [ObservableProperty] public partial bool HasCat { get; private set; }
     [ObservableProperty] public partial string Title { get; private set; } = "";
@@ -103,6 +106,21 @@ public sealed partial class CatDetailsViewModel : ObservableObject
         Facts.Add(new("Life stage", r.Lifestage.ToString()));
         Facts.Add(new("HP", r.Campaign.Hp is { } hp ? Inv(hp) : "not set"));
         Facts.Add(new("Inbreeding (game COI)", $"{Formatting.Percent(r.CoefficientOfInbreeding)} – {Descriptors.Label(Descriptors.Inbreeding(r.CoefficientOfInbreeding))}"));
+        if (_colony.Kinship is { } kin)
+        {
+            var completeness = CatManager.Breeding.Genetics.PedigreeCompleteness.Of(kin, r.Id);
+            var ours = kin.InbreedingOf(r.Id);
+            Facts.Add(new("Inbreeding (Wright)", ours is { } o
+                ? Formatting.Percent(o) + (Math.Abs(o - r.CoefficientOfInbreeding) < 1e-9 ? " – recomputed, same as the game" : " – recomputed, DIFFERS from the game")
+                : "unknown (no pedigree entry)"));
+            Facts.Add(new("Pedigree", completeness.Confidence switch
+            {
+                CatManager.Breeding.Genetics.PedigreeConfidence.Complete => $"complete to founders ({completeness.FounderLines} founder line(s))",
+                CatManager.Breeding.Genetics.PedigreeConfidence.Partial => $"partial: {completeness.UnknownLines} line(s) stop at unrecorded cats",
+                _ => "no entry",
+            }));
+        }
+
         Facts.Add(new("Orientation", $"{Descriptors.OrientationOf(r.Personality.Sexuality)} ({Inv(r.Personality.Sexuality, "0.00")})"));
         Facts.Add(new("Libido", Inv(r.Personality.Libido, "0.00")));
         Facts.Add(new("Aggression", Inv(r.Personality.Aggression, "0.00")));
@@ -270,6 +288,15 @@ public sealed partial class CatDetailsViewModel : ObservableObject
         var tags = TagsText.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
         await _colony.UpdateMetadataAsync(_colony.MetadataOf(id) with { Note = Note, Tags = tags, IsFavorite = IsFavorite });
         MetadataDirty = false;
+    }
+
+    [RelayCommand]
+    private void ShowTree()
+    {
+        if (CurrentId is { } id && HasCat)
+        {
+            ShowTreeRequested?.Invoke(this, id);
+        }
     }
 
     [RelayCommand]

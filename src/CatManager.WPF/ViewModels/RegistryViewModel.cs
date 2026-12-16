@@ -30,7 +30,10 @@ public sealed partial class ColumnOption(string key, string header, bool isVisib
     public partial bool IsVisible { get; set; } = isVisible;
 }
 
-public sealed record CatChoice(CatId Id, string Label);
+public sealed record CatChoice(CatId Id, string Label)
+{
+    public override string ToString() => Label;
+}
 
 public sealed record RelationChoice(RelationKind Kind, string Label);
 

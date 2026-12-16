@@ -48,6 +48,12 @@
                             <Image Source="{Binding Picture}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                         </Grid>
                     </Border>
+                    <Button DockPanel.Dock="Right" Command="{Binding ShowTreeCommand}" VerticalAlignment="Top" Margin="8,0,0,0" ToolTip="Show this cat in the family tree (Ctrl+4)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8D4;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="Family tree" />
+                        </StackPanel>
+                    </Button>
                     <ToggleButton DockPanel.Dock="Right" IsChecked="{Binding IsFavorite}" VerticalAlignment="Top" ToolTip="Favourite (stored only in this app)">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="★" Foreground="Gold" Margin="0,0,6,0" />

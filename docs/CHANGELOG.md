@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Phase 4 – Genealogy (2026-12-16)
+
+Added
+- `CatManager.Breeding`: `KinshipCalculator` (the game's own kinship/COI algorithm, ported from mewgenics_analysis; topological pre-computation, iterative and memoised, pedigree cycles reported instead of looping), `Validate` against every value the game stored, `RelationshipAnalyzer` (shared ancestors, the lines to each and their share of φ, relatedness r), `PedigreeCompleteness` (depth, complete depth, founder and unrecorded lines, confidence), the descriptive risk scale.
+- Core: `GenealogyLayouts.Individual` (ancestors above, descendants below, siblings beside; per-branch expand/collapse; repeated cats marked) and `GenealogyLayouts.Colony` (every family laid out by generation with barycentre ordering, families packed in shelves, cats without any recorded family in a grid).
+- WPF: Family Tree page with "One cat" and "Whole colony" modes, zoom (wheel, +/−), pan (drag, arrows), fit, focus by click, compare by Ctrl+click or the combo box, highlighting of ancestors/descendants, the compared cat, shared ancestors and the lines to them, status stripe (in house, adventure, dead, given away), side panel with inbreeding, pedigree confidence, relationship in words, φ, the expected kitten COI, r and the shared ancestors with their paths. Genetic Analysis page: COI of every cat next to the game's value, pedigree depth and confidence, and the check against the game. Cat details: recomputed inbreeding, pedigree confidence and a "Family tree" button.
+- `catmanager-diag kinship <save>`.
+- `docs/BREEDING_FORMULAS.md`.
+- 36 new tests (kinship, paths, completeness, layouts). 124 tests in total (41 parser, 83 app).
+
+Verified
+- Recomputed COI equals the game's stored values for all 15 saves and backups: 0 mismatches over cat records, pedigree entries and memoised parent pairs (main save 391 values).
+- Both tree modes checked by screenshots on the supplied save (Sirka #57, Krimbalina #32 compared with Seger #39: φ 37.5 %, three shared ancestors, path list summing to φ). The colony view fits all 60 cats in one 3970 × 1320 px drawing (was 11 120 px wide).
+
+Known limitations
+- Unrecorded ancestors count as unrelated, as in the game; the confidence column shows where that applies.
+- The colony view of a very large colony is drawn in full (no virtualisation yet); 60 cats render instantly.
+- Risk bands are descriptive; birth-defect and disorder effects of inbreeding come in Phase 5.
+
 ### Cat pictures (2026-12-16)
 
 Added

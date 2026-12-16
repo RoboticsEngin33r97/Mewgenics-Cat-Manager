@@ -18,7 +18,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly Dictionary<string, object> _pages;
 
     public MainViewModel(ColonyService colony, SettingsService settings, DialogService dialogs, SaveWatcher watcher,
-        Portraits.PortraitService portraits, DashboardViewModel dashboard, CatDetailsViewModel details, SettingsViewModel settingsPage)
+        Portraits.PortraitService portraits, DashboardViewModel dashboard, CatDetailsViewModel details, FamilyTreeViewModel tree,
+        GeneticAnalysisViewModel genetics, SettingsViewModel settingsPage)
     {
         _colony = colony;
         _settings = settings;
@@ -27,16 +28,20 @@ public sealed partial class MainViewModel : ObservableObject
         Details = details;
         Registry = new RegistryViewModel(colony, settings, dialogs, portraits, OpenDetails);
         details.NavigateRequested += (_, id) => OpenDetails(id);
+        details.ShowTreeRequested += (_, id) => OpenTree(id);
+        Tree = tree;
+        tree.DetailsRequested += (_, id) => OpenDetails(id);
+        genetics.TreeRequested += (_, id) => OpenTree(id);
 
         _pages = new Dictionary<string, object>
         {
             ["dashboard"] = dashboard,
             ["registry"] = Registry,
             ["details"] = details,
-            ["tree"] = new PlaceholderViewModel("Family Tree", "Interactive individual and colony family trees are planned for Phase 4 (genealogy)."),
+            ["tree"] = tree,
             ["breeding"] = new PlaceholderViewModel("Breeding Planner", "Offspring inheritance probabilities are planned for Phase 5. Only mechanics with a stated source and confidence label will be shown."),
             ["ranking"] = new PlaceholderViewModel("Pair Ranking", "Ranking of breeding pairs by configurable objectives is planned for Phase 6."),
-            ["genetics"] = new PlaceholderViewModel("Genetic Analysis", "Kinship, Wright's inbreeding coefficient and shared ancestors are planned for Phase 4."),
+            ["genetics"] = genetics,
             ["stats"] = new PlaceholderViewModel("Colony Statistics", "Charts and colony statistics are planned for Phase 6. The dashboard shows the basic counts already."),
             ["settings"] = settingsPage,
         };
@@ -71,6 +76,7 @@ public sealed partial class MainViewModel : ObservableObject
     public IReadOnlyList<NavItem> NavItems { get; }
     public RegistryViewModel Registry { get; }
     public CatDetailsViewModel Details { get; }
+    public FamilyTreeViewModel Tree { get; }
     public ObservableCollection<SaveChoice> DiscoveredSaves { get; } = [];
 
     public bool IsLoading => _colony.IsLoading;
@@ -167,6 +173,12 @@ public sealed partial class MainViewModel : ObservableObject
                 SelectedNav = NavItems[0];
             }
         }
+    }
+
+    private void OpenTree(CatId id)
+    {
+        Tree.ShowCat(id);
+        SelectedNav = NavItems[3];
     }
 
     private void OpenDetails(CatId id)

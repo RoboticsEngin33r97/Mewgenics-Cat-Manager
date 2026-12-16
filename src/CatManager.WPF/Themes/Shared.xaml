@@ -53,6 +53,8 @@
     <DataTemplate DataType="{x:Type vm:RegistryViewModel}"><v:RegistryView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:CatDetailsViewModel}"><v:CatDetailsView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:FamilyTreeViewModel}"><v:FamilyTreeView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:GeneticAnalysisViewModel}"><v:GeneticAnalysisView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}">
         <StackPanel Margin="32" MaxWidth="640" HorizontalAlignment="Left">
             <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" />
