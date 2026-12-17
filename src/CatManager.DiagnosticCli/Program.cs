@@ -534,8 +534,9 @@ static int GpakDump(string filter, string? outDir)
     var gpak = CatManager.GameData.GpakArchive.Open(path);
     foreach (var name in gpak.EntryNames.Where(n => n.Contains(filter, StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal))
     {
-        Console.WriteLine(name);
-        if (outDir is not null)
+        var exportable = CatManager.GameData.GameMediaPolicy.MayExport(name);
+        Console.WriteLine(outDir is not null && !exportable ? name + "  (not written: game media stays in memory)" : name);
+        if (outDir is not null && exportable)
         {
             var target = Path.Combine(outDir, name.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);

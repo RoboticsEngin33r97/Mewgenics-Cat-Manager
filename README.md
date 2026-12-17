@@ -126,7 +126,7 @@ dotnet run --project src/CatManager.DiagnosticCli -- export <path-to.sav> --out 
 - Mewgenics is made by Edmund McMillen and Tyler Glaiel. This project has no connection to them, and they do not
   endorse it.
 - The repository contains **no game assets**: no art, sounds, fonts or texts. The app reads them at run time from your
-  own installation and does not redistribute them.
+  own installation into memory only. It never writes them to disk and cannot export them.
 - Parts of the save parser and the cat-picture renderer were ported from
   [MewTree](https://github.com/TotSamiyMorzh/mewgenics-mewtree) (MIT). See
   [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for that and the other libraries used.

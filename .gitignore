@@ -11,3 +11,15 @@ saves/
 *.savbackup
 # diagnostic output
 out/
+# game media must never be committed (read from the user's installation into memory only)
+*.gpak
+*.wav
+*.ogg
+*.mp3
+*.bank
+*.swf
+*.png
+*.jpg
+*.jpeg
+*.dds
+*.gif

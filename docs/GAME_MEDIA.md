@@ -99,3 +99,15 @@ Switch: Settings → Mewgenics humour → "Show humour". Nothing humorous change
 
 Icons inside NPC lines (`[img:comfort]`) are written as `[Comfort]`; mood tags (`[m:happy]`) are dropped. The app's own
 jokes are labelled "Cat Manager", never attributed to a game character.
+
+## Where the media lives
+
+Sounds, pictures, icons and animations are read from the user's `resources.gpak` **into memory only**:
+
+- Sounds are decoded from the gpak bytes, resampled and mixed in memory (`WavReader`, `Resampler`, `CatVoiceService`).
+- Art is turned into in-memory drawings (`CatArtComposer`, `PortraitService`, `GameIconService`).
+
+None of them is written to disk, cached as a file or exported. The only exception is the diagnostic tool's `gpak`
+command, which may write plain text game data (GON, CSV, TXT, JSON) and nothing else (`GameMediaPolicy`). The repository
+contains no game media. `.gitignore` blocks such files, and the test `The_project_sources_contain_no_game_media` enforces
+it.

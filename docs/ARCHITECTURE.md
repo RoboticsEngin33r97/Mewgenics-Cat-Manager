@@ -59,7 +59,7 @@ src/
                              GeneticAnalysis, BreedingPlanner, PairRanking, ClassAdvisor, ColonyStatistics, Settings
     Views/ Themes/ Converters/
   CatManager.DiagnosticCli   catmanager-diag list | summary | export | gamedata | catart | kinship | breed | breedcheck |
-                             rooms <save> | stimcheck <saves or folders> | gpak <filter> [outDir] | swf <entry> [filter] (local study only)
+                             rooms <save> | stimcheck <saves or folders> | gpak <filter> [outDir] (text data only) | swf <entry> [filter] (local study only)
 tests/
   CatManager.Parser.Tests    Parser; synthetic records + real-save tests (skipped without saves/)
   CatManager.Tests           GameData (synthetic gpak/GON/CSV), SWF/palette/composer (synthetic SWF + PNG;

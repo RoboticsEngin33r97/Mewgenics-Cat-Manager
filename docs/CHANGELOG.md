@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Game media stays in memory (2026-12-17)
+
+Changed
+- `GameMediaPolicy`: only text game data (GON, CSV, TXT, JSON) may be written out. `catmanager-diag gpak <filter> <outDir>`
+  no longer writes sounds, pictures or SWF art; it lists them as "not written".
+- `.gitignore` excludes audio, image, SWF and gpak files; a test fails if any appear in the project sources.
+
 ### Scratching sounds and Mewgenics humour (2026-12-17)
 
 Added
