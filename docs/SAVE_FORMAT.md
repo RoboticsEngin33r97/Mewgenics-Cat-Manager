@@ -207,8 +207,10 @@ s32 x, s32 y
 s32 × 3                 UNKNOWN (first looks like a sequence number, then 1, 1)
 ```
 
-Room stats (Comfort, Stimulation, …) are **not** stored here; they will have to be computed from the furniture
-definitions in the game's `resources.gpak` (Phase 5, not yet verified).
+Room stats (Comfort, Stimulation, …) are **not** stored here. Since Phase 6 they are computed from the furniture
+definitions in the user's own `resources.gpak` (`data/furniture_effects.gon`): see BREEDING_FORMULAS.md §15. An empty
+`room` means the piece is in storage. The three trailing integers are `(n, 1, 1)` for every piece in our saves; whether
+one of them marks a rare piece is UNKNOWN.
 
 ## 8. Consistency checks run on every read
 

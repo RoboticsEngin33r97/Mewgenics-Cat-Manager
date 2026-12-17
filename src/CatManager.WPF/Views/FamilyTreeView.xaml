@@ -244,6 +244,7 @@
                                 </Button>
                                 <TextBlock Text="{Binding RelationTitle}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
                             </DockPanel>
+                            <Button Content="Plan a kitten of these two…" Command="{Binding PlanBreedingCommand}" Margin="0,8,0,0" HorizontalAlignment="Left" />
                             <ItemsControl ItemsSource="{Binding RelationFacts}" Margin="0,6,0,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:KeyValueRow}">

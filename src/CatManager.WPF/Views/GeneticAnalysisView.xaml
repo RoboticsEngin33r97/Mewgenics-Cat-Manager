@@ -18,7 +18,7 @@
     <DockPanel Margin="16,8,16,16">
         <TextBlock DockPanel.Dock="Top" Text="Genetic Analysis" Style="{StaticResource PageTitle}" />
         <TextBlock DockPanel.Dock="Top" Margin="0,6,0,10" Style="{StaticResource Muted}" MaxWidth="900" HorizontalAlignment="Left"
-                   Text="Wright's coefficient of inbreeding for every cat, recomputed from the recorded parents with the method the game uses, and checked against the values the game stored. Confidence says whether every line of ancestry reaches a recorded founder; lines that stop at a cat without a record count as unrelated (as in the game). Double-click a cat to see its family tree. Colony-wide diversity statistics follow in Phase 6." />
+                   Text="Wright's coefficient of inbreeding for every cat, recomputed from the recorded parents with the method the game uses, and checked against the values the game stored. Confidence says whether every line of ancestry reaches a recorded founder; lines that stop at a cat without a record count as unrelated (as in the game). Double-click a cat to see its family tree. Colony-wide diversity statistics are on the Colony Statistics page." />
 
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
             <Border Style="{StaticResource Card}" Margin="0,0,12,0" MaxWidth="560" VerticalAlignment="Top">

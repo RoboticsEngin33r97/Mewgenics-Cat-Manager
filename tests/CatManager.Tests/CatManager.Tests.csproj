@@ -25,6 +25,7 @@
     <ProjectReference Include="..\..\src\CatManager.SaveParser\CatManager.SaveParser.csproj" />
     <ProjectReference Include="..\..\src\CatManager.GameData\CatManager.GameData.csproj" />
     <ProjectReference Include="..\..\src\CatManager.Breeding\CatManager.Breeding.csproj" />
+    <ProjectReference Include="..\..\src\CatManager.Analytics\CatManager.Analytics.csproj" />
     <ProjectReference Include="..\..\src\CatManager.Infrastructure\CatManager.Infrastructure.csproj" />
   </ItemGroup>
 

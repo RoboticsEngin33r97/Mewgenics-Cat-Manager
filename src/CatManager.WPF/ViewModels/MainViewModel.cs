@@ -19,7 +19,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public MainViewModel(ColonyService colony, SettingsService settings, DialogService dialogs, SaveWatcher watcher,
         Portraits.PortraitService portraits, DashboardViewModel dashboard, CatDetailsViewModel details, FamilyTreeViewModel tree,
-        GeneticAnalysisViewModel genetics, SettingsViewModel settingsPage)
+        GeneticAnalysisViewModel genetics, BreedingPlannerViewModel breeding, PairRankingViewModel ranking,
+        ClassAdvisorViewModel classAdvisor, ColonyStatisticsViewModel statistics, SettingsViewModel settingsPage)
     {
         _colony = colony;
         _settings = settings;
@@ -32,6 +33,11 @@ public sealed partial class MainViewModel : ObservableObject
         Tree = tree;
         tree.DetailsRequested += (_, id) => OpenDetails(id);
         genetics.TreeRequested += (_, id) => OpenTree(id);
+        Breeding = breeding;
+        tree.BreedingRequested += (_, pair) => OpenBreeding(pair.A, pair.B);
+        ranking.PlannerRequested += (_, pair) => OpenBreeding(pair.A, pair.B);
+        classAdvisor.PlannerRequested += (_, pair) => OpenBreeding(pair.A, pair.B);
+        classAdvisor.DetailsRequested += (_, id) => OpenDetails(id);
 
         _pages = new Dictionary<string, object>
         {
@@ -39,10 +45,11 @@ public sealed partial class MainViewModel : ObservableObject
             ["registry"] = Registry,
             ["details"] = details,
             ["tree"] = tree,
-            ["breeding"] = new PlaceholderViewModel("Breeding Planner", "Offspring inheritance probabilities are planned for Phase 5. Only mechanics with a stated source and confidence label will be shown."),
-            ["ranking"] = new PlaceholderViewModel("Pair Ranking", "Ranking of breeding pairs by configurable objectives is planned for Phase 6."),
+            ["breeding"] = breeding,
+            ["ranking"] = ranking,
+            ["class"] = classAdvisor,
             ["genetics"] = genetics,
-            ["stats"] = new PlaceholderViewModel("Colony Statistics", "Charts and colony statistics are planned for Phase 6. The dashboard shows the basic counts already."),
+            ["stats"] = statistics,
             ["settings"] = settingsPage,
         };
 
@@ -54,9 +61,10 @@ public sealed partial class MainViewModel : ObservableObject
             new("tree", "Family Tree", "\uE8D4", "Ctrl+4"),
             new("breeding", "Breeding Planner", "\uE8C9", "Ctrl+5"),
             new("ranking", "Pair Ranking", "\uE8CB", "Ctrl+6"),
-            new("genetics", "Genetic Analysis", "\uE9D9", "Ctrl+7"),
-            new("stats", "Colony Statistics", "\uE9D2", "Ctrl+8"),
-            new("settings", "Settings", "\uE713", "Ctrl+9"),
+            new("class", "Class Advisor", "\uE734", "Ctrl+7"),
+            new("genetics", "Genetic Analysis", "\uE9D9", "Ctrl+8"),
+            new("stats", "Colony Statistics", "\uE9D2", "Ctrl+9"),
+            new("settings", "Settings", "\uE713", "Ctrl+0"),
         ];
         SelectedNav = NavItems[0];
 
@@ -77,6 +85,8 @@ public sealed partial class MainViewModel : ObservableObject
     public RegistryViewModel Registry { get; }
     public CatDetailsViewModel Details { get; }
     public FamilyTreeViewModel Tree { get; }
+
+    public BreedingPlannerViewModel Breeding { get; }
     public ObservableCollection<SaveChoice> DiscoveredSaves { get; } = [];
 
     public bool IsLoading => _colony.IsLoading;
@@ -179,6 +189,12 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Tree.ShowCat(id);
         SelectedNav = NavItems[3];
+    }
+
+    private void OpenBreeding(CatId a, CatId b)
+    {
+        Breeding.SetParents(a, b);
+        SelectedNav = NavItems[4];
     }
 
     private void OpenDetails(CatId id)

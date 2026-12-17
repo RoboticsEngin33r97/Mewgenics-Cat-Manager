@@ -3,6 +3,7 @@
     <Project Path="src/CatManager.Core/CatManager.Core.csproj" />
     <Project Path="src/CatManager.SaveParser/CatManager.SaveParser.csproj" />
     <Project Path="src/CatManager.Breeding/CatManager.Breeding.csproj" />
+    <Project Path="src/CatManager.Analytics/CatManager.Analytics.csproj" />
     <Project Path="src/CatManager.GameData/CatManager.GameData.csproj" />
     <Project Path="src/CatManager.Infrastructure/CatManager.Infrastructure.csproj" />
     <Project Path="src/CatManager.WPF/CatManager.WPF.csproj" />
@@ -16,6 +17,7 @@
     <File Path="docs/INITIAL_ANALYSIS.md" />
     <File Path="docs/SAVE_FORMAT.md" />
     <File Path="docs/ARCHITECTURE.md" />
+    <File Path="docs/BREEDING_FORMULAS.md" />
     <File Path="docs/CHANGELOG.md" />
   </Folder>
 </Solution>

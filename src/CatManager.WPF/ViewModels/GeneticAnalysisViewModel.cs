@@ -34,7 +34,7 @@ public sealed record InbreedingRow(
 
 /// <summary>
 /// Inbreeding of every cat, recomputed with Wright's method and checked against the values the game stored
-/// (per cat, per pedigree entry and per parent pair). Colony-wide diversity statistics follow in Phase 6.
+/// (per cat, per pedigree entry and per parent pair). Colony-wide diversity statistics are on the Colony Statistics page.
 /// </summary>
 public sealed partial class GeneticAnalysisViewModel : ObservableObject
 {

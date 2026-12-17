@@ -55,6 +55,10 @@
     <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:FamilyTreeViewModel}"><v:FamilyTreeView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:GeneticAnalysisViewModel}"><v:GeneticAnalysisView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:BreedingPlannerViewModel}"><v:BreedingPlannerView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:PairRankingViewModel}"><v:PairRankingView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ClassAdvisorViewModel}"><v:ClassAdvisorView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ColonyStatisticsViewModel}"><v:ColonyStatisticsView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}">
         <StackPanel Margin="32" MaxWidth="640" HorizontalAlignment="Left">
             <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" />

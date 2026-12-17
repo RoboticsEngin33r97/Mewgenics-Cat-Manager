@@ -7,7 +7,7 @@ namespace CatManager.WPF.ViewModels;
 
 public sealed record CountItem(string Label, string Value);
 
-/// <summary>Overview of the loaded save. Full colony statistics come in Phase 6.</summary>
+/// <summary>Overview of the loaded save. Full colony statistics are on the Colony Statistics page.</summary>
 public sealed partial class DashboardViewModel : ObservableObject
 {
     private readonly ColonyService _colony;

@@ -59,7 +59,7 @@ Expected F of a planned kitten = φ(A, B) of the two candidate parents (same for
 | > 80 % | Extreme |
 
 **Source:** project specification (CLAUDE.md §7). **Status: descriptive only** — these bands are not game mechanics.
-How F affects birth defects and disorders in the game is not yet modelled (Phase 5) and is **UNKNOWN** here.
+How F affects birth defects and disorders is described in §10–§12.
 
 ## 6. Pedigree confidence
 
@@ -79,7 +79,163 @@ F = 0.25, 0.375, 0.5, 0.59375, 0.671875, relatedness, unknown parents and missin
 the validation report detecting a wrong stored value, path sums equal to φ, completeness, the risk bands and an exact
 match against every stored value of the supplied save (skipped without `saves/`).
 
-## Not yet covered (Phase 5)
+## Offspring inheritance (Phase 5)
 
-Stat, ability, passive, mutation and disorder inheritance, birth-defect risk and room modifiers. No probabilities for
-these are shown anywhere in the app yet.
+**Source for §7–§14 unless noted:** mewgenics.wiki.gg, page "Breeding" (last edited 13 September 2026), which states
+the rules as a numbered birth process and cites datamining of game **1.1.21039** for the birth-defect contest.
+Confidence **DOCUMENTED** unless noted. The app reads only facts (numbers and rules) from it; no text is copied.
+All formulas live in `CatManager.Breeding/Inheritance/BreedingRules.cs`; the analytical engine
+(`InheritanceCalculator`) and the Monte Carlo simulator (`KittenSimulator`) both use only that class.
+
+Notation: S = the breeding room's Stimulation (entered by the user; no default is ever assumed),
+F = the kitten's inbreeding (§2, a fraction), I = 100·F (percent points).
+
+### 7. Base stats
+
+| | |
+|---|---|
+| **Formula** | For each of the 7 stats independently: the kitten takes one parent's base value. P(favoured value) = (100 + \|S\|) / (200 + \|S\|); S ≥ 0 favours the higher value, S < 0 the lower. Equal values are passed unchanged. |
+| **Inputs** | Each parent's base ("heritable") stats from the save; S. |
+| **Output** | Per stat: chance of each parent's value, expected value, range, chance of reaching a target. Total base stats: exact convolution of the 7 stats. |
+| **Status** | **DOCUMENTED** (wiki table reproduced exactly in tests: 29.75 % for two favoured stats at S = 20). The "one parent's value, never an average" part is **TESTED**: in the supplied save all 24 kittens with both parents on record have every base stat equal to a parent's (168/168; `catmanager-diag breedcheck`, test `Every_kitten_in_the_real_save_has_each_base_stat_of_one_parent`). The Stimulation bias itself is not tested (rooms' past Stimulation is not stored). |
+| **Limitation** | Mutation stat bonuses on top of base stats are not part of this prediction. |
+
+### 8. Active abilities
+
+| | |
+|---|---|
+| **Formula** | Two independent attempts: p₁ = 20 % + 2.5 %·S (certain from 32), p₂ = 2 % + 0.5 %·S (certain from 196), clamped to [0, 1]. Each attempt picks a parent — if exactly one parent has class (non-Collarless) actives, that parent is forced with chance 1 %·S, otherwise 50/50 — then one of that parent's actives uniformly. Same ability twice gives one copy. P(ability x) = 1 − (1 − p₁·q(x))·(1 − p₂·q(x)), q(x) = chance one attempt picks x. |
+| **Inputs** | Each parent's four active slots (empty slots dropped); Collarless = ability whose game-data class is Colorless. |
+| **Status** | **DOCUMENTED**. **ESTIMATED:** that the pool is the parent's current active slots, and the Colorless-class test for "Collarless". Supported by the save: slot 0 of every cat's stored "inherited" actives is always a Colorless-class ability (the birth ability that attempt 1 overwrites). |
+
+### 9. Passive abilities
+
+| | |
+|---|---|
+| **Formula** | Skill Share+ in exactly one parent: one passive of the other parent is guaranteed (both have it: the father's — a game bug noted on the wiki). Then one attempt at 5 % + 1 %·S (certain from 95), same parent choice as §8 with class passives; a Skill Share or an already inherited passive is skipped, not rerolled. P(p) = G(p) + (1 − G(p))·attempt(p). |
+| **Status** | **DOCUMENTED**. **ESTIMATED:** the Skill Share id (`SkillShare`, level 2 = "+"), and that the guaranteed passive is chosen uniformly when the other parent has two. |
+
+### 10. Disorders
+
+| | |
+|---|---|
+| **Formula** | Each parent with a disorder passes one of its disorders (uniform) with 15 %, independently. If fewer than two were inherited: an inbreeding disorder with max(2 %, 0.4·F − 6 %). P(any) = 1 − (1 − a)(1 − b)(1 − pᵢ). |
+| **Status** | **DOCUMENTED** (Breeding and Disorders pages; the Disorders page carries a "may change" banner). Which disorder the inbreeding roll gives: one entry drawn uniformly from the game's `birth_defects` pool in `data/passive_pools.gon` (22 entries, Tourettes listed twice, so it counts twice), skipping a disorder the kitten already inherited (**ESTIMATED**: uniform draw and the skip rule are not documented). Without game data the roll is shown as a category only. Probabilities are never added as if exclusive. |
+
+### 11. Body parts and mutations (birth steps 7–9)
+
+| | |
+|---|---|
+| **Formula** | Each of the 15 parts (body, head, tail, mouth, fur texture, and left/right legs, arms, eyes, eyebrows, ears) is taken from one parent: mutation vs ordinary: P(mutation) = 50 % + 50 %·S/(200 + \|S\|); ordinary vs birth defect: P(ordinary) = 50 % + 50 %·(S − 2I)/(200 + \|S − 2I\|) (**datamined**, v1.1.21039, FUN_1400a7f00); mutation vs defect: P(mutation) = 50 % + 50 %·(S + (S − 2I))/(200 + \|S\| + \|S − 2I\|); otherwise 50/50. Step 8: with 20 % one of 11 choices (10 part groups or the fur palette) is rerolled. Step 9: each pair copies its left or right side (50/50). |
+| **Inputs** | Part indices from the save; kind (ordinary < 300, mutation, birth defect, missing part = defect) from the user's game data. Without game data a mutation-table entry is "unknown" and the contest is shown as 50/50, marked uncertain. |
+| **Status** | **DOCUMENTED** (contests), **ESTIMATED**: the wiki prints the mutation-vs-ordinary formula flattened; it is read as the fraction above. A rerolled part is modelled as a new random **ordinary** part (**ESTIMATED**; TESTED in so far as all 4 rerolled parts in the supplied save are ordinary and identical on both sides). The number of mutated part groups (§16) is given as a distribution. Save check: 336 of 360 kitten parts equal a parent's part on that side; the rest are consistent with rerolls and defects. |
+
+### 12. Birth defects from inbreeding (step 12)
+
+| | |
+|---|---|
+| **Formula** | Only above 5 % inbreeding: chance 1.5·F (certain from 66.7 %). It never replaces a defect. |
+| **Status** | Chance **DOCUMENTED**. Where it lands is **ESTIMATED**: up to 90 % inbreeding one of the 10 part groups uniformly; above 90 % two different left/right groups. |
+
+### 13. Twins
+
+P(twins) = fertility_A · fertility_B − 1, each fertility 1.0–1.25 stored in the save. The product is **inferred**
+from the wiki's stated maximum (56.25 % = 1.25² − 1); **DOCUMENTED/ESTIMATED**.
+
+### 14. Monte Carlo simulation
+
+`KittenSimulator` draws whole kittens step by step in the wiki's order with `System.Random` (seeded, one stream per
+worker), in parallel, cancellable. It shares the rule constants but none of the probability arithmetic with the
+analytical engine, so agreement is a real cross-check: the test `Analytical_engine_and_monte_carlo_agree` requires every
+predicted probability (stats, totals, each ability, passive, disorder and part outcome) to lie within 5 standard errors
+of 400 000 simulated kittens. On the supplied save 1 000 000 kittens of Krimbalina × Seger take about 1 s and differ by
+at most 0.09 percentage points.
+
+### 15. Room stats and Stimulation from furniture (Phase 6)
+
+| | |
+|---|---|
+| **Formula** | For each room: stat = Σ of that stat over the furniture placed in the room (`data/furniture_effects.gon`: Appeal, Comfort, Stimulation, Health, Evolution). Comfort additionally −1 per cat above 4 in the room. Appeal is summed over the whole house. Furniture with an empty room is in storage and counts nowhere. A piece with `BreedSuppression` (e.g. the chastity idol) marks the room as suppressing breeding. |
+| **Inputs** | Furniture placements and cat rooms from the save; furniture definitions from the user's own `resources.gpak`. |
+| **Output** | `RoomStats` per room; the Breeding Planner picks the room both parents share and fills in its Stimulation; the pair ranking uses it per pair. |
+| **Status** | **ESTIMATED** (plain sum; crowding from the wiki, DOCUMENTED). Rare furniture can have higher values and cannot be recognised in the save, so the result is a lower bound when a piece may be rare; unknown furniture ids and unexpected flags are listed, never counted as 0. The room Evolution stat ("Mutation" in the game) affects overnight mutations, not breeding. On the supplied save (day 27): Floor 1 large room Stimulation 4, Comfort 0 (8 cats); Attic Stimulation 2, Comfort −3 (7 cats); house Appeal 1. |
+
+### 16. Number of mutated part groups and the cap of 10
+
+| | |
+|---|---|
+| **Formula** | After the symmetry step there are 10 part groups (body, head, tail, mouth, fur and five left/right pairs). Each group is a mutation with the chance from §11. The distribution of the count is the convolution of these Bernoulli trials, summed over the 12 reroll outcomes (none, or one of 11 choices) and over the inbreeding-defect outcomes (§12), which replace a mutation in the hit group. Because there are only 10 groups, at most 10 inherited mutations follow from the rules themselves; above 90 % inbreeding two groups can be defects. |
+| **Status** | **ESTIMATED** (derived from the DOCUMENTED steps). Exact enumeration; checked against Monte Carlo (test `Mutated_groups_and_disorders_agree_with_monte_carlo`). |
+
+### 17. Checking the Stimulation rule against the save
+
+Room values of the past are not stored, so a single save cannot test Stimulation. `StimulationEvidence` (and
+`catmanager-diag stimcheck <saves>`) orders several saves by day; a kitten that appears between two saves is used only
+when both parents were in the same room in the earlier save, whose furniture gives S. It then counts how often the kitten
+took the higher stat and the mutation over an ordinary part, and compares this with the rule and with 50 %
+(z score and log likelihood ratio).
+
+On the 19 supplied saves (backups and current, days 0–27): 5 kittens qualified, all from Floor 1 large room with S = 1;
+15 were skipped (mostly a parent on an adventure or in no room). Higher stat taken 13 of 22 (rule 11.1 ± 2.3, z +0.83);
+mutation taken 10 of 17 (rule 8.5 ± 2.1, z +0.71); ln LR ≈ 0. **Consistent with the rule but uninformative**: at S ≈ 1
+the rule and 50 % predict almost the same. Saves from a room with high Stimulation are needed to test it; status stays
+DOCUMENTED.
+
+### Not modelled
+
+Mating chance (compatibility, Comfort, libido, sexuality), kitten sex, voice, fur palette, which exact part a reroll
+produces (only its kind), rare furniture bonuses, and the Appeal effect on strays. Same-sex pairs are shown with a
+warning: the wiki states they produce no kitten.
+
+### Tests
+
+`tests/CatManager.Tests/InheritanceTests.cs` (26 tests): every formula against the wiki's numbers and thresholds, stat
+expectation and target chance, total-stat convolution, ability parent choice and duplicates, Skill Share rules,
+independent disorders, pair symmetry, outcome sums, analytical vs Monte Carlo agreement, cancellation, and the real-save
+stat check.
+
+`RoomAndPoolTests.cs`: room sums, crowding, storage, unknown furniture, suppression, the real-save rooms, the disorder pool
+(duplicates, no double count, no roll after two inherited disorders), reroll kind, the mutation cap and Monte Carlo
+agreement for mutated groups, and the Stimulation evidence on synthetic saves. `AnalyticsTests.cs`: overview counts,
+litters, filtering, histograms, founder contributions and gene diversity, role scores and weights, pair ranking
+(normalisation, skipping without Stimulation, same-sex, cancellation, role fit).
+
+## Analytics (Phase 6)
+
+These are calculations on the colony, not game mechanics; weights are the user's, and their defaults are subjective.
+
+### 18. Colony statistics
+
+Counts, averages and histograms over the cats in the filter (generation range, status, sex, class). A litter is the
+kittens of one parent pair born on the same day. Inbreeding uses the game's stored coefficient. Diversity of the living
+cats: founder contribution p_f = mean over cats of the founder's expected gene share (½ per generation, summed over
+paths); effective number of founders f_e = 1 / Σ p_f²; gene diversity = 1 − mean kinship (φ over all ordered pairs,
+self included); the share of genes from unrecorded parents is reported separately. Data the save does not hold (expedition
+history, most causes of death, past room values) is listed as unavailable, never estimated.
+
+### 19. Role scores
+
+score = 100 · Σ wᵢ·cᵢ / Σ wᵢ, with components cᵢ ∈ [0, 1]: each stat as (effective − min) / (max − min) over the
+compared cats (effective = base + mutation stat modifiers); class fit 1 if the collar is one of the role's classes, else 0;
+"no disorders" = 0.5ⁿ for n disorders. Starting weights (Tank: CON 35, STR 25, SPD 10, other stats 2.5 each, class 10,
+no disorders 10, and similar for Fighter, Hunter / Archer, Cleric / Healer, Mage, Thief) are **subjective** and editable.
+The score is relative to the compared cats, not a game value.
+
+### 20. Pair ranking
+
+For every eligible pair (living only and opposite sex by default; Stimulation from the shared room, or a value the user
+enters for pairs in different rooms, otherwise the pair is skipped and counted) the full prediction of §7–§16 is made.
+Each objective's raw value (expected stat or total, role-weighted expected stats, chance to keep a mutation or inherit a
+passive or ability, expected mutated groups, offspring inbreeding, any-disorder chance, expected birth defects) is
+scaled to 0–1 between the worst and best pair of the run (inverted where lower is better; 1 when all pairs are equal).
+score = 100 · Σ wₖ·nₖ / Σ wₖ. "Keep a mutation" combines the part groups that carry it as independent events
+(**ESTIMATED**). The explanation lists every objective's raw value, scaled value and weight. Scores compare pairs within
+one run; they are not an objectively best choice.
+
+### 21. Class Advisor: best cats and best pairs for a class
+
+| | |
+|---|---|
+| **Formula** | Class score = Σ wₖ·statₖ / Σ wₖ, in stat units. Starting weight wₖ = max(0, collar bonus of k) + 1 if the class offers k on level-up, read from the user's own `data/classes/classes.gon` and `advanced_classes.gon` (`stat_mods`, `levelup_stats`); e.g. Tank: CON 5, STR 1, SPD 1. Cats: stat = base + the stat changes of the cat's mutations; the three highest scores are shown. Kittens: the exact distribution of the score of the inherited base stats (each stat from one parent, §7, independently: at most 2⁷ combinations). A kitten is suitable if its score is at least T (default: the base score of the third best cat, i.e. it would join today's top 3) and, if required, it has no disorder: P = P(score ≥ T) · (1 − P(any disorder)), exact because disorders are separate rolls (§10). Pairs are ordered by P, then expected score, then lower inbreeding. |
+| **Status** | Game data read as-is (**VERIFIED** as data). Using these fields as stat weights is an **ESTIMATE**: the data says which stats a class is built around, not how much each is worth in combat; the user can change the weights. Inheritance itself is DOCUMENTED (§7, §10). Not included: stat changes of the kitten's own mutations, class abilities and the collar (chosen by the player). |
+| **Tests** | `ClassAdvisorTests.cs`: reading class files, starting weights, cat ranking, default threshold, exact distribution against a hand enumeration, the disorder factor, agreement with 200 000 simulated kittens, pair order and skipping pairs without a known Stimulation. |

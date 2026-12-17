@@ -35,6 +35,10 @@ public partial class App
         services.AddSingleton<CatDetailsViewModel>();
         services.AddSingleton<FamilyTreeViewModel>();
         services.AddSingleton<GeneticAnalysisViewModel>();
+        services.AddSingleton<BreedingPlannerViewModel>();
+        services.AddSingleton<PairRankingViewModel>();
+        services.AddSingleton<ClassAdvisorViewModel>();
+        services.AddSingleton<ColonyStatisticsViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<MainViewModel>();
         _services = services.BuildServiceProvider();

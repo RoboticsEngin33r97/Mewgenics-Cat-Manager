@@ -1,6 +1,6 @@
 # Architecture
 
-Current state after Phase 4. The full target layout is in `INITIAL_ANALYSIS.md` §6.
+Current state after Phase 5. The full target layout is in `INITIAL_ANALYSIS.md` §6.
 
 ```
 src/
@@ -20,13 +20,19 @@ src/
     GpakArchive              Index + on-demand entry reads
     GonParser                GON tokenizer/parser (ported from MewTree), keeps the comment after "{"
     GameTextTable, Csv       data/text/combined.csv, language column with English fallback, markup cleaning
-    GameCatalog              IGameCatalog over abilities/passives/items/mutations GON files and class names
+    GameCatalog              IGameCatalog over abilities/passives/items/mutations/furniture_effects/passive_pools/classes GON files and class names
     Swf/                     SWF reader (FWS/CWS): symbols, sprite display lists, DefineShape 1–4 as fill loops +
                              strokes, lossless bitmaps (ported from MewTree catface.py)
     CatArt/                  PalettePng (palette.png rows), CatArtComposer: CatLook → face or whole-cat ArtNode tree
                              (CatHeadPlacements + familytree_fla.cat_6 rig, per-cat parts, palette shader, clip masks)
   CatManager.Breeding       Genetics/: KinshipCalculator (game COI algorithm + validation), RelationshipAnalyzer
                              (shared ancestors, Wright paths, r), PedigreeCompleteness, InbreedingRiskScale
+                             Inheritance/: BreedingRules, ParentGenetics, InheritanceCalculator (exact), KittenSimulator (Monte Carlo)
+                             Rooms/: RoomCalculator (room stats as furniture sums + crowding), StimulationEvidence
+                             (checks the Stimulation rule against kittens born between two saves)
+  CatManager.Analytics       ColonyStatistics (overview, genetics, diversity, history; filterable), CatEvaluator +
+                             RoleProfile (configurable role scores), PairRanker (weighted objectives over all pairs, explained),
+                             ClassAdvisor + ClassProfile (best cats and pairs for a class, weights from game class data)
   CatManager.Infrastructure  Microsoft.Data.Sqlite, Logging.Abstractions
     AppPaths                 %LOCALAPPDATA%\MewgenicsCatManager (override: CATMANAGER_DATA_DIR), save key
     SqliteUserMetadataStore  userdata.db: notes, tags, favourites per (save key, cat id)
@@ -38,17 +44,19 @@ src/
                              SaveWatcher (FileSystemWatcher, debounced), DialogService
     Portraits/               ArtDrawingBuilder (ArtNode → frozen WPF Drawing, off the UI thread, shared geometry cache),
                              PortraitService (loads the art once, caches DrawingImage per appearance)
-    Controls/               ZoomPanHost (zoom around cursor, pan, fit, centre on a point)
+    Controls/               ZoomPanHost (zoom around cursor, pan, fit, centre on a point), ChartView (column, bar, line
+                             and donut charts drawn in OnRender, validated palette, hover tooltips)
     ViewModels/              Main (navigation, load, shortcuts), Dashboard, Registry, CatRow, CatDetails, FamilyTree,
-                             GeneticAnalysis, Settings,
-                             Placeholder (sections of later phases)
+                             GeneticAnalysis, BreedingPlanner, PairRanking, ClassAdvisor, ColonyStatistics, Settings
     Views/ Themes/ Converters/
-  CatManager.DiagnosticCli   catmanager-diag list | summary | export | gamedata | catart | kinship <save>
+  CatManager.DiagnosticCli   catmanager-diag list | summary | export | gamedata | catart | kinship | breed | breedcheck |
+                             rooms <save> | stimcheck <saves or folders> | gpak <filter> [outDir] (local study only)
 tests/
   CatManager.Parser.Tests    Parser; synthetic records + real-save tests (skipped without saves/)
   CatManager.Tests           GameData (synthetic gpak/GON/CSV), SWF/palette/composer (synthetic SWF + PNG;
                              one test draws every cat of saves/ from the installed game, skipped without it), PedigreeGraph, CatFilter, metadata store, settings,
-                             kinship/COI, Wright paths, pedigree completeness, genealogy layouts
+                             kinship/COI, Wright paths, pedigree completeness, genealogy layouts, inheritance rules and Monte Carlo,
+                             room stats, disorder pool, mutation cap, statistics, role scores, pair ranking
 ```
 
 Principles in force:

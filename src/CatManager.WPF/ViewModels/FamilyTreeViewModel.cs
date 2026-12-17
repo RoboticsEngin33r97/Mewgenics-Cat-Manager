@@ -91,6 +91,9 @@ public sealed partial class FamilyTreeViewModel : ObservableObject
     /// <summary>Double-click on a card.</summary>
     public event EventHandler<CatId>? DetailsRequested;
 
+    /// <summary>Open the Breeding Planner with the focus and compare cats.</summary>
+    public event EventHandler<(CatId A, CatId B)>? BreedingRequested;
+
     /// <summary>The view should fit the drawing to the window (after a new layout).</summary>
     public event EventHandler? FitRequested;
 
@@ -258,6 +261,15 @@ public sealed partial class FamilyTreeViewModel : ObservableObject
 
     [RelayCommand]
     private void ClearCompare() => Compare = CompareChoices.FirstOrDefault();
+
+    [RelayCommand]
+    private void PlanBreeding()
+    {
+        if (Focus is { } f && Compare is { } c && c.Id.Value >= 0 && c.Id != f.Id)
+        {
+            BreedingRequested?.Invoke(this, (f.Id, c.Id));
+        }
+    }
 
     [RelayCommand]
     private void SwapCats()

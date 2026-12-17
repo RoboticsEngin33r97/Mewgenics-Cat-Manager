@@ -22,6 +22,9 @@ public sealed partial class GameCatalog : IGameCatalog
     private readonly Dictionary<string, PassiveInfo> _passives = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ItemInfo> _items = new(StringComparer.Ordinal);
     private readonly Dictionary<(MutationGroup, int), MutationInfo> _mutations = [];
+    private readonly Dictionary<string, FurnitureInfo> _furniture = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IReadOnlyList<string>> _disorderPools = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ClassInfo> _classes = new(StringComparer.Ordinal);
     private readonly List<string> _issues = [];
 
     private GameCatalog(GameTextTable text) => _text = text;
@@ -34,6 +37,7 @@ public sealed partial class GameCatalog : IGameCatalog
     public int PassiveCount => _passives.Count;
     public int ItemCount => _items.Count;
     public int MutationCount => _mutations.Count;
+    public int FurnitureCount => _furniture.Count;
 
     /// <summary>Loads the catalog. Problems with single files are collected in <see cref="LoadIssues"/>.</summary>
     public static GameCatalog Load(GpakArchive gpak, string language = "en")
@@ -43,7 +47,9 @@ public sealed partial class GameCatalog : IGameCatalog
         var gons = new List<(string Name, GonObject Root)>();
         foreach (var name in gpak.EntryNames.Where(n => n.EndsWith(".gon", StringComparison.Ordinal)
                      && (n.StartsWith("data/abilities/", StringComparison.Ordinal) || n.StartsWith("data/passives/", StringComparison.Ordinal)
-                         || n.StartsWith("data/items/", StringComparison.Ordinal) || n.StartsWith("data/mutations/", StringComparison.Ordinal)))
+                         || n.StartsWith("data/items/", StringComparison.Ordinal) || n.StartsWith("data/mutations/", StringComparison.Ordinal)
+                         || n.StartsWith("data/classes/", StringComparison.Ordinal)
+                         || n is "data/furniture_effects.gon" or "data/passive_pools.gon"))
                      .Order(StringComparer.Ordinal))
         {
             try
@@ -90,6 +96,24 @@ public sealed partial class GameCatalog : IGameCatalog
                     if (v is GonObject o)
                     {
                         _passives[k] = BuildPassive(k, o);
+                    }
+                }
+            }
+            else if (name.StartsWith("data/classes/", StringComparison.Ordinal))
+            {
+                BuildClasses(root, advanced: name.Contains("advanced", StringComparison.Ordinal));
+            }
+            else if (name == "data/furniture_effects.gon")
+            {
+                BuildFurniture(root);
+            }
+            else if (name == "data/passive_pools.gon")
+            {
+                foreach (var (k, v) in root.Entries)
+                {
+                    if (v is GonList list)
+                    {
+                        _disorderPools[k] = list.Items.OfType<GonScalar>().Select(s => s.Value).ToList();
                     }
                 }
             }
@@ -158,6 +182,65 @@ public sealed partial class GameCatalog : IGameCatalog
         return new ItemInfo(id, name ?? Humanize(id), desc, block.Str("kind"));
     }
 
+    private void BuildClasses(GonObject root, bool advanced)
+    {
+        foreach (var (id, value) in root.Entries)
+        {
+            if (value is not GonObject block || block["levelup_stats"] is not GonList levelUp)
+            {
+                continue;
+            }
+
+            var keys = StatKeys.ToDictionary(k => k.Key, k => k.Stat, StringComparer.Ordinal);
+            var mods = new Dictionary<StatKind, int>();
+            foreach (var (key, v) in block.Obj("stat_mods")?.Entries ?? [])
+            {
+                if (keys.TryGetValue(key, out var stat) && v is GonScalar s && int.TryParse(s.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n))
+                {
+                    mods[stat] = mods.GetValueOrDefault(stat) + n;
+                }
+            }
+
+            var stats = levelUp.Items.OfType<GonScalar>().Where(s => keys.ContainsKey(s.Value)).Select(s => keys[s.Value]).ToList();
+            _classes[id] = new ClassInfo(id, ClassName(id) ?? Humanize(id), mods, stats, advanced);
+        }
+    }
+
+    private void BuildFurniture(GonObject root)
+    {
+        foreach (var (id, value) in root.Entries)
+        {
+            if (value is not GonObject block)
+            {
+                continue;
+            }
+
+            var effects = new Dictionary<RoomStat, int>();
+            var other = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var (key, v) in block.Entries)
+            {
+                if (v is not GonScalar s || key is "name" or "desc" or "set" or "special" or "can_be_rare" or "removed")
+                {
+                    continue;
+                }
+
+                if (Enum.TryParse<RoomStat>(key, ignoreCase: false, out var stat)
+                    && int.TryParse(s.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n))
+                {
+                    effects[stat] = effects.GetValueOrDefault(stat) + n;
+                }
+                else if (double.TryParse(s.Value.TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
+                {
+                    other[key] = d;
+                }
+            }
+
+            var name = _text.Get(block.Str("name")) ?? _text.Get($"FURNITURE_NAME_{id.ToUpperInvariant()}") ?? Humanize(id);
+            _furniture[id] = new FurnitureInfo(id, name, block.Str("set"), block.Str("can_be_rare") != "false",
+                block.Str("removed") == "true", effects, other);
+        }
+    }
+
     private void BuildMutations(string file, GonObject root)
     {
         foreach (var (groupKey, groupValue) in root.Entries)
@@ -198,6 +281,9 @@ public sealed partial class GameCatalog : IGameCatalog
     public PassiveInfo? Passive(string id) => _passives.GetValueOrDefault(id);
     public ItemInfo? Item(string id) => _items.GetValueOrDefault(id);
     public MutationInfo? Mutation(MutationGroup group, int index) => _mutations.GetValueOrDefault((group, index));
+    public FurnitureInfo? Furniture(string id) => _furniture.GetValueOrDefault(id);
+    public IReadOnlyList<string>? DisorderPool(string name) => _disorderPools.GetValueOrDefault(name);
+    public IReadOnlyList<ClassInfo> Classes => [.. _classes.Values.OrderBy(c => c.Advanced).ThenBy(c => c.Name, StringComparer.Ordinal)];
 
     /// <summary>"no eyes (frame 703, but …)" → "No eyes".</summary>
     private static string? CleanLabel(string? comment)

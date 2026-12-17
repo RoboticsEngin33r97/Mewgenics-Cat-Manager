@@ -1,0 +1,300 @@
+<UserControl x:Class="CatManager.WPF.Views.ColonyStatisticsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
+             xmlns:ctl="clr-namespace:CatManager.WPF.Controls"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:ColonyStatisticsViewModel}">
+    <UserControl.Resources>
+        <Style x:Key="ChartCard" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Width" Value="440" />
+            <Setter Property="Margin" Value="0,0,12,12" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style x:Key="ChartTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,2" />
+        </Style>
+        <Style x:Key="ChartNote" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <DataTemplate x:Key="KeyValueTemplate">
+            <Grid Margin="0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="250" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Key}" Style="{StaticResource Muted}" />
+                <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+    <DockPanel Margin="16,8,16,16">
+        <TextBlock DockPanel.Dock="Top" Text="Colony Statistics" Style="{StaticResource PageTitle}" />
+        <TextBlock DockPanel.Dock="Top" Margin="0,6,0,8" Style="{StaticResource Muted}" MaxWidth="1000" HorizontalAlignment="Left"
+                   Text="Everything below is computed from the save and follows the filter. Hover a bar, point or ring segment for its value. Inbreeding is the game's own coefficient. What the save cannot tell is listed under History instead of being estimated." />
+
+        <!-- Filter bar: one row above all charts. -->
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4" IsEnabled="{Binding HasColony}">
+            <StackPanel Margin="0,0,16,6">
+                <TextBlock Text="Generation from" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
+                <ComboBox Width="90" ItemsSource="{Binding GenerationChoices}" SelectedItem="{Binding MinGeneration}" />
+            </StackPanel>
+            <StackPanel Margin="0,0,16,6">
+                <TextBlock Text="to" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
+                <ComboBox Width="90" ItemsSource="{Binding GenerationChoices}" SelectedItem="{Binding MaxGeneration}" />
+            </StackPanel>
+            <StackPanel Margin="0,0,16,6">
+                <TextBlock Text="Class" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
+                <ComboBox Width="130" ItemsSource="{Binding ClassChoices}" SelectedItem="{Binding ClassFilter}" />
+            </StackPanel>
+            <StackPanel Margin="0,0,16,6">
+                <TextBlock Text="Status" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
+                <ItemsControl ItemsSource="{Binding StatusFilters}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate><CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}" Margin="0,0,10,0" MinWidth="0" /></DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+            <StackPanel Margin="0,0,16,6">
+                <TextBlock Text="Sex" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
+                <ItemsControl ItemsSource="{Binding SexFilters}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate><CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}" Margin="0,0,10,0" MinWidth="0" /></DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </WrapPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Covered}" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+
+        <TabControl Margin="0,4,0,0">
+            <TabItem Header="Overview">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" PreviewMouseWheel="OnWheel">
+                    <StackPanel Margin="0,10,0,0">
+                        <Border Style="{StaticResource Card}" HorizontalAlignment="Left" MaxWidth="900" Margin="0,0,0,12">
+                            <ItemsControl ItemsSource="{Binding Overview}" ItemTemplate="{StaticResource KeyValueTemplate}" />
+                        </Border>
+                        <WrapPanel>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Status" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Where the cats are, from the save's flags and house state." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Donut" Points="{Binding ByStatus}" Unit=" cats" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Sex" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="As stored on each cat." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Donut" Points="{Binding BySex}" Unit=" cats" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Classes" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Cats per collar class." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Bar" Points="{Binding ByClass}" Unit=" cats" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Generations" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Cats per generation (0 = founders); unknown = no recorded parents." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Column" Points="{Binding ByGeneration}" Unit=" cats" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <ComboBox DockPanel.Dock="Right" Width="140" ItemsSource="{Binding StatChoices}" SelectedItem="{Binding HistogramStat}" />
+                                        <TextBlock Text="Base stat distribution" Style="{StaticResource ChartTitle}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <TextBlock Text="Cats per base-stat value (what kittens inherit)." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Column" Points="{Binding StatHistogram}" Unit=" cats" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Total base stats" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Cats per sum of the seven base stats." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Column" Points="{Binding TotalHistogram}" Unit=" cats" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Total base stats by generation" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Average per generation; the tooltip shows how many cats it rests on." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Line" Points="{Binding TotalByGeneration}" ValueFormat="0.0" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Births per day" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Cats by birth day (starter cats, born before day 0, are left out)." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Column" Points="{Binding BirthsPerDay}" Unit=" cats" />
+                                </StackPanel>
+                            </Border>
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Genetics">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" PreviewMouseWheel="OnWheel">
+                    <StackPanel Margin="0,10,0,0">
+                        <Border Style="{StaticResource Card}" HorizontalAlignment="Left" MaxWidth="900" Margin="0,0,0,12">
+                            <ItemsControl ItemsSource="{Binding Genetics}" ItemTemplate="{StaticResource KeyValueTemplate}" />
+                        </Border>
+                        <WrapPanel>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Most common mutations" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Cats carrying each mutation (top 15, birth defects excluded)." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Bar" Points="{Binding MutationFrequency}" Unit=" cats" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Mutations per cat" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Cats by number of mutated parts (14 parts + fur)." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Column" Points="{Binding MutationsPerCat}" Unit=" cats" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Mutations by generation" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Average mutated parts per cat in each generation." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Line" Points="{Binding MutationsByGeneration}" ValueFormat="0.00" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Inbreeding distribution" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Cats with recorded parentage, in 5 % bands of the game's coefficient." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Column" Points="{Binding InbreedingHistogram}" Unit=" cats" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Inbreeding categories" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Descriptive bands from the specification, not game mechanics." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Bar" Points="{Binding InbreedingCategories}" Unit=" cats" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Disorders" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Cats with each disorder (top 15)." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Bar" Points="{Binding DisorderFrequency}" Unit=" cats" />
+                                </StackPanel>
+                            </Border>
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="History">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" PreviewMouseWheel="OnWheel">
+                    <StackPanel Margin="0,10,0,0">
+                        <Border Style="{StaticResource Card}" HorizontalAlignment="Left" MaxWidth="900" Margin="0,0,0,12">
+                            <ItemsControl ItemsSource="{Binding History}" ItemTemplate="{StaticResource KeyValueTemplate}" />
+                        </Border>
+                        <WrapPanel>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Deaths by cause" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="The save records only old age and battle; other deaths have no cause." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Bar" Points="{Binding DeathsByCause}" Unit=" cats" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Deaths by class" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Dead cats per collar class." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Bar" Points="{Binding DeathsByClass}" Unit=" cats" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Most prolific breeders" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Recorded kittens per cat (top 10)." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Bar" Points="{Binding MostProlific}" Unit=" kittens" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource ChartCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Largest bloodlines" Style="{StaticResource ChartTitle}" />
+                                    <TextBlock Text="Founders by living descendants in the filter (top 10)." Style="{StaticResource ChartNote}" />
+                                    <ctl:ChartView Kind="Bar" Points="{Binding Bloodlines}" Unit=" living descendants" />
+                                </StackPanel>
+                            </Border>
+                        </WrapPanel>
+                        <TextBlock Text="Not available from the save" Style="{StaticResource SectionHeader}" />
+                        <ItemsControl ItemsSource="{Binding Unavailable}" MaxWidth="900" HorizontalAlignment="Left">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Margin="0,0,0,4" TextWrapping="Wrap">
+                                        <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=": " /><Run Text="{Binding Reason, Mode=OneWay}" />
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Role evaluation">
+                <DockPanel Margin="0,10,0,0">
+                    <ScrollViewer DockPanel.Dock="Right" VerticalScrollBarVisibility="Auto" Margin="12,0,0,0">
+                    <Border Style="{StaticResource Card}" Width="320" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="Weights" Style="{StaticResource ChartTitle}" />
+                            <TextBlock Style="{StaticResource ChartNote}"
+                                       Text="Subjective starting weights, not game values: change them to your own view of a role. The score is the weighted mean of the parts, 0–100." />
+                            <ComboBox ItemsSource="{Binding RoleNames}" SelectedItem="{Binding SelectedProfile}" Margin="0,0,0,8" />
+                            <ItemsControl ItemsSource="{Binding Weights}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="100" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="40" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                            <Slider Grid.Column="1" Minimum="0" Maximum="50" Value="{Binding Weight}" TickFrequency="2.5" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Weight, StringFormat=0.#}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="Reset to starting weights" Command="{Binding ResetWeightsCommand}" Margin="0,8,0,0" HorizontalAlignment="Left" />
+                            <TextBlock Text="{Binding RoleExplanation}" Style="{StaticResource Muted}" Margin="0,12,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                    </ScrollViewer>
+                    <DataGrid x:Name="RoleGrid" ItemsSource="{Binding Roles}" SelectedItem="{Binding SelectedRole}" AutoGenerateColumns="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="None" SelectionMode="Extended" EnableRowVirtualization="True"
+                              ToolTip="Select a cat to see how its score for the chosen role is made up. Select several to compare them side by side.">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Cat" Binding="{Binding Name}" Width="140" />
+                            <DataGridTextColumn Header="Class" Binding="{Binding Class}" Width="90" />
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90" />
+                            <DataGridTextColumn Header="Tank" Binding="{Binding Score0}" Width="72" SortMemberPath="Values[0]" />
+                            <DataGridTextColumn Header="Fighter" Binding="{Binding Score1}" Width="72" SortMemberPath="Values[1]" />
+                            <DataGridTextColumn Header="Hunter" Binding="{Binding Score2}" Width="72" SortMemberPath="Values[2]" />
+                            <DataGridTextColumn Header="Cleric" Binding="{Binding Score3}" Width="72" SortMemberPath="Values[3]" />
+                            <DataGridTextColumn Header="Mage" Binding="{Binding Score4}" Width="72" SortMemberPath="Values[4]" />
+                            <DataGridTextColumn Header="Thief" Binding="{Binding Score5}" Width="72" SortMemberPath="Values[5]" />
+                            <DataGridTextColumn Header="Best role" Binding="{Binding Best}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

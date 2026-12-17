@@ -20,6 +20,7 @@
         <KeyBinding Gesture="Ctrl+7" Command="{Binding NavigateCommand}" CommandParameter="7" />
         <KeyBinding Gesture="Ctrl+8" Command="{Binding NavigateCommand}" CommandParameter="8" />
         <KeyBinding Gesture="Ctrl+9" Command="{Binding NavigateCommand}" CommandParameter="9" />
+        <KeyBinding Gesture="Ctrl+0" Command="{Binding NavigateCommand}" CommandParameter="10" />
     </Window.InputBindings>
 
     <Grid>

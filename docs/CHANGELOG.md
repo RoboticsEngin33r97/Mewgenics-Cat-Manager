@@ -2,6 +2,54 @@
 
 ## Unreleased
 
+### Phase 6 – Analytics, rooms and the remaining breeding gaps (2026-12-17)
+
+Added
+- `CatManager.Analytics` project:
+  - `ColonyStatistics`: overview, genetics, diversity (effective founders, gene diversity, unknown ancestry) and history, with a generation/status/sex/class filter. Data the save does not hold is listed as unavailable.
+  - `CatEvaluator` and `RoleProfile`: role scores for Tank, Fighter, Hunter / Archer, Cleric / Healer, Mage and Thief. The weights are editable and every score is explained.
+  - `PairRanker`: ranks all eligible pairs by weighted objectives (expected stats or total, role fit, a mutation, passive or ability, many mutations, low inbreeding, disorder risk, birth defects). It runs in parallel, can be cancelled and explains each score.
+- `CatManager.Breeding/Rooms`:
+  - `RoomCalculator`: room Appeal, Comfort (with crowding), Stimulation, Health and Evolution from the furniture in the user's game data. Unknown furniture and breeding suppression are flagged.
+  - `StimulationEvidence`: tests the Stimulation rule on kittens born between two saves.
+- The inbreeding roll now draws a named disorder from the game's `birth_defects` pool. A rerolled part is an ordinary part. The new distribution of mutated part groups shows the cap of 10.
+- WPF:
+  - **Colony Statistics** page with an Overview, Genetics, History and Role evaluation tab. It has charts (column, bar, line, donut) with hover values, a filter row, and role weights.
+  - **Pair Ranking** page with presets, weights, specific-trait objectives, room or manual Stimulation, progress and cancel, and an explanation for each pair. "Open in Breeding Planner" opens the chosen pair in the planner.
+  - The Breeding Planner picks the parents' shared room and fills in its Stimulation; it can still be entered by hand. It shows the furniture behind the value, disorders from the pool and the number of mutated part groups.
+  - New `ChartView` control.
+- `catmanager-diag rooms <save>`, `stimcheck <saves or folders>` and `gpak <filter> [outDir]` (for local study; extracted files stay outside the repository).
+- `docs/BREEDING_FORMULAS.md` §15–§20. 31 new tests; 181 in total.
+- **Class Advisor** page (Ctrl+7; Genetic Analysis, Colony Statistics and Settings move to Ctrl+8, Ctrl+9 and Ctrl+0): pick a class to see the three living cats that fit it best (with portraits and an explanation) and the ten pairs most likely to have a suitable kitten, with an exact chance per pair. Class weights come from the game's class data and can be changed. `ClassAdvisor` and `ClassProfile` in Analytics, `IGameCatalog.Classes`, §21. 9 more tests; 190 in total.
+
+Verified
+- Room values on the supplied save: Floor 1 large room Stimulation 4, Attic Stimulation 2, matching the furniture in each room.
+- Mutated-group counts and pool disorders agree with Monte Carlo.
+- The pages were checked in the running app with screenshots: statistics tabs, role table, ranking of 31 pairs in 0.1 s, and opening a pair in the planner with the room chosen automatically.
+
+Known limitations
+- The Stimulation rule could only be checked on 5 kittens, all born at Stimulation 1. The result is consistent with the rule but uninformative, so its status stays DOCUMENTED (see §17).
+- Rare furniture values cannot be recognised in the save, so room values are a lower bound when a piece may be rare.
+- Several details remain ESTIMATED: the uniform pool draw, the reroll kind, and the independent combination of groups for "keep a mutation".
+- Role and objective weights are subjective starting points. Scores compare cats or pairs with each other and are not game values.
+
+### Phase 5 – Breeding engine (2026-12-16)
+
+Added
+- `CatManager.Breeding/Inheritance`: `BreedingRules` (every rule as a sourced formula), `ParentGenetics` (what a parent passes on, read from the save and the game data), `InheritanceCalculator` (exact chances for base stats and their total, each active, passive and disorder, the inbreeding disorder, each body part after contest, symmetry, reroll and inbreeding defect, twins) and `KittenSimulator` (parallel, seeded, cancellable Monte Carlo of whole kittens with the same rules).
+- WPF Breeding Planner page: two parents side by side (class, inbreeding, pedigree, actives, passives, disorders, mutations), room Stimulation input (nothing is calculated until it is entered), target stat value, facts with confidence labels, tables for stats, actives, passives, disorders and body parts, Monte Carlo with 10 000, 100 000 or 1 000 000 kittens and a Simulated column next to every calculated chance, sources and limits. Warning for same-sex pairs. "Plan a kitten of these two" from the Family Tree comparison.
+- `catmanager-diag breed <save> <A> <B> <stimulation> [samples]` and `breedcheck <save>`.
+- `docs/BREEDING_FORMULAS.md` §7–§14. 26 new tests; 150 in total.
+
+Verified
+- Analytical and simulated chances agree within noise (test with 400 000 kittens; 1 000 000 kittens on the supplied save: largest difference 0.09 percentage points).
+- All 168 base stats of the 24 kittens with both parents on record equal one parent's value (TESTED).
+- The planner checked by screenshots for Krimbalina × Seger and Clark × Minhal (ability chances recomputed by hand).
+
+Known limitations
+- The rules come from the community wiki (game 1.1.21039), labelled DOCUMENTED, not from the game code; several details are ESTIMATED (see BREEDING_FORMULAS.md).
+- Stimulation had to be entered by hand, and the disorder pool, the reroll kind and the mutation cap were not modelled (all addressed in Phase 6).
+
 ### Phase 4 – Genealogy (2026-12-16)
 
 Added

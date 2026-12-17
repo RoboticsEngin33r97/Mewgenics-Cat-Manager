@@ -83,6 +83,15 @@ public interface IGameCatalog
     PassiveInfo? Passive(string id);
     ItemInfo? Item(string id);
     MutationInfo? Mutation(MutationGroup group, int index);
+
+    /// <summary>A furniture definition from data/furniture_effects.gon, or null.</summary>
+    FurnitureInfo? Furniture(string id) => null;
+
+    /// <summary>A named disorder pool from data/passive_pools.gon in file order (duplicates kept), or null.</summary>
+    IReadOnlyList<string>? DisorderPool(string name) => null;
+
+    /// <summary>The collar classes in the game data (data/classes/*.gon), empty without game data.</summary>
+    IReadOnlyList<ClassInfo> Classes => [];
 }
 
 /// <summary>Catalog used when no game installation is available.</summary>
@@ -96,4 +105,41 @@ public sealed class EmptyGameCatalog(string reason) : IGameCatalog
     public PassiveInfo? Passive(string id) => null;
     public ItemInfo? Item(string id) => null;
     public MutationInfo? Mutation(MutationGroup group, int index) => null;
+}
+
+/// <summary>Room and house stats furniture can change (data/furniture_effects.gon).</summary>
+public enum RoomStat
+{
+    Appeal,
+    Comfort,
+    Stimulation,
+    Health,
+
+    /// <summary>Called "Evolution" in the game data and "Mutation" in the game's interface.</summary>
+    Evolution,
+}
+
+/// <summary>A furniture definition.</summary>
+/// <param name="Effects">Room stat changes (power 1 per the game's furniture guide).</param>
+/// <param name="OtherEffects">Every other numeric effect, by its key in the game data (e.g. BreedSuppression).</param>
+/// <param name="CanBeRare">False when the data says the piece has no rare version; true otherwise (the game's default).</param>
+public sealed record FurnitureInfo(
+    string Id,
+    string Name,
+    string? Set,
+    bool CanBeRare,
+    bool Removed,
+    IReadOnlyDictionary<RoomStat, int> Effects,
+    IReadOnlyDictionary<string, double> OtherEffects);
+
+/// <summary>
+/// A collar class from the game data.
+/// </summary>
+/// <param name="Id">Class id as stored on a cat's collar (e.g. "Tank", "Medic", "Colorless").</param>
+/// <param name="StatModifiers">The collar's stat changes (<c>stat_mods</c>).</param>
+/// <param name="LevelUpStats">The stats the class offers on level-up (<c>levelup_stats</c>), in file order.</param>
+/// <param name="Advanced">From advanced_classes.gon.</param>
+public sealed record ClassInfo(string Id, string Name, IReadOnlyDictionary<StatKind, int> StatModifiers, IReadOnlyList<StatKind> LevelUpStats, bool Advanced)
+{
+    public override string ToString() => Name;
 }

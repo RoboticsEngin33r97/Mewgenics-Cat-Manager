@@ -1,0 +1,272 @@
+<UserControl x:Class="CatManager.WPF.Views.BreedingPlannerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:BreedingPlannerViewModel}">
+    <UserControl.Resources>
+        <Style x:Key="Cell" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="Num" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+        <Style x:Key="Grid" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+            <Setter Property="AutoGenerateColumns" Value="False" />
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="HeadersVisibility" Value="Column" />
+            <Setter Property="GridLinesVisibility" Value="None" />
+            <Setter Property="CanUserAddRows" Value="False" />
+            <Setter Property="SelectionMode" Value="Single" />
+            <Setter Property="MinRowHeight" Value="28" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
+        </Style>
+        <Style x:Key="Badge" TargetType="Border">
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Padding" Value="5,0" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="#33E0A040" />
+        </Style>
+        <DataTemplate x:Key="ParentCardTemplate" DataType="{x:Type vm:ParentCard}">
+            <Border Style="{StaticResource Card}" Margin="0,0,10,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.ColumnSpan="2" Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,6" />
+                    <TextBlock Grid.Row="1" Text="Class" Style="{StaticResource Muted}" Margin="0,0,12,2" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Class}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="2" Text="Inbreeding" Style="{StaticResource Muted}" Margin="0,0,12,2" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Inbreeding}" />
+                    <TextBlock Grid.Row="3" Text="Pedigree" Style="{StaticResource Muted}" Margin="0,0,12,2" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Pedigree}" />
+                    <TextBlock Grid.Row="4" Text="Actives" Style="{StaticResource Muted}" Margin="0,0,12,2" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Actives}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="5" Text="Passives" Style="{StaticResource Muted}" Margin="0,0,12,2" />
+                    <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Passives}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="6" Text="Disorders" Style="{StaticResource Muted}" Margin="0,0,12,2" />
+                    <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Disorders}" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#E07070" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Disorders}" Value="none">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Grid.Row="7" Text="Mutations" Style="{StaticResource Muted}" Margin="0,0,12,2" />
+                    <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding Mutations}" TextWrapping="Wrap" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <DockPanel Margin="16,8,16,12">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Breeding Planner" Style="{StaticResource PageTitle}" />
+            <WrapPanel Margin="0,10,0,0">
+                <StackPanel Margin="0,0,10,0">
+                    <TextBlock Text="Parent A" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
+                    <ComboBox Width="300" ItemsSource="{Binding Choices}" SelectedItem="{Binding ParentA}" IsEditable="True" IsTextSearchEnabled="True" />
+                </StackPanel>
+                <Button Content="&#xE8AB;" FontFamily="{StaticResource IconFont}" ToolTip="Swap parents" Command="{Binding SwapCommand}"
+                        VerticalAlignment="Bottom" Margin="0,0,10,0" />
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Parent B" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
+                    <ComboBox Width="300" ItemsSource="{Binding Choices}" SelectedItem="{Binding ParentB}" IsEditable="True" IsTextSearchEnabled="True" />
+                </StackPanel>
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Breeding room" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
+                    <ComboBox x:Name="RoomBox" Width="330" ItemsSource="{Binding RoomChoices}" SelectedItem="{Binding SelectedRoom}" DisplayMemberPath="Display"
+                              ToolTip="Stimulation is worked out from the furniture in the room (game data). The room both parents are in is chosen automatically." />
+                </StackPanel>
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Room Stimulation" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
+                    <TextBox x:Name="StimBox" Width="110" Text="{Binding StimulationText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
+                             ToolTip="The breeding room's Stimulation, from the game. No default is assumed: enter the value to see the chances." />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="Target stat value" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
+                    <ComboBox Width="90" ItemsSource="{Binding TargetOptions}" SelectedItem="{Binding TargetStat}"
+                              ToolTip="Shows the chance that a stat (and all stats) reach this value." />
+                </StackPanel>
+            </WrapPanel>
+            <TextBlock Text="{Binding RoomSummary}" Margin="0,8,0,0" Style="{StaticResource Muted}" MaxWidth="1100" HorizontalAlignment="Left" TextWrapping="Wrap"
+                       Visibility="{Binding RoomSummary, Converter={StaticResource NullToVis}}" />
+            <TextBlock Text="{Binding Message}" Margin="0,10,0,0" Style="{StaticResource Muted}" MaxWidth="900" HorizontalAlignment="Left"
+                       Visibility="{Binding HasPrediction, Converter={StaticResource InvBoolToVis}}" />
+            <Border Style="{StaticResource Card}" Margin="0,10,0,0" Background="#33E0A040" BorderBrush="#99E0A040" HorizontalAlignment="Left" MaxWidth="900"
+                    Visibility="{Binding Warning, Converter={StaticResource NullToVis}}">
+                <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" />
+            </Border>
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0" PreviewMouseWheel="OnWheel">
+            <StackPanel>
+                <UniformGrid Columns="2">
+                    <ContentControl Content="{Binding CardA}" ContentTemplate="{StaticResource ParentCardTemplate}" Visibility="{Binding CardA, Converter={StaticResource NullToVis}}" />
+                    <ContentControl Content="{Binding CardB}" ContentTemplate="{StaticResource ParentCardTemplate}" Visibility="{Binding CardB, Converter={StaticResource NullToVis}}" />
+                </UniformGrid>
+
+                <StackPanel Visibility="{Binding HasPrediction, Converter={StaticResource BoolToVis}}">
+                    <Border Style="{StaticResource Card}">
+                        <ItemsControl ItemsSource="{Binding Facts}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:FactRow}">
+                                    <StackPanel Margin="0,0,28,4" ToolTip="{Binding Tooltip}" MinWidth="150">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Key}" Style="{StaticResource Muted}" FontSize="12" />
+                                            <Border Style="{StaticResource Badge}"><TextBlock Text="{Binding Confidence}" FontSize="10" /></Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Value}" FontSize="16" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Monte Carlo check" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <ComboBox Margin="12,0,0,0" Width="160" ItemsSource="{Binding SampleOptions}" SelectedItem="{Binding Samples}" ItemStringFormat="{}{0:N0} kittens" />
+                                <Button Margin="8,0,0,0" Content="Simulate" Command="{Binding SimulateCommand}"
+                                        Visibility="{Binding IsSimulating, Converter={StaticResource InvBoolToVis}}" />
+                                <Button Margin="8,0,0,0" Content="Cancel" Command="{Binding SimulateCancelCommand}"
+                                        Visibility="{Binding IsSimulating, Converter={StaticResource BoolToVis}}" />
+                                <ProgressBar Margin="12,0,0,0" Width="200" Height="6" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" VerticalAlignment="Center"
+                                             Visibility="{Binding IsSimulating, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                            <TextBlock Margin="0,6,0,0" Style="{StaticResource Muted}" Text="Draws whole kittens with the same rules and fills the Simulated columns, so you can compare the calculated chances with observed frequencies." />
+                            <TextBlock Margin="0,4,0,0" Text="{Binding SimulationSummary}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="Base stats" Style="{StaticResource SectionHeader}" />
+                    <TextBlock Text="{Binding TotalSummary}" Style="{StaticResource Muted}" />
+                    <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding Stats}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Stat" Binding="{Binding Stat}" Width="60" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTemplateColumn Header="Parent A" Width="80">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding A}" HorizontalAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                   Foreground="{Binding A, Converter={StaticResource StatBrush}}" FontWeight="SemiBold" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Parent B" Width="80">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding B}" HorizontalAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                   Foreground="{Binding B, Converter={StaticResource StatBrush}}" FontWeight="SemiBold" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Chance A's" Binding="{Binding ChanceA}" Width="90" ElementStyle="{StaticResource Num}" />
+                            <DataGridTextColumn Header="Chance B's" Binding="{Binding ChanceB}" Width="90" ElementStyle="{StaticResource Num}" />
+                            <DataGridTextColumn Header="Expected" Binding="{Binding Expected}" Width="80" ElementStyle="{StaticResource Num}" />
+                            <DataGridTextColumn Header="Range" Binding="{Binding Range}" Width="70" ElementStyle="{StaticResource Num}" />
+                            <DataGridTextColumn Header="At least target" Binding="{Binding AtLeastTarget}" Width="110" ElementStyle="{StaticResource Num}" />
+                            <DataGridTextColumn Header="Simulated A / B" Binding="{Binding Simulated}" Width="*" ElementStyle="{StaticResource Cell}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Text="Active abilities" Style="{StaticResource SectionHeader}" />
+                    <TextBlock Text="{Binding ActiveSummary}" Style="{StaticResource Muted}" />
+                    <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding Actives}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Ability" Binding="{Binding Name}" Width="220" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTextColumn Header="From" Binding="{Binding From}" Width="140" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTextColumn Header="Chance" Binding="{Binding Chance}" Width="90" ElementStyle="{StaticResource Num}" SortMemberPath="Value" />
+                            <DataGridTextColumn Header="Simulated" Binding="{Binding Simulated}" Width="90" ElementStyle="{StaticResource Num}" />
+                            <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="*" ElementStyle="{StaticResource Cell}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Text="Passive abilities" Style="{StaticResource SectionHeader}" />
+                    <TextBlock Text="{Binding PassiveSummary}" Style="{StaticResource Muted}" />
+                    <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding Passives}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Passive" Binding="{Binding Name}" Width="220" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTextColumn Header="From" Binding="{Binding From}" Width="140" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTextColumn Header="Chance" Binding="{Binding Chance}" Width="90" ElementStyle="{StaticResource Num}" SortMemberPath="Value" />
+                            <DataGridTextColumn Header="Simulated" Binding="{Binding Simulated}" Width="90" ElementStyle="{StaticResource Num}" />
+                            <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="*" ElementStyle="{StaticResource Cell}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Text="Disorders" Style="{StaticResource SectionHeader}" />
+                    <TextBlock Text="{Binding DisorderSummary}" Style="{StaticResource Muted}" />
+                    <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding Disorders}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Disorder" Binding="{Binding Name}" Width="220" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTextColumn Header="From" Binding="{Binding From}" Width="140" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTextColumn Header="Chance" Binding="{Binding Chance}" Width="90" ElementStyle="{StaticResource Num}" SortMemberPath="Value" />
+                            <DataGridTextColumn Header="Simulated" Binding="{Binding Simulated}" Width="90" ElementStyle="{StaticResource Num}" />
+                            <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="*" ElementStyle="{StaticResource Cell}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Text="Body parts and mutations" Style="{StaticResource SectionHeader}" />
+                    <TextBlock Text="{Binding PartSummary}" Style="{StaticResource Muted}" />
+                    <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding Parts}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Part" Binding="{Binding Part}" Width="90" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTextColumn Header="Parent A" Binding="{Binding A}" Width="140" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTextColumn Header="Parent B" Binding="{Binding B}" Width="140" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTextColumn Header="Mutation" Binding="{Binding Mutation}" Width="80" ElementStyle="{StaticResource Num}" />
+                            <DataGridTextColumn Header="Defect" Binding="{Binding Defect}" Width="80" ElementStyle="{StaticResource Num}" />
+                            <DataGridTextColumn Header="Outcomes (calculated)" Binding="{Binding Outcomes}" Width="2*" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTextColumn Header="Simulated" Binding="{Binding Simulated}" Width="*" ElementStyle="{StaticResource Cell}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Text="Number of mutated part groups" Style="{StaticResource SectionHeader}" />
+                    <TextBlock Text="{Binding MutationSummary}" Style="{StaticResource Muted}" />
+                    <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding MutationCounts}" HorizontalAlignment="Left">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Groups" Binding="{Binding Key}" Width="70" ElementStyle="{StaticResource Num}" />
+                            <DataGridTextColumn Header="Chance" Binding="{Binding Value}" Width="90" ElementStyle="{StaticResource Num}" />
+                            <DataGridTextColumn Header="Cumulative" Binding="{Binding Confidence}" Width="150" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTextColumn Header="Simulated" Binding="{Binding Tooltip}" Width="90" ElementStyle="{StaticResource Num}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Text="Sources and limits" Style="{StaticResource SectionHeader}" />
+                    <ItemsControl ItemsSource="{Binding Notes}" Margin="0,0,0,12">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding StringFormat='• {0}'}" Style="{StaticResource Muted}" Margin="0,0,0,3" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>
