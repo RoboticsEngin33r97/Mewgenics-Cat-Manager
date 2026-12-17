@@ -1,43 +1,133 @@
 # Mewgenics Cat Manager
 
-Unofficial Windows companion for Mewgenics: read your save, browse every cat, family trees and breeding analysis.
-It never modifies the game's save.
+An unofficial, fan-made Windows companion app for **Mewgenics**. It reads your save file and helps you understand
+and plan your colony: every cat that has ever lived in it, complete family trees, inbreeding, and what two cats'
+kittens are likely to inherit.
 
-Status: **Phase 3 (core application: registry and cat details) done.** Family tree, breeding and statistics follow in later phases. See `docs/CHANGELOG.md`.
+**It never changes your save.** The save is copied to a private temporary file and only read. Everything runs locally
+on your PC: no accounts, no cloud services, no telemetry and no network calls.
 
-## Run
+> **Made with AI, checked by a human.** This application was written with an AI coding assistant (Claude Code by
+> Anthropic). A human checked the results against real Mewgenics game data: a real campaign save (59 cats, 18 save
+> files) and the game installation. Where a number comes from community documentation or an estimate rather than the
+> game itself, the app says so (see [Accuracy](#accuracy)).
 
-```
+## What it does
+
+**Your colony**
+- **Dashboard**: cats at home, on adventures, dead and departed, generations, highest inbreeding, disorders.
+- **Cat Registry**: a sortable, filterable table of every cat with its stats, class, status, mutations, abilities and
+  inbreeding. Saved filter presets and configurable columns.
+- **Cat Details**: everything the save knows about a cat: base and current stats, abilities, passives, disorders,
+  mutations, injuries, equipment, parents, children, siblings and relationships. You can add private notes, tags and
+  favourites, which are stored by the app and never in the save.
+
+**Genetics and breeding**
+- **Family Tree**: a tree for one cat or for the whole colony, built only from the parentage recorded in the save. You
+  can zoom, pan, expand and collapse branches, and compare two cats to see their shared ancestors.
+- **Inbreeding**: Wright's coefficient, computed with the game's own kinship algorithm. On the test saves it matches
+  the game's stored values for every cat.
+- **Breeding Planner**: pick two cats to see what their kittens can inherit:
+  - each base stat, with its expected value and the chance of reaching a target;
+  - each active and passive ability;
+  - mutations per body part, disorders and birth defects;
+  - twins.
+
+  The room's Stimulation is worked out from its furniture. An optional Monte Carlo simulation of up to 1,000,000 kittens
+  checks the calculated chances.
+- **Pair Ranking**: every eligible pair, ranked by weighted objectives you set, such as maximising Constitution,
+  keeping a mutation or avoiding inbreeding. Each score is explained.
+- **Class Advisor**: pick a class to see the three cats best suited to it, and the pairs most likely to produce a
+  suitable kitten.
+- **Genetic Analysis** and **Colony Statistics**: diversity, mutation and disorder distributions, generations and
+  history, with charts and filters.
+
+**Your cats, alive**
+- Pictures of *your* cats, drawn from the game's own art in your installation.
+- In the cat details the cat plays the game's house animations, with the same sounds the game plays on the same
+  frames. It blinks, meows with its own voice and pitch, purrs, kneads, scratches its ear and sleeps. Click it to pet
+  it.
+- Game icons for abilities, passives, disorders and injuries.
+- A little Mewgenics humour: cats say their class's lines from the game, Tink gives breeding tips, and the app adds
+  a few jokes of its own.
+
+Animation, sound, sound effects and humour can each be switched off in **Settings**. The app has dark and light themes.
+
+## Requirements
+
+- Windows 10 or 11.
+- The [.NET 10 SDK](https://dotnet.microsoft.com/download) (to build and run from source).
+- Mewgenics installed through Steam, for names, descriptions, pictures, icons and sounds. Without it the app still
+  reads the save, but shows game ids instead of names and no pictures.
+
+## Getting started
+
+```powershell
+git clone https://github.com/RoboticsEngin33r97/Mewgenics-Cat-Manager.git
+cd Mewgenics-Cat-Manager
 dotnet run --project src/CatManager.WPF
 ```
 
-The app finds your Steam saves and opens the most recent one (or use Ctrl+O). Names and descriptions come from
-`resources.gpak` in your Mewgenics installation. Your notes, tags, favourites and settings are stored in
+The app finds your Steam saves and opens the most recent one. You can also pick a save with **Ctrl+O**. While the game
+writes to the save, the app notices and offers to reload. Your notes, tags, favourites and settings are kept in
 `%LOCALAPPDATA%\MewgenicsCatManager`.
+
+## Accuracy
+
+The app aims to be correct and to show where its numbers come from. Every game rule it uses is documented in
+[`docs/BREEDING_FORMULAS.md`](docs/BREEDING_FORMULAS.md), with its source and one of these labels:
+
+| Label | Meaning |
+|---|---|
+| VERIFIED | Confirmed against the game's implementation or data |
+| TESTED | Reproduced with real save data |
+| DOCUMENTED | Taken from community documentation (version stated) |
+| ESTIMATED | Based on incomplete information |
+| UNKNOWN | Not understood yet |
+
+The app shows these labels next to its results, so an estimate never looks like an exact game value. Breeding scores
+and role weights are starting points you can change, not the one "best" choice.
+
+## Project layout
+
+| Project | Purpose |
+|---|---|
+| `CatManager.SaveParser` | Read-only save reader: SQLite, LZ4 and the binary cat records |
+| `CatManager.Core` | Domain models, pedigree graph, family-tree layouts |
+| `CatManager.GameData` | Reads names, art, icons and sounds from the game's `resources.gpak` at run time |
+| `CatManager.Breeding` | Kinship and inbreeding, inheritance rules, rooms, Monte Carlo simulation |
+| `CatManager.Analytics` | Colony statistics, cat evaluation, pair ranking, class advisor |
+| `CatManager.Infrastructure` | Settings and the local database for notes and favourites |
+| `CatManager.WPF` | The Windows app (WPF, MVVM) |
+| `CatManager.DiagnosticCli` | `catmanager-diag`: exports a save to JSON and runs other checks |
+
+More detail is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/SAVE_FORMAT.md`](docs/SAVE_FORMAT.md),
+[`docs/GAME_MEDIA.md`](docs/GAME_MEDIA.md) and [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 
 ## Build and test
 
-Requires the .NET 10 SDK (or newer SDK with the .NET 10 runtime).
-
-```
+```powershell
 dotnet build MewgenicsCatManager.slnx
 dotnet test MewgenicsCatManager.slnx
 ```
 
-Tests in `RealSaveTests` use save files in `saves/` (not committed) and are skipped when it is absent.
+Some tests read a real save from `saves/` and the installed game. Saves are never committed, so these tests are
+skipped when either is missing.
 
-## Diagnostic tool
+Diagnostic tool examples:
 
-```
+```powershell
 dotnet run --project src/CatManager.DiagnosticCli -- list
-dotnet run --project src/CatManager.DiagnosticCli -- summary <path-to.sav>
 dotnet run --project src/CatManager.DiagnosticCli -- export <path-to.sav> --out out/cats.json
-dotnet run --project src/CatManager.DiagnosticCli -- gamedata [path-to-resources.gpak]
 ```
 
-## Documentation
+## Legal
 
-- `docs/INITIAL_ANALYSIS.md` – analysis and plan
-- `docs/SAVE_FORMAT.md` – save format, sources and verification status
-- `docs/ARCHITECTURE.md` – project structure
-- `THIRD_PARTY_NOTICES.md` – licenses and attribution
+- Mewgenics is made by Edmund McMillen and Tyler Glaiel. This project has no connection to them, and they do not
+  endorse it.
+- The repository contains **no game assets**: no art, sounds, fonts or texts. The app reads them at run time from your
+  own installation and does not redistribute them.
+- Parts of the save parser and the cat-picture renderer were ported from
+  [MewTree](https://github.com/TotSamiyMorzh/mewgenics-mewtree) (MIT). See
+  [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for that and the other libraries used.
+- This project is released under the [MIT License](LICENSE).
