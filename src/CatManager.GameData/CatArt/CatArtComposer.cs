@@ -41,6 +41,18 @@ public sealed record ArtShape(SwfDocument Document, SwfShape Shape, SwfColorTran
 /// <summary>A composed cat: the drawing tree and the cat's 16-colour palette row.</summary>
 public sealed record CatPicture(ArtNode Root, IReadOnlyList<SwfColor> Palette);
 
+/// <summary>Face state laid over an animation: closed eyes (blink, sleep) and an open mouth (meow).</summary>
+[Flags]
+public enum CatFace
+{
+    Normal = 0,
+    EyesClosed = 1,
+    MouthOpen = 2,
+}
+
+/// <summary>An animation of swfs/catanis.swf: a frame label of the CatTest clip and the length of its timeline.</summary>
+public sealed record CatAnimationInfo(string Label, int Frames, double FrameRate);
+
 /// <summary>
 /// Builds pictures of cats the way the game composes them at run time from swfs/catparts.swf
 /// (CatHeadPlacements with markers for ears, eyes, eyebrows, mouth and the fur texture) and, for the whole cat,
@@ -51,12 +63,34 @@ public sealed class CatArtComposer
 {
     public const string Placements = "CatHeadPlacements";
     public const string TreeRig = "familytree_fla.cat_6";
+    public const string AnimationRoot = "CatTest";
 
     private readonly SwfDocument _parts;
+    private readonly bool _plain;
     private readonly SwfDocument? _tree;
+    private readonly SwfDocument? _anis;
+    private readonly Dictionary<string, int> _labels = new(StringComparer.Ordinal);
+    private readonly HashSet<int> _markers = [];
     private readonly IReadOnlyList<IReadOnlyList<SwfColor>> _palette;
 
-    public CatArtComposer(SwfDocument parts, SwfDocument? familyTree, IReadOnlyList<IReadOnlyList<SwfColor>> paletteRows)
+    private CatArtComposer(SwfDocument plain)
+    {
+        _parts = plain;
+        _plain = true;
+        _palette = [];
+    }
+
+    /// <summary>
+    /// Any symbol of any SWF at one frame, drawn as it is (no cat parts, no palette shader): ability, passive, disorder and
+    /// status icons. Null when it draws nothing.
+    /// </summary>
+    public static ArtNode? DrawSymbol(SwfDocument doc, int id, int frame)
+    {
+        ArgumentNullException.ThrowIfNull(doc);
+        return new CatArtComposer(doc).Draw(doc, id, frame, new Dictionary<string, Override>(StringComparer.Ordinal), 0, SwfColorTransform.Identity, null);
+    }
+
+    public CatArtComposer(SwfDocument parts, SwfDocument? familyTree, IReadOnlyList<IReadOnlyList<SwfColor>> paletteRows, SwfDocument? animations = null)
     {
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(paletteRows);
@@ -68,7 +102,27 @@ public sealed class CatArtComposer
         _parts = parts;
         _tree = familyTree is not null && familyTree.Symbols.ContainsKey(TreeRig) ? familyTree : null;
         _palette = paletteRows;
+        if (animations is not null && animations.Symbols.TryGetValue(AnimationRoot, out var root))
+        {
+            _anis = animations;
+            foreach (var (frame, label) in animations.FrameLabels(root))
+            {
+                _labels.TryAdd(label, frame);
+            }
+
+            // Editor markers in the animation clips (effect placeholders, 3D points): never drawn by the game.
+            foreach (var (name, id) in animations.Symbols)
+            {
+                if (name.Contains("MARKER", StringComparison.Ordinal) || name.Contains("PLACEHOLDER", StringComparison.Ordinal) || name.Contains("PointMarker", StringComparison.Ordinal))
+                {
+                    _markers.Add(id);
+                }
+            }
+        }
     }
+
+    /// <summary>True when swfs/catanis.swf was loaded and the cat can be animated.</summary>
+    public bool CanAnimate => _anis is not null;
 
     public bool CanDrawBody => _tree is not null;
 
@@ -77,17 +131,18 @@ public sealed class CatArtComposer
         ArgumentNullException.ThrowIfNull(gpak);
         var parts = SwfDocument.Load(gpak.Read("swfs/catparts.swf"));
         var tree = gpak.Contains("swfs/familytree.swf") ? SwfDocument.Load(gpak.Read("swfs/familytree.swf")) : null;
-        return new CatArtComposer(parts, tree, PalettePng.ReadRows(gpak.Read("textures/palette.png")));
+        var anis = gpak.Contains("swfs/catanis.swf") ? SwfDocument.Load(gpak.Read("swfs/catanis.swf")) : null;
+        return new CatArtComposer(parts, tree, PalettePng.ReadRows(gpak.Read("textures/palette.png")), anis);
     }
 
     private IReadOnlyList<SwfColor> PaletteRow(int index) =>
         _palette.Count == 0 ? [] : _palette[index >= 0 && index < _palette.Count ? index : 0];
 
     /// <summary>The head with its face parts; null if nothing could be drawn.</summary>
-    public CatPicture? Face(CatLook look)
+    public CatPicture? Face(CatLook look, CatFace face = CatFace.Normal)
     {
         ArgumentNullException.ThrowIfNull(look);
-        var root = Draw(_parts, _parts.Symbols[Placements], Math.Max(0, look.Head - 1), FaceOverrides(look), 0, SwfColorTransform.Identity);
+        var root = Draw(_parts, _parts.Symbols[Placements], Math.Max(0, look.Head - 1), FaceOverrides(look, face), 0, SwfColorTransform.Identity, null);
         return root is null ? null : new CatPicture(root, PaletteRow(look.Palette));
     }
 
@@ -100,7 +155,52 @@ public sealed class CatArtComposer
             return null;
         }
 
-        var ov = FaceOverrides(look);
+        var root = Draw(_tree, _tree.Symbols[TreeRig], 0, BodyOverrides(look, CatFace.Normal), 0, SwfColorTransform.Identity, null);
+        return root is null ? null : new CatPicture(root, PaletteRow(look.Palette));
+    }
+
+    /// <summary>The animations available in catanis.swf (frame labels of CatTest).</summary>
+    public IReadOnlyCollection<string> AnimationLabels => _labels.Keys;
+
+    /// <summary>The length of an animation: the timeline of the clip the game shows at that label. Null when unknown.</summary>
+    public CatAnimationInfo? Animation(string label)
+    {
+        if (_anis is null || !_labels.TryGetValue(label, out var at))
+        {
+            return null;
+        }
+
+        var clip = _anis.DisplayList(_anis.Symbols[AnimationRoot], at)
+            .Select(e => e.CharacterId).OfType<int>()
+            .FirstOrDefault(id => _anis.KindOf(id) == SwfCharacterKind.Sprite && !_markers.Contains(id));
+        return clip == 0 ? null : new CatAnimationInfo(label, _anis.FrameCount(clip), _anis.FrameRate);
+    }
+
+    /// <summary>
+    /// The whole cat at one frame of an animation, posed by the game's own clip (CatTest at <paramref name="label"/>, its
+    /// clip advanced <paramref name="frame"/> frames), with the cat's own parts in the named slots. Face names the clip
+    /// gives the head (e.g. head_eyes_closed) are applied on top of <paramref name="face"/>. Null when unavailable.
+    /// </summary>
+    public CatPicture? Pose(CatLook look, string label, int frame, CatFace face = CatFace.Normal)
+    {
+        ArgumentNullException.ThrowIfNull(look);
+        if (_anis is null || !_labels.TryGetValue(label, out var at))
+        {
+            return null;
+        }
+
+        var cache = new Dictionary<CatFace, Dictionary<string, Override>>();
+        Dictionary<string, Override> Overrides(CatFace f) => cache.TryGetValue(f, out var d) ? d : cache[f] = BodyOverrides(look, f);
+        var root = Draw(_anis, _anis.Symbols[AnimationRoot], at, Overrides(face), 0, SwfColorTransform.Identity, new Animate(Math.Max(0, frame), face, Overrides));
+        return root is null ? null : new CatPicture(root, PaletteRow(look.Palette));
+    }
+
+    /// <summary>Animation state passed down while drawing: frames since the root label (only at the root), and the face.</summary>
+    private sealed record Animate(int RootElapsed, CatFace Face, Func<CatFace, Dictionary<string, Override>> Overrides);
+
+    private Dictionary<string, Override> BodyOverrides(CatLook look, CatFace face)
+    {
+        var ov = FaceOverrides(look, face);
         ov["tail"] = Part("CatTail", look.Tail);
         ov["body"] = Part("CatBody", look.Body);
         ov["leg1"] = Part("CatLeg", look.Leg1);
@@ -109,8 +209,7 @@ public sealed class CatArtComposer
         ov["arm2"] = Part("CatLeg", look.Arm2);
         ov["head"] = Part(Placements, look.Head);
         ov["aux"] = Override.Hidden;
-        var root = Draw(_tree, _tree.Symbols[TreeRig], 0, ov, 0, SwfColorTransform.Identity);
-        return root is null ? null : new CatPicture(root, PaletteRow(look.Palette));
+        return ov;
     }
 
     private sealed record Override(bool Hide = false, string? Symbol = null, int Frame = 0, bool PositionOnly = false, (int Id, int Frame)? Extra = null)
@@ -118,7 +217,7 @@ public sealed class CatArtComposer
         public static Override Hidden { get; } = new(Hide: true);
     }
 
-    private Dictionary<string, Override> FaceOverrides(CatLook look) => new(StringComparer.Ordinal)
+    private Dictionary<string, Override> FaceOverrides(CatLook look, CatFace face) => new(StringComparer.Ordinal)
     {
         ["tex"] = new Override(Frame: Math.Max(0, look.Texture - 1)),
         ["scars"] = Override.Hidden,
@@ -126,9 +225,9 @@ public sealed class CatArtComposer
         ["wrinkles"] = Override.Hidden,
         ["lear"] = Part("CatEar", look.LeftEar),
         ["rear"] = Part("CatEar", look.RightEar),
-        ["leye"] = Part("CatEye", look.LeftEye, positionOnly: true, brow: look.LeftEyebrow),
-        ["reye"] = Part("CatEye", look.RightEye, positionOnly: true, brow: look.RightEyebrow),
-        ["mouth"] = Part("CatMouth", look.Mouth, positionOnly: true),
+        ["leye"] = Part((face & CatFace.EyesClosed) != 0 ? "CatEyeClosed" : "CatEye", look.LeftEye, positionOnly: true, brow: look.LeftEyebrow),
+        ["reye"] = Part((face & CatFace.EyesClosed) != 0 ? "CatEyeClosed" : "CatEye", look.RightEye, positionOnly: true, brow: look.RightEyebrow),
+        ["mouth"] = Part((face & CatFace.MouthOpen) != 0 ? "CatMouthOpen" : "CatMouth", look.Mouth, positionOnly: true),
         ["ahead"] = Override.Hidden,
         ["aface"] = Override.Hidden,
         ["aneck"] = Override.Hidden,
@@ -145,12 +244,12 @@ public sealed class CatArtComposer
         return new Override(Symbol: symbol, Frame: index - 1, PositionOnly: positionOnly, Extra: extra);
     }
 
-    private ArtNode? Draw(SwfDocument doc, int id, int frame, Dictionary<string, Override> ov, int depth, SwfColorTransform cx)
+    private ArtNode? Draw(SwfDocument doc, int id, int frame, Dictionary<string, Override> ov, int depth, SwfColorTransform cx, Animate? anim)
     {
         switch (doc.KindOf(id))
         {
             case SwfCharacterKind.Shape:
-                return new ArtShape(doc, doc.Shape(id), cx, ReferenceEquals(doc, _parts));
+                return new ArtShape(doc, doc.Shape(id), cx, !_plain && ReferenceEquals(doc, _parts));
             case SwfCharacterKind.Sprite when depth <= 12:
                 break;
             default:
@@ -177,7 +276,33 @@ public sealed class CatArtComposer
             var m = e.Matrix;
             (int Id, int Frame)? extra = null;
             var d = doc;
-            if (ov.TryGetValue(e.Name.Length > 0 ? e.Name : "#" + cid, out var o))
+            var name = e.Name;
+            var childOv = ov;
+            if (anim is not null && ReferenceEquals(doc, _anis))
+            {
+                if (_markers.Contains(cid))
+                {
+                    continue;
+                }
+
+                // The clips name the head after a face of data/catgen.gon (head_eyes_closed, head_shock, ...).
+                if (name.StartsWith("head_", StringComparison.Ordinal))
+                {
+                    var f = anim.Face;
+                    f |= name.Contains("eyes_closed", StringComparison.Ordinal) ? CatFace.EyesClosed : CatFace.Normal;
+                    f |= name.Contains("mouth_open", StringComparison.Ordinal) || name.Contains("shock", StringComparison.Ordinal) ? CatFace.MouthOpen : CatFace.Normal;
+                    childOv = anim.Overrides(f);
+                    name = "head";
+                }
+                else if (!ov.ContainsKey(name) && doc.KindOf(cid) == SwfCharacterKind.Sprite)
+                {
+                    // A nested clip plays its own timeline from the frame it was placed (the root is held at its label).
+                    var n = doc.FrameCount(cid);
+                    childFrame = anim.RootElapsed >= 0 ? anim.RootElapsed % n : (((frame - e.PlacedAt) % n) + n) % n;
+                }
+            }
+
+            if (childOv.TryGetValue(name.Length > 0 ? name : "#" + cid, out var o))
             {
                 if (o.Hide)
                 {
@@ -212,12 +337,13 @@ public sealed class CatArtComposer
 
             var childCx = e.ColorTransform is { } t ? SwfColorTransform.Compose(cx, t) : cx;
             var drawn = new List<ArtNode>(2);
-            if (Draw(d, child, childFrame, ov, depth + 1, childCx) is { } n1)
+            var childAnim = anim is null ? null : anim with { RootElapsed = -1 };
+            if (Draw(d, child, childFrame, childOv, depth + 1, childCx, childAnim) is { } n1)
             {
                 drawn.Add(n1);
             }
 
-            if (extra is { } x && Draw(d, x.Id, x.Frame, ov, depth + 1, childCx) is { } n2)
+            if (extra is { } x && Draw(d, x.Id, x.Frame, childOv, depth + 1, childCx, childAnim) is { } n2)
             {
                 drawn.Add(n2);
             }

@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+### Scratching sounds and Mewgenics humour (2026-12-17)
+
+Added
+- The game's own animation sounds, on the frames the game uses: scratching an ear, kneading, falling asleep, waking up,
+  being petted (`GameSoundBank`, audio/combat_sfx.gon). Setting "Sound effects of the animations".
+- Mewgenics humour, setting "Show humour": cats say their class's lines from the game in the cat details, Tink gives
+  breeding tips in the Breeding Planner, NPC tips and colony jokes on the dashboard, funny loading lines
+  (`ColonyHumor`, `IGameCatalog.CatQuotes`/`Tips`, `GameTextTable.GetDialogue`).
+- `GonParser.Parse(text, lenient)` for the game's loosely written sound file.
+
+### Game icons for abilities, passives, disorders and injuries (2026-12-17)
+
+Added
+- Ability, passive, disorder and injury icons drawn from the game's own art (swfs/ability_icons.swf, swfs/ui.swf) in the
+  cat details and the Breeding Planner (parent cards and inheritance tables).
+- `GameIconLibrary`, `CatArtComposer.DrawSymbol`, `AbilityInfo.Icon`, `PassiveInfo.IconFor`; WPF `GameIconService`,
+  `GameIcon`. Sources and confidence in docs/GAME_MEDIA.md. No wiki images: the app stays offline.
+
+### Living cats: voices and animations (2026-12-17)
+
+Added
+- The cat details picture is alive: the game's own house animations (swfs/catanis.swf) drawn with the cat's own parts,
+  the class idle where the class has one, random activities (knead, clean, scratch ear, tail wag, sleep), blinking,
+  and meows and purrs with the cat's own voice set and pitch from the save; the mouth opens while it meows. Click the
+  cat to pet it. Dead cats keep their still picture.
+- Faces in the registry, family tree and Class Advisor blink.
+- `CatManager.GameData/Audio`: `CatVoiceLibrary`, `WavReader`, `Resampler`. `CatArtComposer.Pose`/`Animation`,
+  `CatFace`, `CatBehaviour`. `SwfDocument.FrameRate`, `FrameLabels`, and the frame each placement started.
+- `ClassInfo.IdleAnimation` from the class files. WPF: `CatVoiceService` (NAudio), `AnimatedCat`, `CatPortrait`.
+- Settings → Living cats: animation on/off, sound on/off, volume.
+- `catmanager-diag swf <entry> [filter]`.
+- docs/GAME_MEDIA.md with sources and confidence. Timings and the pitch meaning are ESTIMATED.
+- New dependency: NAudio.Core and NAudio.WinMM 2.2.1 (MIT).
+
 ### Phase 6 – Analytics, rooms and the remaining breeding gaps (2026-12-17)
 
 Added

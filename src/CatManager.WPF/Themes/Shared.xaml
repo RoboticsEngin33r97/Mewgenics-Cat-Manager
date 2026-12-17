@@ -2,7 +2,8 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="clr-namespace:CatManager.WPF.Converters"
                     xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
-                    xmlns:v="clr-namespace:CatManager.WPF.Views">
+                    xmlns:v="clr-namespace:CatManager.WPF.Views"
+                    xmlns:an="clr-namespace:CatManager.Analytics;assembly=CatManager.Analytics">
 
     <c:StatBrushConverter x:Key="StatBrush" />
     <c:StatusBrushConverter x:Key="StatusBrush" />
@@ -42,6 +43,25 @@
         <Setter Property="Padding" Value="12" />
         <Setter Property="Margin" Value="0,0,0,10" />
     </Style>
+
+    <!-- Mewgenics humour: a speech bubble with who says it (a cat or NPC of the game, or the app). -->
+    <DataTemplate x:Key="HumorBubble" DataType="{x:Type an:HumorLine}">
+        <Border Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1" CornerRadius="10" Padding="10,6">
+            <StackPanel>
+                <TextBlock FontSize="12" Opacity="0.75">
+                    <Run Text="{Binding Speaker, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" says" />
+                </TextBlock>
+                <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" FontStyle="Italic" Margin="0,2,0,0" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </DataTemplate>
 
     <Style x:Key="FilterLabel" TargetType="TextBlock">
         <Setter Property="Margin" Value="0,8,0,2" />

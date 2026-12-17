@@ -213,7 +213,9 @@ public sealed partial class MainViewModel : ObservableObject
         }
         else
         {
-            SaveText = _colony.IsLoading ? "Loading…" : "No save loaded";
+            SaveText = _colony.IsLoading
+                ? _settings.Current.Humor ? Analytics.ColonyHumor.LoadingLines[Random.Shared.Next(Analytics.ColonyHumor.LoadingLines.Count)] : "Loading…"
+                : "No save loaded";
             WindowTitle = "Mewgenics Cat Manager";
         }
     }

@@ -31,7 +31,10 @@ public sealed record OffspringStatRow(
 }
 
 /// <summary>An ability, passive or disorder the kitten may get.</summary>
-public sealed record OffspringTraitRow(string Name, string From, string Chance, double Value, string Simulated, string Note);
+public sealed record OffspringTraitRow(string Name, string From, string Chance, double Value, string Simulated, string Note, Portraits.IconRef? Icon = null);
+
+/// <summary>An ability, passive or disorder of a parent, with its game icon.</summary>
+public sealed record TraitChip(string Name, Portraits.IconRef Icon, bool IsNegative = false);
 
 /// <summary>One body part group.</summary>
 public sealed record PartRow(string Part, string A, string B, string Outcomes, string Mutation, string Defect, string Simulated, string Note);
@@ -48,7 +51,10 @@ public sealed record ParentCard(
     string Actives,
     string Passives,
     string Disorders,
-    string Mutations);
+    string Mutations,
+    IReadOnlyList<TraitChip> ActiveChips,
+    IReadOnlyList<TraitChip> PassiveChips,
+    IReadOnlyList<TraitChip> DisorderChips);
 
 /// <summary>
 /// Breeding Planner: pick two cats and a room Stimulation, see what a kitten can inherit and with which chance,
@@ -61,9 +67,30 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
     private SimulationResult? _simulation;
     private bool _suspend;
 
-    public BreedingPlannerViewModel(ColonyService colony)
+    private readonly SettingsService _settings;
+    private readonly Random _rng = new();
+    private string? _humorKey;
+    private bool _humorOn;
+
+    public BreedingPlannerViewModel(ColonyService colony, SettingsService settings)
     {
         _colony = colony;
+        _settings = settings;
+        _humorOn = _settings.Current.Humor;
+        _settings.Changed += (_, _) =>
+        {
+            if (_settings.Current.Humor == _humorOn)
+            {
+                return;
+            }
+
+            _humorOn = _settings.Current.Humor;
+            _humorKey = null;
+            if (_prediction is { } p)
+            {
+                Humor(p);
+            }
+        };
         _colony.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ColonyService.Colony))
@@ -350,9 +377,40 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
         TotalSummary = ActiveSummary = PassiveSummary = DisorderSummary = PartSummary = "";
     }
 
+    /// <summary>The app's comment on the kitten's inbreeding; null when humour is off.</summary>
+    [ObservableProperty]
+    public partial string? InbreedingQuip { get; private set; }
+
+    /// <summary>A breeding tip of Tink, read from the game (the inbreeding tip when the kitten would be inbred); null when humour is off.</summary>
+    [ObservableProperty]
+    public partial Analytics.HumorLine? BreederTip { get; private set; }
+
+    private void Humor(BreedingPrediction p)
+    {
+        var coi = p.Conditions.Inbreeding;
+        var key = string.Create(CultureInfo.InvariantCulture, $"{p.A.Name}|{p.B.Name}|{coi}");
+        if (key == _humorKey)
+        {
+            return;
+        }
+
+        _humorKey = key;
+        if (!_settings.Current.Humor || _colony.Colony?.Catalog is not { } catalog)
+        {
+            InbreedingQuip = null;
+            BreederTip = null;
+            return;
+        }
+
+        InbreedingQuip = Analytics.ColonyHumor.InbreedingQuip(coi);
+        BreederTip = Analytics.ColonyHumor.Tip(catalog, _rng, Analytics.ColonyHumor.BreedingTopics, preferFirst: coi >= 0.10, npc: "Tink");
+    }
+
     private void Fill(BreedingPrediction p)
     {
         Clear();
+        Humor(p);
+        var catalog = _colony.Colony?.Catalog;
         var sim = _simulation;
         string Sim(double? v) => v is { } x ? Pct(x) : "";
         string From(Origin o) => o switch
@@ -393,7 +451,7 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
 
         foreach (var t in p.Actives)
         {
-            Actives.Add(new OffspringTraitRow(t.Name, From(t.Origin), Pct(t.Chance), t.Chance, Sim(sim?.Actives.GetValueOrDefault(t.Id)), t.Note));
+            Actives.Add(new OffspringTraitRow(t.Name, From(t.Origin), Pct(t.Chance), t.Chance, Sim(sim?.Actives.GetValueOrDefault(t.Id)), t.Note, Portraits.TraitIcons.Ability(catalog, t.Id)));
         }
 
         ActiveSummary = $"At least one active ability: {Pct(p.AnyActiveChance)} (first attempt {Pct(BreedingRules.FirstActiveChance(c.Stimulation))}, second {Pct(p.SecondActiveAttemptChance)}). " +
@@ -401,7 +459,7 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
 
         foreach (var t in p.Passives)
         {
-            Passives.Add(new OffspringTraitRow(t.Name, From(t.Origin), Pct(t.Chance), t.Chance, Sim(sim?.Passives.GetValueOrDefault(t.Id)), t.Note));
+            Passives.Add(new OffspringTraitRow(t.Name, From(t.Origin), Pct(t.Chance), t.Chance, Sim(sim?.Passives.GetValueOrDefault(t.Id)), t.Note, Portraits.TraitIcons.Passive(catalog, t.Id)));
         }
 
         PassiveSummary = $"At least one passive: {Pct(p.AnyPassiveChance)} (one attempt at {Pct(BreedingRules.PassiveChance(c.Stimulation))})." + (sim is null ? "" : $" Simulated: {Pct(sim.AnyPassive)}.");
@@ -412,7 +470,7 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
             var note = fromParent && t.Note.Length > 0 ? "15 % per parent that has it; also in the birth-defect pool"
                 : fromParent ? "15 % per parent that has it"
                 : "Birth-defect pool, drawn when the inbreeding roll succeeds";
-            Disorders.Add(new OffspringTraitRow(t.Name, fromParent ? From(t.Origin) : "inbreeding", Pct(t.Chance), t.Chance, Sim(sim?.Disorders.GetValueOrDefault(t.Id)), note));
+            Disorders.Add(new OffspringTraitRow(t.Name, fromParent ? From(t.Origin) : "inbreeding", Pct(t.Chance), t.Chance, Sim(sim?.Disorders.GetValueOrDefault(t.Id)), note, Portraits.TraitIcons.Passive(catalog, t.Id)));
         }
 
         var pool = c.InbreedingDisorderPool;
@@ -537,7 +595,10 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
             List(g.Actives, a => a.Name + (a.IsCollarless ? " (Collarless)" : "")),
             List(g.Passives, p => p.Name + (p.Level >= 2 ? "+" : "")),
             List(g.Disorders, d => d.Name),
-            List(c.Mutations, m => $"{m.Part}: {m.Info?.Label ?? "#" + m.Index.ToString(CultureInfo.InvariantCulture)}"));
+            List(c.Mutations, m => $"{m.Part}: {m.Info?.Label ?? "#" + m.Index.ToString(CultureInfo.InvariantCulture)}"),
+            [.. g.Actives.Select(a => new TraitChip(a.Name + (a.IsCollarless ? " (Collarless)" : ""), Portraits.TraitIcons.Ability(catalog, a.Id)))],
+            [.. g.Passives.Select(p => new TraitChip(p.Name + (p.Level >= 2 ? "+" : ""), Portraits.TraitIcons.Passive(catalog, p.Id, p.Level)))],
+            [.. g.Disorders.Select(d => new TraitChip(d.Name, Portraits.TraitIcons.Passive(catalog, d.Id, d.Level), IsNegative: true))]);
     }
 
     private static string Describe(PartVersion v) => v.Kind switch

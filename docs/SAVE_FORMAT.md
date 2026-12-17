@@ -93,8 +93,8 @@ first fails and the framing used is stored on the record (`BlobFraming`). All ou
 | 14 | `texture`, `heritable_palette`, `collar_palette` | s32 × 3 | |
 | 15 | body parts | 14 × (5 × s32) | Order: body, head, tail, leg1, leg2, arm1, arm2, left eye, right eye, left eyebrow, right eyebrow, left ear, right ear, mouth. Per part: part index, texture index, scar index, 2 × UNKNOWN. Part index ≥ 300 = mutation, -2 = missing part (birth defect) (MewTree; DOCUMENTED). One cat has every part = 900 — meaning not yet known |
 | 16 | `unknown_0`, `unknown_1` | s32 × 2 | UNKNOWN |
-| 17 | `voice` | String | |
-| 18 | `pitch` | f64 | Voice pitch modifier |
+| 17 | `voice` | String | Voice set: `audio/voices/<voice>.gon` in resources.gpak (e.g. female5, male1, spidercat) |
+| 18 | `pitch` | f64 | Voice pitch modifier (0.70–1.64 in our save); played as a playback-rate factor — ESTIMATED, see GAME_MEDIA.md |
 | 19 | `stats_heritable` | 7 × s32 | **Base stats passed to kittens.** Order: Str, Dex, Con, Int, Spd, Cha, Lck. 3..7 in all our cats |
 | 20 | `stats_delta_levelling` | 7 × s32 | Level-ups and events (can be negative) |
 | 21 | `stats_delta_injuries` | 7 × s32 | ≤ 0; equals the injury counters × debuff table (checked) |

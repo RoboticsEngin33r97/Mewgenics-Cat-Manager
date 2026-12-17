@@ -24,7 +24,12 @@ src/
     Swf/                     SWF reader (FWS/CWS): symbols, sprite display lists, DefineShape 1–4 as fill loops +
                              strokes, lossless bitmaps (ported from MewTree catface.py)
     CatArt/                  PalettePng (palette.png rows), CatArtComposer: CatLook → face or whole-cat ArtNode tree
+                             + GameIconLibrary (ability/passive/disorder icons of ability_icons.swf, status icons of ui.swf)
+                             Audio/GameSoundBank (combat_sfx.gon: sounds tied to animation frames)
                              (CatHeadPlacements + familytree_fla.cat_6 rig, per-cat parts, palette shader, clip masks)
+                             + Pose(): the game's house animations of swfs/catanis.swf (CatTest labels, nested clips on their
+                             own timelines, CatFace: closed eyes / open mouth); CatBehaviour: idle, activities, blinks, sound cues
+    Audio/                   CatVoiceLibrary (audio/voices/<voice>.gon groups + WAV files), WavReader (PCM/float), Resampler (pitch)
   CatManager.Breeding       Genetics/: KinshipCalculator (game COI algorithm + validation), RelationshipAnalyzer
                              (shared ancestors, Wright paths, r), PedigreeCompleteness, InbreedingRiskScale
                              Inheritance/: BreedingRules, ParentGenetics, InheritanceCalculator (exact), KittenSimulator (Monte Carlo)
@@ -32,7 +37,8 @@ src/
                              (checks the Stimulation rule against kittens born between two saves)
   CatManager.Analytics       ColonyStatistics (overview, genetics, diversity, history; filterable), CatEvaluator +
                              RoleProfile (configurable role scores), PairRanker (weighted objectives over all pairs, explained),
-                             ClassAdvisor + ClassProfile (best cats and pairs for a class, weights from game class data)
+                             ClassAdvisor + ClassProfile (best cats and pairs for a class, weights from game class data),
+                             ColonyHumor (game cat lines and NPC tips, the app's own jokes; presentation only)
   CatManager.Infrastructure  Microsoft.Data.Sqlite, Logging.Abstractions
     AppPaths                 %LOCALAPPDATA%\MewgenicsCatManager (override: CATMANAGER_DATA_DIR), save key
     SqliteUserMetadataStore  userdata.db: notes, tags, favourites per (save key, cat id)
@@ -42,21 +48,25 @@ src/
     App                      DI composition root, Fluent theme (dark default), unhandled-exception logging
     Services/                ColonyService (load + metadata), GameCatalogService, SettingsService,
                              SaveWatcher (FileSystemWatcher, debounced), DialogService
+                             CatVoiceService (NAudio mixer: the cat's voice group, random file, its pitch, volume)
     Portraits/               ArtDrawingBuilder (ArtNode → frozen WPF Drawing, off the UI thread, shared geometry cache),
-                             PortraitService (loads the art once, caches DrawingImage per appearance)
+                             PortraitService (loads the art once, caches DrawingImage per appearance and face)
+                             GameIconService (game icons, cached per icon)
     Controls/               ZoomPanHost (zoom around cursor, pan, fit, centre on a point), ChartView (column, bar, line
-                             and donut charts drawn in OnRender, validated palette, hover tooltips)
+                             and donut charts drawn in OnRender, validated palette, hover tooltips), AnimatedCat (living
+                             whole cat in the details, synced with its voice; click to pet), CatPortrait (blinking face), GameIcon
     ViewModels/              Main (navigation, load, shortcuts), Dashboard, Registry, CatRow, CatDetails, FamilyTree,
                              GeneticAnalysis, BreedingPlanner, PairRanking, ClassAdvisor, ColonyStatistics, Settings
     Views/ Themes/ Converters/
   CatManager.DiagnosticCli   catmanager-diag list | summary | export | gamedata | catart | kinship | breed | breedcheck |
-                             rooms <save> | stimcheck <saves or folders> | gpak <filter> [outDir] (local study only)
+                             rooms <save> | stimcheck <saves or folders> | gpak <filter> [outDir] | swf <entry> [filter] (local study only)
 tests/
   CatManager.Parser.Tests    Parser; synthetic records + real-save tests (skipped without saves/)
   CatManager.Tests           GameData (synthetic gpak/GON/CSV), SWF/palette/composer (synthetic SWF + PNG;
                              one test draws every cat of saves/ from the installed game, skipped without it), PedigreeGraph, CatFilter, metadata store, settings,
                              kinship/COI, Wright paths, pedigree completeness, genealogy layouts, inheritance rules and Monte Carlo,
-                             room stats, disorder pool, mutation cap, statistics, role scores, pair ranking
+                             room stats, disorder pool, mutation cap, statistics, role scores, pair ranking, voices, WAV,
+                             pitch, cat behaviour, animation poses (one test animates and voices real cats from the game)
 ```
 
 Principles in force:

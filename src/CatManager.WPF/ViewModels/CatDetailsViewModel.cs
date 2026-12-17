@@ -15,9 +15,9 @@ public sealed record StatRow(string Name, int Base, int Levelling, int Injury, i
 }
 
 /// <summary>A named thing with an optional description (ability, passive, mutation, item).</summary>
-public sealed record TraitRow(string Name, string? Detail, string? Description, bool IsNegative = false, bool IsUnknown = false);
+public sealed record TraitRow(string Name, string? Detail, string? Description, bool IsNegative = false, bool IsUnknown = false, Portraits.IconRef? Icon = null);
 
-public sealed record KeyValueRow(string Key, string Value);
+public sealed record KeyValueRow(string Key, string Value, Portraits.IconRef? Icon = null);
 
 /// <summary>A link to another cat; <see cref="Id"/> null for pedigree-only ancestors without a record.</summary>
 public sealed record CatLink(CatId Id, string Label, bool HasRecord);
@@ -26,12 +26,25 @@ public sealed partial class CatDetailsViewModel : ObservableObject
 {
     private readonly ColonyService _colony;
     private readonly Portraits.PortraitService _portraits;
+    private readonly SettingsService _settings;
+    private readonly Random _rng = new();
+    private bool _humorOn;
     private bool _loadingMetadata;
 
-    public CatDetailsViewModel(ColonyService colony, Portraits.PortraitService portraits)
+    public CatDetailsViewModel(ColonyService colony, Portraits.PortraitService portraits, SettingsService settings)
     {
         _colony = colony;
         _portraits = portraits;
+        _settings = settings;
+        _humorOn = _settings.Current.Humor;
+        _settings.Changed += (_, _) =>
+        {
+            if (_settings.Current.Humor != _humorOn)
+            {
+                _humorOn = _settings.Current.Humor;
+                NextQuote();
+            }
+        };
         _colony.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ColonyService.Colony))
@@ -39,6 +52,25 @@ public sealed partial class CatDetailsViewModel : ObservableObject
                 Show(CurrentId);
             }
         };
+    }
+
+    /// <summary>What the cat says: a line of its class from the game, or the app's joke for a cat that is gone. Null when humour is off.</summary>
+    [ObservableProperty]
+    public partial Analytics.HumorLine? Quote { get; private set; }
+
+    [RelayCommand]
+    private void NextQuote()
+    {
+        var colony = _colony.Colony;
+        if (!_settings.Current.Humor || colony is null || CurrentId is not { } id || !colony.Cats.TryGetValue(id, out var cat))
+        {
+            Quote = null;
+            return;
+        }
+
+        Quote = cat.Whereabouts.Status is CatStatus.Dead or CatStatus.Departed
+            ? Analytics.ColonyHumor.GoneLine(cat.Record.Name, cat.Whereabouts.Status, _rng)
+            : Analytics.ColonyHumor.CatLine(colony.Catalog, cat.Record.Name, cat.Record.Collar, _rng);
     }
 
     public event EventHandler<CatId>? NavigateRequested;
@@ -58,6 +90,12 @@ public sealed partial class CatDetailsViewModel : ObservableObject
     [ObservableProperty] public partial bool MetadataDirty { get; private set; }
     [ObservableProperty] public partial System.Windows.Media.ImageSource? Picture { get; private set; }
     [ObservableProperty] public partial string PictureStatus { get; private set; } = "";
+
+    /// <summary>The look of a cat that is alive, for the animated picture; null for dead cats (they keep the still picture).</summary>
+    [ObservableProperty] public partial CatAppearance? LiveAppearance { get; private set; }
+
+    /// <summary>The idle animation of the cat's class (classes/*.gon, alt_animations), or null.</summary>
+    [ObservableProperty] public partial string? IdleAnimation { get; private set; }
 
     public ObservableCollection<KeyValueRow> Facts { get; } = [];
     public ObservableCollection<StatRow> Stats { get; } = [];
@@ -84,6 +122,8 @@ public sealed partial class CatDetailsViewModel : ObservableObject
         if (id is not { } catId || colony is null || !colony.Cats.TryGetValue(catId, out var cat))
         {
             HasCat = false;
+            LiveAppearance = null;
+            Quote = null;
             Title = colony is null ? "No save loaded" : "Select a cat in the registry";
             Subtitle = StatusText = "";
             LoadMetadata(null);
@@ -143,25 +183,25 @@ public sealed partial class CatDetailsViewModel : ObservableObject
         foreach (var a in cat.ActiveAbilities)
         {
             var info = catalog.Ability(a);
-            Abilities.Add(new TraitRow(info?.Name ?? a, info?.Name is null ? null : a, info?.Description, IsUnknown: info is null && catalog.IsAvailable));
+            Abilities.Add(new TraitRow(info?.Name ?? a, info?.Name is null ? null : a, info?.Description, IsUnknown: info is null && catalog.IsAvailable, Icon: Portraits.TraitIcons.Ability(catalog, a)));
         }
 
         foreach (var a in r.Abilities.Basic.Where(a => !CatAbilities.IsEmpty(a)))
         {
             var info = catalog.Ability(a);
-            Abilities.Add(new TraitRow((info?.Name ?? a) + " (basic)", a, info?.Description));
+            Abilities.Add(new TraitRow((info?.Name ?? a) + " (basic)", a, info?.Description, Icon: Portraits.TraitIcons.Ability(catalog, a)));
         }
 
         foreach (var p in cat.Passives)
         {
             var info = catalog.Passive(p.Id);
-            Passives.Add(new TraitRow(info?.Name ?? p.Id, $"{p.Id}, level {p.Level}", info?.Describe(p.Level), info?.IsDisorder == true));
+            Passives.Add(new TraitRow(info?.Name ?? p.Id, $"{p.Id}, level {p.Level}", info?.Describe(p.Level), info?.IsDisorder == true, Icon: Portraits.TraitIcons.Passive(catalog, p.Id, p.Level)));
         }
 
         foreach (var p in cat.Disorders)
         {
             var info = catalog.Passive(p.Id);
-            Disorders.Add(new TraitRow(info?.Name ?? p.Id, $"{p.Id}, level {p.Level}", info?.Describe(p.Level), IsNegative: true));
+            Disorders.Add(new TraitRow(info?.Name ?? p.Id, $"{p.Id}, level {p.Level}", info?.Describe(p.Level), IsNegative: true, Icon: Portraits.TraitIcons.Passive(catalog, p.Id, p.Level)));
         }
 
         foreach (var m in cat.Mutations)
@@ -187,7 +227,7 @@ public sealed partial class CatDetailsViewModel : ObservableObject
         {
             if (r.Injuries.Counts[i] > 0)
             {
-                Injuries.Add(new(CatInjuries.Names[i].Replace('_', ' '), Inv(r.Injuries.Counts[i])));
+                Injuries.Add(new(CatInjuries.Names[i].Replace('_', ' '), Inv(r.Injuries.Counts[i]), Portraits.TraitIcons.Injury(i)));
             }
         }
 
@@ -229,6 +269,9 @@ public sealed partial class CatDetailsViewModel : ObservableObject
             Relationships.Add(new("Rival", $"{Link(rival).Label}, affinity {Inv(r.Personality.RivalAffinity, "0.00")}"));
         }
 
+        IdleAnimation = catalog.Classes.FirstOrDefault(c => c.Id == r.Collar)?.IdleAnimation;
+        LiveAppearance = cat.Whereabouts.Status is CatStatus.Dead ? null : r.Appearance;
+        NextQuote();
         LoadMetadata(catId);
         _ = LoadPictureAsync(catId, r.Appearance);
     }

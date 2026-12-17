@@ -49,7 +49,7 @@ public sealed partial class GameCatalog : IGameCatalog
                      && (n.StartsWith("data/abilities/", StringComparison.Ordinal) || n.StartsWith("data/passives/", StringComparison.Ordinal)
                          || n.StartsWith("data/items/", StringComparison.Ordinal) || n.StartsWith("data/mutations/", StringComparison.Ordinal)
                          || n.StartsWith("data/classes/", StringComparison.Ordinal)
-                         || n is "data/furniture_effects.gon" or "data/passive_pools.gon"))
+                         || n is "data/furniture_effects.gon" or "data/passive_pools.gon" or "data/catquotes.gon"))
                      .Order(StringComparer.Ordinal))
         {
             try
@@ -103,6 +103,10 @@ public sealed partial class GameCatalog : IGameCatalog
             {
                 BuildClasses(root, advanced: name.Contains("advanced", StringComparison.Ordinal));
             }
+            else if (name == "data/catquotes.gon")
+            {
+                BuildQuotes(root);
+            }
             else if (name == "data/furniture_effects.gon")
             {
                 BuildFurniture(root);
@@ -150,12 +154,31 @@ public sealed partial class GameCatalog : IGameCatalog
             name = baseName is null ? null : baseName + "+";
         }
 
-        return new AbilityInfo(id, name ?? Humanize(id), _text.Get(meta?.Str("desc")), meta?.Str("class"), variantOf);
+        // The icon: this ability's ability_icon, else the nearest one up the variant_of chain, else the chain's base id.
+        var icon = meta?.Str("ability_icon");
+        var root = id;
+        var at = variantOf;
+        for (var hops = 0; icon is null && at is not null && hops < 8 && all.TryGetValue(at, out var up); hops++)
+        {
+            root = at;
+            icon = up.Obj("meta")?.Str("ability_icon");
+            at = up.Str("variant_of") ?? up.Obj("meta")?.Str("variant_of");
+        }
+
+        icon ??= root;
+
+        return new AbilityInfo(id, name ?? Humanize(id), _text.Get(meta?.Str("desc")), meta?.Str("class"), variantOf, icon);
     }
 
     private PassiveInfo BuildPassive(string id, GonObject block)
     {
         var desc = new Dictionary<int, string>();
+        var icons = new Dictionary<int, string>();
+        if (block.Str("icon") is { } i0)
+        {
+            icons[0] = i0;
+        }
+
         if (_text.Get(block.Str("desc")) is { } d0)
         {
             desc[0] = d0;
@@ -163,6 +186,11 @@ public sealed partial class GameCatalog : IGameCatalog
 
         foreach (var (k, v) in block.Entries)
         {
+            if (v is GonObject lv && int.TryParse(k, NumberStyles.Integer, CultureInfo.InvariantCulture, out var lvn) && lv.Str("icon") is { } ic)
+            {
+                icons[lvn] = ic;
+            }
+
             if (v is GonObject lvl && int.TryParse(k, NumberStyles.Integer, CultureInfo.InvariantCulture, out var level) && _text.Get(lvl.Str("desc")) is { } d)
             {
                 desc[level] = d;
@@ -170,7 +198,7 @@ public sealed partial class GameCatalog : IGameCatalog
         }
 
         var cls = block.Str("class");
-        return new PassiveInfo(id, _text.Get(block.Str("name")) ?? Humanize(id), cls, cls == "Disorder", desc);
+        return new PassiveInfo(id, _text.Get(block.Str("name")) ?? Humanize(id), cls, cls == "Disorder", desc, icons);
     }
 
     private ItemInfo BuildItem(string id, GonObject block)
@@ -181,6 +209,57 @@ public sealed partial class GameCatalog : IGameCatalog
         var desc = _text.Get(block.Str("desc")) ?? _text.Get(meta?.Str("desc")) ?? _text.Get($"ITEM_{upper}_DESC");
         return new ItemInfo(id, name ?? Humanize(id), desc, block.Str("kind"));
     }
+
+    private readonly Dictionary<string, List<string>> _quotes = new(StringComparer.OrdinalIgnoreCase);
+    private List<NpcTip>? _tips;
+
+    public IReadOnlyList<string> CatQuotes(string classId) =>
+        _quotes.TryGetValue(classId ?? "", out var q) ? q : [];
+
+    public IReadOnlyList<NpcTip> Tips => _tips ??= BuildTips();
+
+    private void BuildQuotes(GonObject root)
+    {
+        // vs_boss_quotes, embark_quotes, return_early_quotes, return_quotes: { Class [KEY ...] }
+        foreach (var (_, kind) in root.Entries)
+        {
+            foreach (var (cls, list) in (kind as GonObject)?.Entries ?? [])
+            {
+                if (list is not GonList keys)
+                {
+                    continue;
+                }
+
+                if (!_quotes.TryGetValue(cls, out var into))
+                {
+                    _quotes[cls] = into = [];
+                }
+
+                into.AddRange(keys.Items.OfType<GonScalar>().Select(k => _text.Get(k.Value)).OfType<string>().Where(t => t.Length > 0));
+            }
+        }
+    }
+
+    private List<NpcTip> BuildTips()
+    {
+        var tips = new List<NpcTip>();
+        foreach (var g in _text.Keys.Select(k => (Key: k, Match: TipKey().Match(k))).Where(x => x.Match.Success)
+                     .GroupBy(x => (Npc: x.Match.Groups[1].Value, Topic: x.Match.Groups[2].Value)))
+        {
+            var lines = g.OrderBy(x => int.Parse(x.Match.Groups[3].Value, CultureInfo.InvariantCulture))
+                .Select(x => _text.GetDialogue(x.Key)).OfType<string>().Where(t => t.Length > 0).ToList();
+            if (lines.Count > 0)
+            {
+                var npc = g.Key.Npc;
+                tips.Add(new NpcTip(npc[..1] + npc[1..].ToLowerInvariant(), g.Key.Topic, lines));
+            }
+        }
+
+        return tips;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^NPC_([A-Z]+)_\1_TIPS_([A-Z0-9_]+?)_([0-9]+)$")]
+    private static partial System.Text.RegularExpressions.Regex TipKey();
 
     private void BuildClasses(GonObject root, bool advanced)
     {
@@ -202,7 +281,10 @@ public sealed partial class GameCatalog : IGameCatalog
             }
 
             var stats = levelUp.Items.OfType<GonScalar>().Where(s => keys.ContainsKey(s.Value)).Select(s => keys[s.Value]).ToList();
-            _classes[id] = new ClassInfo(id, ClassName(id) ?? Humanize(id), mods, stats, advanced);
+            var idle = (block.Obj("graphics")?["alt_animations"] as GonList)?.Items.OfType<GonList>()
+                .Select(p => p.Items.OfType<GonScalar>().Select(s => s.Value).ToList())
+                .FirstOrDefault(p => p is ["idle", _])?[1];
+            _classes[id] = new ClassInfo(id, ClassName(id) ?? Humanize(id), mods, stats, advanced, idle);
         }
     }
 

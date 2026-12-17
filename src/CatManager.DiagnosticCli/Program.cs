@@ -30,6 +30,7 @@ if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
         catmanager-diag breedcheck <save.sav>
         catmanager-diag rooms <save.sav>
         catmanager-diag stimcheck <save or folder> [more saves…]   (tests the Stimulation rules over a series of saves)
+        catmanager-diag swf <entry> [filter]   (symbols, frame counts and frame labels of a SWF in the gpak)
         catmanager-diag gpak <name filter> [output folder]   (lists, or copies matching entries for local study)
 
         The save is never modified: it is copied to a temporary folder and read from there.
@@ -55,6 +56,8 @@ try
             return await CatArtReport(args[1]);
         case "gpak" when args.Length >= 2:
             return GpakDump(args[1], args.Length >= 3 ? args[2] : null);
+        case "swf" when args.Length >= 2:
+            return SwfReport(args[1], args.Length >= 3 ? args[2] : null);
         case "rooms" when args.Length >= 2:
             return await RoomsReport(args[1]);
         case "stimcheck" when args.Length >= 2:
@@ -484,6 +487,38 @@ static async Task<int> BreedCheck(string savePath)
     }
 
     Console.WriteLine($"'Inherited' actives found among a parent's current actives: {activesOk}/{activesTotal}");
+    return 0;
+}
+
+static int SwfReport(string entry, string? filter)
+{
+    var path = SaveLocator.Discover().GamePackagePath;
+    if (path is null)
+    {
+        Console.Error.WriteLine("resources.gpak not found.");
+        return 2;
+    }
+
+    var gpak = CatManager.GameData.GpakArchive.Open(path);
+    var swf = CatManager.GameData.Swf.SwfDocument.Load(gpak.Read(entry));
+    foreach (var (name, id) in swf.Symbols.OrderBy(s => s.Key, StringComparer.Ordinal))
+    {
+        if (filter is not null && !name.Contains(filter, StringComparison.OrdinalIgnoreCase))
+        {
+            continue;
+        }
+
+        if (swf.KindOf(id) != CatManager.GameData.Swf.SwfCharacterKind.Sprite)
+        {
+            Console.WriteLine($"{name} #{id} {swf.KindOf(id)}");
+            continue;
+        }
+
+        var labels = swf.FrameLabels(id);
+        var tags = string.Join(" ", swf.SpriteTagCounts(id).OrderBy(t => t.Key).Select(t => $"{t.Key}:{t.Value}"));
+        Console.WriteLine($"{name} #{id} frames {swf.FrameCount(id)} tags [{tags}]" + (labels.Count > 0 ? " labels " + string.Join(", ", labels.Select(l => $"{l.Frame}={l.Label}")) : ""));
+    }
+
     return 0;
 }
 

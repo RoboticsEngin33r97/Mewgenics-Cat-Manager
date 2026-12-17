@@ -14,7 +14,7 @@ namespace CatManager.WPF.Portraits;
 public sealed partial class PortraitService(SettingsService settings, ILogger<PortraitService> logger)
 {
     private readonly ArtDrawingBuilder _builder = new();
-    private readonly ConcurrentDictionary<(CatLook, bool), ImageSource?> _cache = new();
+    private readonly ConcurrentDictionary<(CatLook, bool, CatFace), ImageSource?> _cache = new();
     private Task<CatArtComposer?>? _loading;
     private string? _loadedPath;
 
@@ -22,11 +22,12 @@ public sealed partial class PortraitService(SettingsService settings, ILogger<Po
     public string? UnavailableReason { get; private set; }
 
     /// <param name="wholeBody">True: the whole cat in the family tree pose; false: the head only.</param>
-    public async Task<ImageSource?> GetAsync(CatAppearance appearance, bool wholeBody)
+    /// <param name="face">Closed eyes or an open mouth (for blinking and meowing pictures).</param>
+    public async Task<ImageSource?> GetAsync(CatAppearance appearance, bool wholeBody, CatFace face = CatFace.Normal)
     {
         ArgumentNullException.ThrowIfNull(appearance);
         var look = CatLook.From(appearance);
-        if (_cache.TryGetValue((look, wholeBody), out var cached))
+        if (_cache.TryGetValue((look, wholeBody, face), out var cached))
         {
             return cached;
         }
@@ -37,16 +38,16 @@ public sealed partial class PortraitService(SettingsService settings, ILogger<Po
             return null;
         }
 
-        var image = await Task.Run(() => Render(composer, look, wholeBody)).ConfigureAwait(false);
-        _cache[(look, wholeBody)] = image;
+        var image = await Task.Run(() => Render(composer, look, wholeBody, face)).ConfigureAwait(false);
+        _cache[(look, wholeBody, face)] = image;
         return image;
     }
 
-    private DrawingImage? Render(CatArtComposer composer, CatLook look, bool wholeBody)
+    private DrawingImage? Render(CatArtComposer composer, CatLook look, bool wholeBody, CatFace face)
     {
         try
         {
-            var picture = wholeBody ? composer.Body(look) ?? composer.Face(look) : composer.Face(look);
+            var picture = wholeBody ? composer.Body(look) ?? composer.Face(look, face) : composer.Face(look, face);
             if (picture is null)
             {
                 return null;
@@ -63,7 +64,11 @@ public sealed partial class PortraitService(SettingsService settings, ILogger<Po
         }
     }
 
-    private Task<CatArtComposer?> ComposerAsync()
+    /// <summary>Turns game art into WPF drawings; thread-safe, shared with the animated cats.</summary>
+    public ArtDrawingBuilder Builder => _builder;
+
+    /// <summary>The cat art of the installation (loaded once); null when unavailable.</summary>
+    public Task<CatArtComposer?> ComposerAsync()
     {
         var path = GameCatalogService.ResolvePackagePath(settings.Current);
         lock (_cache)

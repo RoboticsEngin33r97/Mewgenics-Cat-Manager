@@ -4,16 +4,21 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
+             xmlns:controls="clr-namespace:CatManager.WPF.Controls"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:CatDetailsViewModel}">
     <UserControl.Resources>
         <DataTemplate x:Key="TraitTemplate" DataType="{x:Type vm:TraitRow}">
-            <StackPanel Margin="0,0,0,8">
-                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" Foreground="{Binding IsNegative, Converter={StaticResource NegativeBrush}}" />
-                <TextBlock Text="{Binding Detail}" FontSize="11" Style="{StaticResource Muted}" Visibility="{Binding Detail, Converter={StaticResource NullToVis}}" />
-                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Visibility="{Binding Description, Converter={StaticResource NullToVis}}" />
-                <TextBlock Text="Not found in the game data" FontSize="11" FontStyle="Italic" Style="{StaticResource Muted}"
-                           Visibility="{Binding IsUnknown, Converter={StaticResource BoolToVis}}" />
-            </StackPanel>
+            <DockPanel Margin="0,0,0,8">
+                <controls:GameIcon DockPanel.Dock="Left" Icon="{Binding Icon}" Width="52" Height="40" Margin="0,0,10,0" VerticalAlignment="Top"
+                                   Visibility="{Binding Icon, Converter={StaticResource NullToVis}}" ToolTip="Icon from the game's own art" />
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Name}" Foreground="{Binding IsNegative, Converter={StaticResource NegativeBrush}}" />
+                    <TextBlock Text="{Binding Detail}" FontSize="11" Style="{StaticResource Muted}" Visibility="{Binding Detail, Converter={StaticResource NullToVis}}" />
+                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Visibility="{Binding Description, Converter={StaticResource NullToVis}}" />
+                    <TextBlock Text="Not found in the game data" FontSize="11" FontStyle="Italic" Style="{StaticResource Muted}"
+                               Visibility="{Binding IsUnknown, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+            </DockPanel>
         </DataTemplate>
         <DataTemplate x:Key="LinkTemplate" DataType="{x:Type vm:CatLink}">
             <TextBlock Margin="0,2">
@@ -24,7 +29,11 @@
         <DataTemplate x:Key="KvTemplate" DataType="{x:Type vm:KeyValueRow}">
             <Grid Margin="0,2">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="170" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Key}" Style="{StaticResource Muted}" />
+                <StackPanel Orientation="Horizontal">
+                    <controls:GameIcon Icon="{Binding Icon}" Width="22" Height="22" Margin="0,0,6,0" VerticalAlignment="Center"
+                                       Visibility="{Binding Icon, Converter={StaticResource NullToVis}}" />
+                    <TextBlock Text="{Binding Key}" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                </StackPanel>
                 <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
             </Grid>
         </DataTemplate>
@@ -39,13 +48,13 @@
                 <DockPanel Margin="0,0,0,12">
                     <Border DockPanel.Dock="Left" Width="240" Height="240" CornerRadius="8" Margin="0,0,20,0" Padding="12"
                             Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                            ToolTip="Drawn from the game's own art in your Mewgenics installation">
+                            ToolTip="Drawn and animated from the game's own art and voices in your Mewgenics installation. Click the cat to pet it.">
                         <Grid>
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding Picture, Converter={x:Static vm:Ui.NullToVisible}}">
                                 <Path Data="{StaticResource CatGlyph}" Fill="{Binding StatusKind, Converter={StaticResource StatusBrush}}" Width="72" Height="72" Stretch="Uniform" />
                                 <TextBlock Text="{Binding PictureStatus}" Style="{StaticResource Muted}" TextAlignment="Center" Margin="0,8,0,0" MaxWidth="200" />
                             </StackPanel>
-                            <Image Source="{Binding Picture}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <controls:AnimatedCat Fallback="{Binding Picture}" Appearance="{Binding LiveAppearance}" IdleAnimation="{Binding IdleAnimation}" />
                         </Grid>
                     </Border>
                     <Button DockPanel.Dock="Right" Command="{Binding ShowTreeCommand}" VerticalAlignment="Top" Margin="8,0,0,0" ToolTip="Show this cat in the family tree (Ctrl+4)">
@@ -64,6 +73,14 @@
                         <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" />
                         <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" Margin="0,2,0,0" />
                         <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusKind, Converter={StaticResource StatusBrush}}" Margin="0,2,0,0" FontWeight="SemiBold" />
+                        <Button Command="{Binding NextQuoteCommand}" Cursor="Hand" HorizontalAlignment="Left" Margin="0,8,0,0" MaxWidth="560"
+                                Visibility="{Binding Quote, Converter={StaticResource NullToVis}}"
+                                ToolTip="Click for another line. Cats' lines come from your game; humour can be switched off in Settings.">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button"><ContentPresenter /></ControlTemplate>
+                            </Button.Template>
+                            <ContentControl Content="{Binding Quote}" ContentTemplate="{StaticResource HumorBubble}" />
+                        </Button>
                     </StackPanel>
                 </DockPanel>
 

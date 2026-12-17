@@ -25,6 +25,9 @@ public sealed partial class GameTextTable
     public IReadOnlyList<string> Languages { get; }
     public int Count => _english.Count;
 
+    /// <summary>Every text key (English column).</summary>
+    public IEnumerable<string> Keys => _english.Keys;
+
     public static GameTextTable Parse(string csv, string language = "en")
     {
         var rows = Csv.Parse(csv).GetEnumerator();
@@ -83,10 +86,16 @@ public sealed partial class GameTextTable
     /// <summary>Text for a key with the game's markup removed ([img:str] becomes "STR", other [tags] are dropped).</summary>
     public string? Get(string? key) => Raw(key) is { } raw ? Clean(raw) : null;
 
-    public static string Clean(string text)
+    /// <summary>Dialogue text (NPC lines): like <see cref="Get"/>, but an icon standing alone is written as its name in brackets ("[Comfort]").</summary>
+    public string? GetDialogue(string? key) => Raw(key) is { } raw ? Clean(raw, dialogue: true) : null;
+
+    public static string Clean(string text, bool dialogue = false)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var s = ImageTag().Replace(text, m => m.Groups[1].Value.ToUpperInvariant());
+        // An icon right after a word repeats it ("Stimulation[img:stimulation]"): drop it there; elsewhere it stands for the word.
+        var s = ImageTag().Replace(text, m => m.Index > 0 && char.IsLetter(text[m.Index - 1]) ? ""
+            : dialogue ? "[" + Title(m.Groups[1].Value) + "]" : m.Groups[1].Value.ToUpperInvariant());
+        // Keep the bracketed icon names of dialogue: only lowercase tags are markup.
         s = MarkupTag().Replace(s, "");
         s = Placeholder().Replace(s, m => m.Groups[1].Value switch
         {
@@ -97,6 +106,9 @@ public sealed partial class GameTextTable
         s = WebUtility.HtmlDecode(s).Replace('\u00A0', ' ');
         return s.Replace("\\n", " ", StringComparison.Ordinal).Replace('\n', ' ').Trim();
     }
+
+    private static string Title(string name) =>
+        string.Join(' ', name.Split('_', StringSplitOptions.RemoveEmptyEntries).Select(w => char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant()));
 
     [GeneratedRegex(@"\{([A-Za-z]+)\}")]
     private static partial Regex Placeholder();

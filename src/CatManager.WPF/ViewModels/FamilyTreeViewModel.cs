@@ -52,6 +52,9 @@ public sealed partial class TreeNodeViewModel : ObservableObject
     public string ToggleTooltip => (IsOpen ? "Hide " : "Show ") + (Role == TreeNodeRole.Ancestor ? "parents" : "children");
     public bool IsDead => Status == CatStatus.Dead;
 
+    /// <summary>The look of a living cat, for the blinking portrait.</summary>
+    [ObservableProperty] public partial CatManager.Core.Models.CatAppearance? LiveAppearance { get; set; }
+
     [ObservableProperty] public partial ImageSource? Portrait { get; set; }
     [ObservableProperty] public partial NodeHighlight Highlight { get; set; }
 }
@@ -438,6 +441,7 @@ public sealed partial class FamilyTreeViewModel : ObservableObject
 
             if (colony.Cats.TryGetValue(node.Cat, out var cat))
             {
+                node.LiveAppearance = cat.Whereabouts.Status == CatStatus.Dead ? null : cat.Record.Appearance;
                 node.Portrait = await _portraits.GetAsync(cat.Record.Appearance, wholeBody: false);
             }
         }

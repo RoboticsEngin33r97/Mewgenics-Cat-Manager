@@ -4,8 +4,22 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
+             xmlns:controls="clr-namespace:CatManager.WPF.Controls"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:BreedingPlannerViewModel}">
     <UserControl.Resources>
+        <DataTemplate x:Key="ChipTemplate" DataType="{x:Type vm:TraitChip}">
+            <StackPanel Orientation="Horizontal" Margin="0,1,10,1">
+                <controls:GameIcon Icon="{Binding Icon}" Width="30" Height="22" Margin="0,0,4,0" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="{Binding IsNegative, Converter={StaticResource NegativeBrush}}" />
+            </StackPanel>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="WrapItems"><WrapPanel /></ItemsPanelTemplate>
+        <DataTemplate x:Key="TraitNameCell" DataType="{x:Type vm:OffspringTraitRow}">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <controls:GameIcon Icon="{Binding Icon}" Width="34" Height="24" Margin="0,1,6,1" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="170" />
+            </StackPanel>
+        </DataTemplate>
         <Style x:Key="Cell" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -59,22 +73,20 @@
                     <TextBlock Grid.Row="3" Text="Pedigree" Style="{StaticResource Muted}" Margin="0,0,12,2" />
                     <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Pedigree}" />
                     <TextBlock Grid.Row="4" Text="Actives" Style="{StaticResource Muted}" Margin="0,0,12,2" />
-                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Actives}" TextWrapping="Wrap" />
+                    <Grid Grid.Row="4" Grid.Column="1">
+                        <TextBlock Text="none" Visibility="{Binding ActiveChips.Count, Converter={x:Static vm:Ui.ZeroToVisibility}}" />
+                        <ItemsControl ItemsSource="{Binding ActiveChips}" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource WrapItems}" />
+                    </Grid>
                     <TextBlock Grid.Row="5" Text="Passives" Style="{StaticResource Muted}" Margin="0,0,12,2" />
-                    <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Passives}" TextWrapping="Wrap" />
+                    <Grid Grid.Row="5" Grid.Column="1">
+                        <TextBlock Text="none" Visibility="{Binding PassiveChips.Count, Converter={x:Static vm:Ui.ZeroToVisibility}}" />
+                        <ItemsControl ItemsSource="{Binding PassiveChips}" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource WrapItems}" />
+                    </Grid>
                     <TextBlock Grid.Row="6" Text="Disorders" Style="{StaticResource Muted}" Margin="0,0,12,2" />
-                    <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Disorders}" TextWrapping="Wrap">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="#E07070" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Disorders}" Value="none">
-                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                    <Grid Grid.Row="6" Grid.Column="1">
+                        <TextBlock Text="none" Visibility="{Binding DisorderChips.Count, Converter={x:Static vm:Ui.ZeroToVisibility}}" />
+                        <ItemsControl ItemsSource="{Binding DisorderChips}" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource WrapItems}" />
+                    </Grid>
                     <TextBlock Grid.Row="7" Text="Mutations" Style="{StaticResource Muted}" Margin="0,0,12,2" />
                     <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding Mutations}" TextWrapping="Wrap" />
                 </Grid>
@@ -131,22 +143,29 @@
 
                 <StackPanel Visibility="{Binding HasPrediction, Converter={StaticResource BoolToVis}}">
                     <Border Style="{StaticResource Card}">
-                        <ItemsControl ItemsSource="{Binding Facts}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:FactRow}">
-                                    <StackPanel Margin="0,0,28,4" ToolTip="{Binding Tooltip}" MinWidth="150">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding Key}" Style="{StaticResource Muted}" FontSize="12" />
-                                            <Border Style="{StaticResource Badge}"><TextBlock Text="{Binding Confidence}" FontSize="10" /></Border>
+                            <StackPanel>
+                            <ItemsControl ItemsSource="{Binding Facts}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:FactRow}">
+                                        <StackPanel Margin="0,0,28,4" ToolTip="{Binding Tooltip}" MinWidth="150">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Key}" Style="{StaticResource Muted}" FontSize="12" />
+                                                <Border Style="{StaticResource Badge}"><TextBlock Text="{Binding Confidence}" FontSize="10" /></Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Value}" FontSize="16" FontWeight="SemiBold" />
                                         </StackPanel>
-                                        <TextBlock Text="{Binding Value}" FontSize="16" FontWeight="SemiBold" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{Binding InbreedingQuip}" Style="{StaticResource Muted}" FontStyle="Italic" Margin="0,6,0,0"
+                                       Visibility="{Binding InbreedingQuip, Converter={StaticResource NullToVis}}" />
+                            <ContentControl Content="{Binding BreederTip}" ContentTemplate="{StaticResource HumorBubble}" Margin="0,8,0,0" MaxWidth="760" HorizontalAlignment="Left"
+                                            Visibility="{Binding BreederTip, Converter={StaticResource NullToVis}}"
+                                        ToolTip="Tink's breeding tips, read from your game. Humour can be switched off in Settings." />
+                        </StackPanel>
                     </Border>
 
                     <Border Style="{StaticResource Card}">
@@ -200,7 +219,7 @@
                     <TextBlock Text="{Binding ActiveSummary}" Style="{StaticResource Muted}" />
                     <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding Actives}">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Ability" Binding="{Binding Name}" Width="220" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTemplateColumn Header="Ability" Width="220" SortMemberPath="Name" CellTemplate="{StaticResource TraitNameCell}" />
                             <DataGridTextColumn Header="From" Binding="{Binding From}" Width="140" ElementStyle="{StaticResource Cell}" />
                             <DataGridTextColumn Header="Chance" Binding="{Binding Chance}" Width="90" ElementStyle="{StaticResource Num}" SortMemberPath="Value" />
                             <DataGridTextColumn Header="Simulated" Binding="{Binding Simulated}" Width="90" ElementStyle="{StaticResource Num}" />
@@ -212,7 +231,7 @@
                     <TextBlock Text="{Binding PassiveSummary}" Style="{StaticResource Muted}" />
                     <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding Passives}">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Passive" Binding="{Binding Name}" Width="220" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTemplateColumn Header="Passive" Width="220" SortMemberPath="Name" CellTemplate="{StaticResource TraitNameCell}" />
                             <DataGridTextColumn Header="From" Binding="{Binding From}" Width="140" ElementStyle="{StaticResource Cell}" />
                             <DataGridTextColumn Header="Chance" Binding="{Binding Chance}" Width="90" ElementStyle="{StaticResource Num}" SortMemberPath="Value" />
                             <DataGridTextColumn Header="Simulated" Binding="{Binding Simulated}" Width="90" ElementStyle="{StaticResource Num}" />
@@ -224,7 +243,7 @@
                     <TextBlock Text="{Binding DisorderSummary}" Style="{StaticResource Muted}" />
                     <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding Disorders}">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Disorder" Binding="{Binding Name}" Width="220" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTemplateColumn Header="Disorder" Width="220" SortMemberPath="Name" CellTemplate="{StaticResource TraitNameCell}" />
                             <DataGridTextColumn Header="From" Binding="{Binding From}" Width="140" ElementStyle="{StaticResource Cell}" />
                             <DataGridTextColumn Header="Chance" Binding="{Binding Chance}" Width="90" ElementStyle="{StaticResource Num}" SortMemberPath="Value" />
                             <DataGridTextColumn Header="Simulated" Binding="{Binding Simulated}" Width="90" ElementStyle="{StaticResource Num}" />

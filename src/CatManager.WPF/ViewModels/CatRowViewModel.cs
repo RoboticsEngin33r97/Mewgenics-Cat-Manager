@@ -32,6 +32,10 @@ public sealed partial class CatRowViewModel : ObservableObject
     }
 
     public CatOverview Overview { get; }
+
+    /// <summary>The look of a living cat, for the blinking portrait; null for dead cats.</summary>
+    public CatManager.Core.Models.CatAppearance? LiveAppearance =>
+        Overview.Whereabouts.Status == CatManager.Core.Models.CatStatus.Dead ? null : Overview.Record.Appearance;
     public long Id => Overview.Id.Value;
     public string Name => Overview.Name;
     public string ClassName { get; }

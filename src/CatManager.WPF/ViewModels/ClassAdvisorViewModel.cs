@@ -33,6 +33,9 @@ public sealed partial class ClassCatRow(int rank, CatId id, string name, string 
     public string BaseScore { get; } = baseScore;
     public string Explanation { get; } = explanation;
 
+    /// <summary>The look of a living cat, for the blinking portrait.</summary>
+    [ObservableProperty] public partial CatManager.Core.Models.CatAppearance? LiveAppearance { get; set; }
+
     [ObservableProperty] public partial System.Windows.Media.ImageSource? Portrait { get; set; }
 }
 
@@ -245,6 +248,7 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
     {
         try
         {
+            row.LiveAppearance = cat.Whereabouts.Status == CatManager.Core.Models.CatStatus.Dead ? null : cat.Record.Appearance;
             row.Portrait = await _portraits.GetAsync(cat.Record.Appearance, wholeBody: false);
         }
         catch (InvalidOperationException)

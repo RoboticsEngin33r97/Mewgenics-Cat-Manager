@@ -36,15 +36,21 @@ public static class GonParser
 
     private readonly record struct Token(Kind Kind, string Text);
 
-    public static GonObject Parse(string text)
+    public static GonObject Parse(string text) => Parse(text, lenient: false);
+
+    /// <param name="lenient">
+    /// Skip a value that has no key (an object or list where a key belongs) instead of failing. The game's large sound
+    /// file has a few such slips, which the game itself tolerates.
+    /// </param>
+    public static GonObject Parse(string text, bool lenient)
     {
         ArgumentNullException.ThrowIfNull(text);
         var tokens = Tokenize(text).ToList();
         var pos = 0;
-        return ReadObject(tokens, ref pos, topLevel: true, comment: null);
+        return ReadObject(tokens, ref pos, topLevel: true, comment: null, lenient);
     }
 
-    private static GonObject ReadObject(List<Token> t, ref int pos, bool topLevel, string? comment)
+    private static GonObject ReadObject(List<Token> t, ref int pos, bool topLevel, string? comment, bool lenient)
     {
         var entries = new List<KeyValuePair<string, GonValue>>();
         while (pos < t.Count)
@@ -67,19 +73,25 @@ public static class GonParser
                 break;
             }
 
+            if (tk.Kind != Kind.Text && lenient && tk.Kind is Kind.Open or Kind.ListOpen)
+            {
+                _ = ReadValue(t, ref pos, lenient);
+                continue;
+            }
+
             if (tk.Kind != Kind.Text)
             {
                 throw new FormatException($"GON: expected a key, found '{tk.Text}'");
             }
 
             pos++;
-            entries.Add(new(tk.Text, ReadValue(t, ref pos)));
+            entries.Add(new(tk.Text, ReadValue(t, ref pos, lenient)));
         }
 
         return new GonObject(entries, comment);
     }
 
-    private static GonValue ReadValue(List<Token> t, ref int pos)
+    private static GonValue ReadValue(List<Token> t, ref int pos, bool lenient)
     {
         while (pos < t.Count && t[pos].Kind == Kind.Comment)
         {
@@ -101,7 +113,7 @@ public static class GonParser
                     comment = t[pos].Text;
                 }
 
-                return ReadObject(t, ref pos, topLevel: false, comment);
+                return ReadObject(t, ref pos, topLevel: false, comment, lenient);
             case Kind.ListOpen:
                 var items = new List<GonValue>();
                 while (pos < t.Count && t[pos].Kind != Kind.ListClose)
@@ -112,7 +124,7 @@ public static class GonParser
                         continue;
                     }
 
-                    items.Add(ReadValue(t, ref pos));
+                    items.Add(ReadValue(t, ref pos, lenient));
                 }
 
                 pos++;

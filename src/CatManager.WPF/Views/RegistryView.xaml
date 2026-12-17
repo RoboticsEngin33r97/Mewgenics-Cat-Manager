@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
+             xmlns:controls="clr-namespace:CatManager.WPF.Controls"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:RegistryViewModel}">
     <UserControl.Resources>
         <Style x:Key="StatCell" TargetType="TextBlock">
@@ -178,7 +179,7 @@
                                                 Visibility="{Binding Portrait, Converter={x:Static vm:Ui.NullToVisible}}">
                                             <Path Data="{StaticResource CatGlyph}" Fill="{Binding StatusKind, Converter={StaticResource StatusBrush}}" Width="14" Height="14" Stretch="Uniform" />
                                         </Border>
-                                        <Image Source="{Binding Portrait}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <controls:CatPortrait Source="{Binding Portrait}" Appearance="{Binding LiveAppearance}" />
                                     </Grid>
                                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" />
                                 </StackPanel>

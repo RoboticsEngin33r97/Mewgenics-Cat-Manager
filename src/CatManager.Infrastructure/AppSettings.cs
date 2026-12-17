@@ -34,6 +34,21 @@ public sealed record AppSettings
     public IReadOnlyList<string> HiddenColumns { get; init; } = [];
 
     public IReadOnlyList<FilterPreset> FilterPresets { get; init; } = [];
+
+    /// <summary>Play the cats' voices (meows, purrs) where a cat is shown animated.</summary>
+    public bool CatSounds { get; init; } = true;
+
+    /// <summary>Play the game's sound effects tied to the cat animations (scratching, kneading, licking, …).</summary>
+    public bool CatEffectSounds { get; init; } = true;
+
+    /// <summary>Mewgenics humour: the cats' own lines, NPC tips and the app's jokes.</summary>
+    public bool Humor { get; init; } = true;
+
+    /// <summary>Volume of the cats' voices, 0…1.</summary>
+    public double CatSoundVolume { get; init; } = 0.6;
+
+    /// <summary>Animate the cats (idle animations, blinking).</summary>
+    public bool AnimateCats { get; init; } = true;
 }
 
 /// <summary>Loads and saves <see cref="AppSettings"/>. A broken file is kept aside and defaults are used.</summary>

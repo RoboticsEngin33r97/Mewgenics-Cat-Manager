@@ -55,10 +55,15 @@ public sealed record MutationInfo(
     IReadOnlyList<string> Tags,
     IReadOnlyList<string> Passives);
 
-public sealed record AbilityInfo(string Id, string Name, string? Description, string? Class, string? VariantOf);
+/// <param name="Icon">Frame label of the AbilityIcon clip (swfs/ability_icons.swf): meta.ability_icon, else the base ability's, else the id.</param>
+public sealed record AbilityInfo(string Id, string Name, string? Description, string? Class, string? VariantOf, string? Icon = null);
 
-public sealed record PassiveInfo(string Id, string Name, string? Class, bool IsDisorder, IReadOnlyDictionary<int, string> DescriptionByLevel)
+/// <param name="IconByLevel">Per-level <c>icon</c> of the passive file (e.g. DejaVu2); levels without one use the id.</param>
+public sealed record PassiveInfo(string Id, string Name, string? Class, bool IsDisorder, IReadOnlyDictionary<int, string> DescriptionByLevel, IReadOnlyDictionary<int, string>? IconByLevel = null)
 {
+    /// <summary>Frame label of the PassiveIcon clip (swfs/ability_icons.swf) for this level.</summary>
+    public string IconFor(int level) => IconByLevel?.GetValueOrDefault(level) ?? IconByLevel?.GetValueOrDefault(0) ?? Id;
+
     public string? Describe(int level) => DescriptionByLevel.TryGetValue(level, out var d) ? d
         : DescriptionByLevel.TryGetValue(0, out var any) ? any : null;
 }
@@ -92,6 +97,12 @@ public interface IGameCatalog
 
     /// <summary>The collar classes in the game data (data/classes/*.gon), empty without game data.</summary>
     IReadOnlyList<ClassInfo> Classes => [];
+
+    /// <summary>The cats' own lines for a class (data/catquotes.gon: before a boss, setting out, coming home), in the game's language.</summary>
+    IReadOnlyList<string> CatQuotes(string classId) => [];
+
+    /// <summary>The house NPCs' tips (text keys NPC_&lt;npc&gt;_&lt;npc&gt;_TIPS_&lt;topic&gt;_&lt;n&gt;), each a short dialogue.</summary>
+    IReadOnlyList<NpcTip> Tips => [];
 }
 
 /// <summary>Catalog used when no game installation is available.</summary>
@@ -139,7 +150,11 @@ public sealed record FurnitureInfo(
 /// <param name="StatModifiers">The collar's stat changes (<c>stat_mods</c>).</param>
 /// <param name="LevelUpStats">The stats the class offers on level-up (<c>levelup_stats</c>), in file order.</param>
 /// <param name="Advanced">From advanced_classes.gon.</param>
-public sealed record ClassInfo(string Id, string Name, IReadOnlyDictionary<StatKind, int> StatModifiers, IReadOnlyList<StatKind> LevelUpStats, bool Advanced)
+/// <param name="IdleAnimation">The idle animation the class swaps in (graphics.alt_animations [idle, X]), e.g. "TankIdle"; null when none.</param>
+/// <summary>A tip an NPC gives in the house: the lines of one short dialogue, in order.</summary>
+public sealed record NpcTip(string Npc, string Topic, IReadOnlyList<string> Lines);
+
+public sealed record ClassInfo(string Id, string Name, IReadOnlyDictionary<StatKind, int> StatModifiers, IReadOnlyList<StatKind> LevelUpStats, bool Advanced, string? IdleAnimation = null)
 {
     public override string ToString() => Name;
 }

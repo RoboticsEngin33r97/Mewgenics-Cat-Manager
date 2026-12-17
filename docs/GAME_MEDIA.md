@@ -1,0 +1,101 @@
+# Living cats: voices and animations
+
+How the Cat Manager makes the cats move and speak. Everything is read at run time from the user's own
+`resources.gpak`; no sound, art or animation from the game is in this repository.
+
+Confidence labels as in `BREEDING_FORMULAS.md`.
+
+## Voices — `audio/voices/`
+
+| What | Source | Confidence |
+|---|---|---|
+| A cat's voice set is the save's `voice` string; the files are `audio/voices/<voice>.gon` | Save record + gpak | VERIFIED (every cat in our save has a matching file) |
+| A voice file has `SoundEffectGroups` (Angry, Death, Happy, Hiss, Hit, Normal, Purr, Sad, Sing); each lists `files [...]` in the folder `Folder` | Voice GON files | VERIFIED |
+| Playing a group picks one of its files at random | `audio/house_sfx.gon` comment ("chooses 1 file from here at random") | DOCUMENTED (game data comment) |
+| Group keys `pitch`, `pitch_range`, `volume`, `volume_range` | `house_sfx.gon` comments | DOCUMENTED; the voice groups of our install set none of them, so they are 1 |
+| WAV files are 16-bit PCM, 44.1 kHz mono | File headers | VERIFIED for the files checked; the reader also takes 8/24/32-bit PCM and float |
+| The save's `pitch` is applied as a playback-rate factor (pitch 2 = an octave up, half as long) | Usual engine meaning of "pitch"; catgen.gon `voice_pitch_range_low/high .5` | ESTIMATED — the game code that applies it has not been read |
+| `#include`/`#define` macro lines (`voice_template.gon`) are skipped; they hold `limit_amount`, `delay_range` and the channel volume | Voice GON files | ESTIMATED that skipping them changes nothing audible in the house |
+
+## Animations — `swfs/catanis.swf`
+
+| What | Source | Confidence |
+|---|---|---|
+| The clip `CatTest` holds every cat animation; frame labels name them (idleF, kneadF, cleanF, scratchearF, tailwagF, sleepStartF/LoopF/EndF, toidleF, chuckleF, class idles such as TankIdleF, …) | SWF frame labels (`catmanager-diag swf swfs/catanis.swf`) | VERIFIED |
+| Each label shows one clip whose children are the named slots `tail`, `leg1`, `leg2`, `arm1`, `arm2`, `body`, `head`, the same slots as the family-tree rig, so the cat's own parts are drawn in them | Display lists | VERIFIED |
+| A nested clip plays its own timeline from the frame it was placed; the animation clip is advanced by elapsed time at the SWF frame rate (60 fps) | SWF semantics | VERIFIED (SWF format) |
+| Head names such as `head_eyes_closed` select a face (catgen.gon `faces`): closed eyes use `CatEyeClosed`, an open mouth `CatMouthOpen` from catparts.swf | SWF names + catgen.gon | DOCUMENTED (names match; the game's exact face mapping is not read) |
+| A class swaps its idle: `graphics.alt_animations [idle, TankIdle]` in `data/classes/*.gon` → label `TankIdleF` | Class GON files | DOCUMENTED |
+| Editor markers in the clips (`*MARKER*`, `*PLACEHOLDER*`, `PointMarker`) are not drawn | Symbol names | ESTIMATED |
+
+## Behaviour — `CatBehaviour`
+
+When the game plays an idle activity, how often a cat meows and which sound goes with which activity is decided by the
+game code, not its data. These are therefore **ESTIMATED** and labelled as such in Settings:
+
+- Idle for 7–16 s, then a random activity: knead (purrs), clean, scratch ear, tail wag, or sleep
+  (start → 2–4 loops, purring each loop → wake → back to idle).
+- A meow every 6–18 s while idle: Normal, or Happy 30 % of the time; the mouth is open for the length of the sound.
+- A blink every 2.5–6 s for 0.12 s. Faces in lists, cards and the family tree blink too (no sound there).
+- Clicking the cat in the details: chuckle animation with a Happy meow.
+- Dead cats keep their still picture and make no sound.
+
+Sound and animation can be switched off, and the volume set, in Settings → Living cats.
+
+## Tests
+
+`CatLifeTests`: voice GON parsing, WAV decoding, pitch resampling, idle/activity/meow/purr/blink timing, the
+placed-at frame of nested clips, and (with the game installed) that real cats can be posed in every animation used and
+that every Normal/Happy/Purr file of their voices decodes.
+
+## Icons — abilities, passives, disorders and injuries
+
+Drawn from the game's own art at run time (`GameIconLibrary`, `GameIconService`, `GameIcon` control). Shown in the cat
+details (abilities, passives, disorders, injuries) and the Breeding Planner (parent cards and the inheritance tables).
+
+| What | Source | Confidence |
+|---|---|---|
+| `swfs/ability_icons.swf` clip `AbilityIcon`: one frame per ability, frame label = icon name | SWF frame labels | VERIFIED |
+| Same file, clip `PassiveIcon`: passives and disorders (labels such as Rabies, Scatological) | SWF frame labels | VERIFIED |
+| An ability's icon is `meta.ability_icon`, else that of the ability it is a `variant_of`, else its id | `data/abilities/*.gon` | DOCUMENTED (data) |
+| A passive or disorder level can name its own `icon` (DejaVu2); otherwise the id | `data/passives/*.gon` | DOCUMENTED (data) |
+| Upgraded ids without an icon of their own (Marked2) use the base id's icon | Naming pattern | ESTIMATED |
+| Status icons: `swfs/ui.swf` clip `StatusIcon`; `data/keyword_tooltips.gon` `icon_frame` names the frame, counted from 1 | Checked against the art (Leech → teeth, Flying → wings, RandomInjury → bone) | VERIFIED |
+| Injuries show the game's `RandomInjury` icon, the cursed injury the `Cursed` icon | keyword_tooltips.gon | ESTIMATED (the game's own choice for injuries on a cat is in its code) |
+| Plain movement (`DefaultMove`) has no icon | No frame of that name | VERIFIED |
+
+Every ability, passive and disorder in our test save resolves to a game icon (test
+`Every_ability_passive_and_disorder_of_the_real_save_has_a_game_icon`).
+
+Icons from the community wiki are **not** used: the app makes no network calls and bundles no game art (CLAUDE.md §2, §15).
+Every icon the save needs comes from the game itself.
+
+## Animation sound effects (scratching, kneading, …)
+
+`audio/combat_sfx.gon` ties sounds to animation frames with groups named `Ani_<Rig>_<animation>_Frame<n>` (frames
+counted from 1; the catanis.swf label's facing letter F/B is dropped). `GameSoundBank` reads them; `CatBehaviour`
+requests each cue once when the animation passes its frame, and `CatVoiceService.PlayEffectAsync` plays one random file
+of the group (and of its `extra_events`) at the group's pitch and volume range.
+
+| What | Source | Confidence |
+|---|---|---|
+| Scratching an ear: `cat_scratchear_01–03` on frames 19, 35, 46, plus a short foley on frame 2 | combat_sfx.gon | VERIFIED (data) |
+| Kneading (`cat_knead_*`, pitch 0.9–1.1), falling asleep, waking up, chuckle (petting) | combat_sfx.gon | VERIFIED (data) |
+| Cleaning is silent: the game has commented its `cat_clean.wav` group out (`/* … */`) | combat_sfx.gon | VERIFIED (data) |
+| `pitch range [..]` (a typo in a few game groups) is read as `pitch_range`; values without a key are skipped | Reading of the file | ESTIMATED |
+
+Switch: Settings → Living cats → "Sound effects of the animations" (needs cat sounds on).
+
+## Mewgenics humour
+
+Switch: Settings → Mewgenics humour → "Show humour". Nothing humorous changes a number.
+
+| Where | What | Source |
+|---|---|---|
+| Cat details | The cat says a line of its class (click for another); dead or departed cats get an app joke | Game: `data/catquotes.gon` + text table; app for gone cats |
+| Breeding Planner | Tink's breeding tip (her inbreeding tip when the kitten would be ≥ 10 % inbred) and an app quip on the inbreeding | Game: `NPC_TINK_TINK_TIPS_*`; app for the quip |
+| Dashboard | A random house-NPC tip ("Another tip") and an app joke made from the colony's numbers | Game: `NPC_*_TIPS_*`; app |
+| Status bar | A funny line while a save loads | App |
+
+Icons inside NPC lines (`[img:comfort]`) are written as `[Comfort]`; mood tags (`[m:happy]`) are dropped. The app's own
+jokes are labelled "Cat Manager", never attributed to a game character.

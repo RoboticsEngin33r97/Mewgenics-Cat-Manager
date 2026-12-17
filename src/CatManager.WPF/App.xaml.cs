@@ -15,6 +15,9 @@ public partial class App
 {
     private ServiceProvider? _services;
 
+    /// <summary>The app's services, for controls that are created by XAML (animated cats, portraits).</summary>
+    public static IServiceProvider? Services { get; private set; }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -28,6 +31,8 @@ public partial class App
         services.AddSingleton<IUserMetadataStore>(_ => new SqliteUserMetadataStore());
         services.AddSingleton<GameCatalogService>();
         services.AddSingleton<Portraits.PortraitService>();
+        services.AddSingleton<CatVoiceService>();
+        services.AddSingleton<Portraits.GameIconService>();
         services.AddSingleton<ColonyService>();
         services.AddSingleton<DialogService>();
         services.AddSingleton<SaveWatcher>();
@@ -42,6 +47,7 @@ public partial class App
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<MainViewModel>();
         _services = services.BuildServiceProvider();
+        Services = _services;
 
         _services.GetRequiredService<SettingsService>().ApplyTheme();
         var vm = _services.GetRequiredService<MainViewModel>();

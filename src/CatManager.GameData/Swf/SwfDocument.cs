@@ -21,7 +21,9 @@ public sealed class SwfDocument
     {
         _b = body;
         var rectBits = 5 + 4 * (body[0] >> 3);
-        var pos = (rectBits + 7) / 8 + 4;
+        var rectBytes = (rectBits + 7) / 8;
+        FrameRate = body.Length > rectBytes + 1 ? body[rectBytes + 1] + body[rectBytes] / 256.0 : 0;
+        var pos = rectBytes + 4;
         foreach (var (code, p, len) in Tags(body, pos, body.Length))
         {
             switch (code)
@@ -48,6 +50,9 @@ public sealed class SwfDocument
             }
         }
     }
+
+    /// <summary>Frames per second from the header (8.8 fixed point).</summary>
+    public double FrameRate { get; }
 
     /// <summary>Exported class name → character id (SymbolClass).</summary>
     public Dictionary<string, int> Symbols { get; } = new(StringComparer.Ordinal);
@@ -91,6 +96,35 @@ public sealed class SwfDocument
         return Math.Max(1, Tags(_b, p, p + len).Count(t => t.Code == 1));
     });
 
+    /// <summary>Frame labels of a sprite (FrameLabel tags) as (0-based frame, label), in timeline order.</summary>
+    public IReadOnlyList<(int Frame, string Label)> FrameLabels(int spriteId)
+    {
+        var (_, p0, len0, _) = _chars[spriteId];
+        var labels = new List<(int, string)>();
+        var f = 0;
+        foreach (var (code, p, len) in Tags(_b, p0, p0 + len0))
+        {
+            if (code == 43)
+            {
+                var e = Array.IndexOf(_b, (byte)0, p, len);
+                labels.Add((f, System.Text.Encoding.UTF8.GetString(_b, p, (e < 0 ? p + len : e) - p)));
+            }
+            else if (code == 1)
+            {
+                f++;
+            }
+        }
+
+        return labels;
+    }
+
+    /// <summary>Tag codes used inside a sprite with their counts (for study of unknown content).</summary>
+    public IReadOnlyDictionary<int, int> SpriteTagCounts(int spriteId)
+    {
+        var (_, p0, len0, _) = _chars[spriteId];
+        return Tags(_b, p0, p0 + len0).GroupBy(t => t.Code).ToDictionary(g => g.Key, g => g.Count());
+    }
+
     /// <summary>The sprite's display list at a 0-based frame, sorted by depth.</summary>
     public IReadOnlyList<SwfPlacement> DisplayList(int spriteId, int frame) => _displayLists.GetOrAdd((spriteId, frame), key =>
     {
@@ -112,10 +146,12 @@ public sealed class SwfDocument
 
                 var e = (fl & 1) != 0 && dl.TryGetValue(depth, out var prev)
                     ? prev
-                    : new SwfPlacement(depth, null, SwfMatrix.Identity, null, "", 0);
+                    : new SwfPlacement(depth, null, SwfMatrix.Identity, null, "", 0, f);
                 if ((fl & 0x02) != 0)
                 {
-                    e = e with { CharacterId = bs.U16() };
+                    var character = bs.U16();
+                    // A new character at this depth starts its own timeline here; a move keeps the running one.
+                    e = e.CharacterId == character ? e with { CharacterId = character } : e with { CharacterId = character, PlacedAt = f };
                 }
 
                 if ((fl & 0x04) != 0)

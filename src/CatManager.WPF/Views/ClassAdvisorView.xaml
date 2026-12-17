@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
+             xmlns:controls="clr-namespace:CatManager.WPF.Controls"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:ClassAdvisorViewModel}">
     <DockPanel Margin="16,8,16,16">
         <TextBlock DockPanel.Dock="Top" Text="Class Advisor" Style="{StaticResource PageTitle}" />
@@ -53,7 +54,7 @@
                                 <DockPanel>
                                     <Grid DockPanel.Dock="Left" Width="64" Height="64" Margin="0,0,12,0" VerticalAlignment="Top">
                                         <TextBlock Text="&#xE77B;" FontFamily="{StaticResource IconFont}" FontSize="36" Opacity="0.4" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        <Image Source="{Binding Portrait}" Stretch="Uniform" />
+                                        <controls:CatPortrait Source="{Binding Portrait}" Appearance="{Binding LiveAppearance}" />
                                     </Grid>
                                     <StackPanel>
                                         <DockPanel>

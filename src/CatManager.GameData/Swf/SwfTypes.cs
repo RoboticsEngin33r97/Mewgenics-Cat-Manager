@@ -63,7 +63,8 @@ public sealed record SwfStrokePath(int Width, SwfColor Color, IReadOnlyList<SwfS
 public sealed record SwfShape(int Id, SwfRect Bounds, IReadOnlyList<SwfFillPath> Fills, IReadOnlyList<SwfStrokePath> Strokes);
 
 /// <summary>An entry of a sprite's display list at one frame.</summary>
-public sealed record SwfPlacement(int Depth, int? CharacterId, SwfMatrix Matrix, SwfColorTransform? ColorTransform, string Name, int ClipDepth);
+/// <param name="PlacedAt">Frame of the parent timeline at which this character was placed (its own timeline starts there).</param>
+public sealed record SwfPlacement(int Depth, int? CharacterId, SwfMatrix Matrix, SwfColorTransform? ColorTransform, string Name, int ClipDepth, int PlacedAt = 0);
 
 /// <summary>Decoded bitmap, premultiplied BGRA, row-major.</summary>
 public sealed record SwfBitmap(int Width, int Height, byte[] PremultipliedBgra);

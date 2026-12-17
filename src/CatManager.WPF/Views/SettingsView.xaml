@@ -16,6 +16,32 @@
             </Border>
             <Border Style="{StaticResource Card}">
                 <StackPanel>
+                    <TextBlock Text="Living cats" Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                               Text="In the cat details the cat plays the game's own house animations, blinks, meows with its own voice and pitch, purrs while it kneads or sleeps and makes the game's own sounds when it scratches its ear, kneads, cleans itself or wakes up; click it to pet it. Faces in lists, cards and the family tree blink. Animations and voices are read from your Mewgenics installation. When and how often a cat meows or picks an activity is an estimate: the game's data does not say." />
+                    <CheckBox Content="Animate cats" IsChecked="{Binding AnimateCats}" Margin="0,8,0,0" />
+                    <CheckBox Content="Cat sounds (meows and purrs)" IsChecked="{Binding CatSounds}" />
+                    <CheckBox Content="Sound effects of the animations (scratching, kneading, cleaning, …)" IsChecked="{Binding CatEffectSounds}"
+                              IsEnabled="{Binding CatSounds}" Margin="24,0,0,0" />
+                    <DockPanel Margin="0,4,0,0" IsEnabled="{Binding CatSounds}">
+                        <TextBlock Text="Volume" Style="{StaticResource FilterLabel}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding CatSoundVolume, StringFormat={}{0:0} %}" VerticalAlignment="Center" Width="44" TextAlignment="Right" />
+                        <Slider Minimum="0" Maximum="100" Value="{Binding CatSoundVolume}" Width="220" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                AutomationProperties.Name="Cat sound volume" />
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="Switching animation back on takes effect when a view is opened again." />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Mewgenics humour" Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                               Text="Cats say their class's lines from the game in the cat details (click the bubble for another), Tink gives breeding tips in the Breeding Planner, the house NPCs give tips on the dashboard, and the app adds its own jokes about your colony and while a save loads. The game's lines are read from your installation. Nothing humorous changes a number." />
+                    <CheckBox Content="Show humour" IsChecked="{Binding Humor}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
                     <TextBlock Text="Game data" Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
                     <TextBlock Style="{StaticResource Muted}"
                                Text="Names and descriptions of classes, abilities, passives, items and mutations are read from resources.gpak in your Mewgenics installation at run time. Nothing from the game is bundled with this app. Leave the path empty to find it through Steam." />
