@@ -50,7 +50,8 @@ on your PC: no accounts, no cloud services, no telemetry and no network calls.
 - Game icons for abilities, passives, disorders and injuries.
 - A radio bar with the game's radio songs (pick, random, repeat, shuffle, volume), played from memory only.
 - A Photo Studio: portraits and group photos of expedition cats in the game's poses, saved as PNG.
-- Class colours from the game, and the game's own frames around ability, passive and disorder icons.
+- Class colours and collars from the game, the game's own frames around ability, passive and disorder icons, and an
+  enlarged preview with the description when you hover an icon.
 - A little Mewgenics humour: cats say their class's lines from the game, Tink gives breeding tips, and the app adds
   a few jokes of its own.
 

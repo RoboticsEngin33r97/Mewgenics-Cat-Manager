@@ -96,6 +96,11 @@ public sealed partial class CatDetailsViewModel : ObservableObject
 
     /// <summary>The cat's class id, for its class colour.</summary>
     [ObservableProperty] public partial string? CollarClass { get; private set; }
+
+    /// <summary>The game's icon for the cat's sex.</summary>
+    [ObservableProperty] public partial Portraits.IconRef? SexIcon { get; private set; }
+
+    [ObservableProperty] public partial string? SexGlyph { get; private set; }
     [ObservableProperty] public partial string StatusText { get; private set; } = "";
     [ObservableProperty] public partial CatStatus StatusKind { get; private set; }
     [ObservableProperty] public partial string Note { get; set; } = "";
@@ -149,8 +154,10 @@ public sealed partial class CatDetailsViewModel : ObservableObject
         var catalog = colony.Catalog;
         var className = catalog.ClassName(r.Collar) ?? r.Collar;
         CollarClass = r.Collar;
+        SexIcon = Portraits.TraitIcons.Sex(r.Sex);
+        SexGlyph = Formatting.SexGlyph(r.Sex);
         Title = r.Name;
-        Subtitle = $"{Formatting.SexGlyph(r.Sex)} {Formatting.Sex(r.Sex)} · {className} · Level {r.Level} · #{r.Id}";
+        Subtitle = $"{Formatting.Sex(r.Sex)} · {className} · Level {r.Level} · #{r.Id}";
         StatusText = Formatting.Status(cat.Whereabouts) + (cat.Whereabouts.Room is { } room ? " – " + Formatting.Room(room) : "");
         StatusKind = cat.Whereabouts.Status;
 

@@ -158,3 +158,9 @@ In the house, the game draws cats with a second rig, `FlatCat` in `swfs/2d_catan
 (head, body, tail, legs, arms) as the combat rig `CatTest` in catanis.swf. The app plays some of its animations (rolling
 onto the back: `playfulRoll`) with the cat's own parts. It scales and moves the rig so that the idle body matches the
 combat rig's idle body. That fit is ESTIMATED.
+
+## Class collars and sex icons
+
+Collars are the frames of `ClassCollar` in ui.swf, labelled by class id. The sex icons are the symbols
+`FontIcon_male`, `FontIcon_female` and `FontIcon_neutral` in ui.swf, drawn as they are. Both are read from the
+installation when shown and kept only in memory.

@@ -13,6 +13,12 @@ public enum GameIconKind
 
     /// <summary>StatusIcon in swfs/ui.swf, by a keyword of data/keyword_tooltips.gon that sets <c>icon_frame</c>.</summary>
     Status,
+
+    /// <summary>ClassCollar in swfs/ui.swf, by class id (its frame labels: Fighter, Tank, ..., Necromancer).</summary>
+    Collar,
+
+    /// <summary>A named symbol of swfs/ui.swf drawn as it is (e.g. FontIcon_male, the game's sex icons).</summary>
+    Symbol,
 }
 
 /// <summary>The frame the game draws around an icon in its menus (swfs/ui.swf AbilityChooser).</summary>
@@ -40,6 +46,7 @@ public sealed class GameIconLibrary
     public const string AbilityClip = "AbilityIcon";
     public const string PassiveClip = "PassiveIcon";
     public const string StatusClip = "StatusIcon";
+    public const string CollarClip = "ClassCollar";
 
     private readonly SwfDocument? _icons;
     private readonly SwfDocument? _ui;
@@ -71,12 +78,26 @@ public sealed class GameIconLibrary
     }
 
     /// <summary>True when the named icon exists in the game's files.</summary>
-    public bool Has(GameIconKind kind, string name) => Frame(kind, name) is not null;
+    public bool Has(GameIconKind kind, string name) =>
+        kind is GameIconKind.Collar or GameIconKind.Symbol ? Draw(kind, name) is not null : Frame(kind, name) is not null;
 
     /// <summary>The icon drawn from the game's art; null when the game has no icon by that name.</summary>
     public ArtNode? Draw(GameIconKind kind, string name)
     {
         ArgumentNullException.ThrowIfNull(name);
+        if (kind == GameIconKind.Symbol)
+        {
+            return _ui is not null && _ui.Symbols.TryGetValue(name, out var sid) ? CatArtComposer.DrawSymbol(_ui, sid, 0) : null;
+        }
+
+        if (kind == GameIconKind.Collar)
+        {
+            return _ui is not null && _ui.Symbols.TryGetValue(CollarClip, out var cid)
+                   && _ui.FrameLabels(cid).FirstOrDefault(l => string.Equals(l.Label, name, StringComparison.OrdinalIgnoreCase)) is { Label: not null } at
+                ? CatArtComposer.DrawSymbol(_ui, cid, at.Frame)
+                : null;
+        }
+
         if (Frame(kind, name) is not int frame)
         {
             return null;
@@ -85,7 +106,6 @@ public sealed class GameIconLibrary
         var (doc, clip) = kind == GameIconKind.Status ? (_ui, StatusClip) : (_icons, kind == GameIconKind.Ability ? AbilityClip : PassiveClip);
         return doc is not null && doc.Symbols.TryGetValue(clip, out var id) ? CatArtComposer.DrawSymbol(doc, id, frame) : null;
     }
-
 
     public const string ChooserClip = "AbilityChooser";
 

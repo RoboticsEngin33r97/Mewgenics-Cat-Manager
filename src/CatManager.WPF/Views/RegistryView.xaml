@@ -197,7 +197,13 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Gen" Binding="{Binding Generation, TargetNullValue='?'}" SortMemberPath="Generation" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
-                    <DataGridTextColumn Header="Sex" Binding="{Binding SexGlyph}" SortMemberPath="Sex" Width="Auto" MinWidth="40" FontFamily="Segoe UI Symbol" ElementStyle="{StaticResource TextCell}" />
+                    <DataGridTemplateColumn Header="Sex" SortMemberPath="Sex" Width="Auto" MinWidth="40">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <controls:GameIcon Icon="{Binding SexIcon}" Fallback="{Binding SexGlyph}" Width="20" Height="20"  HoverSize="80" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                     <DataGridTemplateColumn Header="Status" SortMemberPath="Status" Width="150">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>

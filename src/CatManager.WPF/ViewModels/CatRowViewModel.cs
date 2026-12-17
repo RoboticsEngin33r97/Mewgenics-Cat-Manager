@@ -42,6 +42,7 @@ public sealed partial class CatRowViewModel : ObservableObject
     public int? Generation => Overview.Generation;
     public string Sex => Formatting.Sex(Overview.Record.Sex);
     public string SexGlyph => Formatting.SexGlyph(Overview.Record.Sex);
+    public CatManager.WPF.Portraits.IconRef SexIcon => CatManager.WPF.Portraits.TraitIcons.Sex(Overview.Record.Sex);
     public string Status => Formatting.Status(Overview.Whereabouts);
     public CatStatus StatusKind => Overview.Whereabouts.Status;
     public string Room => Formatting.Room(Overview.Whereabouts.Room);

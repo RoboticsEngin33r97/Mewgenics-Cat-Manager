@@ -60,3 +60,27 @@ public class HouseAndClassArtTests
         Assert.NotNull(behaviour);
     }
 }
+
+public class CollarAndSexIconTests
+{
+    [GameInstalledFact]
+    public void Every_coloured_class_has_its_collar_and_every_sex_its_icon()
+    {
+        var gpak = GpakArchive.Open(GameInstall.Package!);
+        var library = GameIconLibrary.Load(gpak);
+        var catalog = GameCatalog.Load(gpak);
+
+        foreach (var cls in catalog.Classes.Where(c => c.Colors is { Count: > 0 } && c.Id != "Jester"))
+        {
+            Assert.True(library.Has(GameIconKind.Collar, cls.Id), $"collar for {cls.Id}");
+        }
+
+        foreach (var name in new[] { "FontIcon_male", "FontIcon_female", "FontIcon_neutral" })
+        {
+            Assert.NotNull(library.Draw(GameIconKind.Symbol, name));
+        }
+
+        Assert.Null(library.Draw(GameIconKind.Collar, "NoSuchClass"));
+        Assert.Null(library.Draw(GameIconKind.Symbol, "NoSuchSymbol"));
+    }
+}

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Hover previews, class collars and the game's sex icons (2026-12-17)
+
+Added
+- Hovering an ability, passive, disorder, status, collar or sex icon shows it enlarged at the mouse with its name and
+  description (`GameIcon`, `IconRef.Title`/`Description`).
+- Class collars from the game (swfs/ui.swf ClassCollar) by the class name in the registry, the cat details, the
+  Breeding Planner and the Class Advisor; the colour swatch remains for a class without a collar.
+- The game's own sex icons (ui.swf FontIcon_male, FontIcon_female, FontIcon_neutral) in the registry and the cat
+  details, larger and clearer than the text symbol, which stays as the fallback without the game.
+
 ### Class colours, icon frames and rolling cats (2026-12-17)
 
 Added

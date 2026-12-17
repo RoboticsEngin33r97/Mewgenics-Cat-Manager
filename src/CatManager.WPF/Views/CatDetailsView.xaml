@@ -10,7 +10,7 @@
         <DataTemplate x:Key="TraitTemplate" DataType="{x:Type vm:TraitRow}">
             <DockPanel Margin="0,0,0,8">
                 <controls:GameIcon DockPanel.Dock="Left" Icon="{Binding Icon}" Width="62" Height="54" Margin="0,0,10,0" VerticalAlignment="Top"
-                                   Visibility="{Binding Icon, Converter={StaticResource NullToVis}}" ToolTip="Icon from the game's own art" />
+                                   Visibility="{Binding Icon, Converter={StaticResource NullToVis}}" />
                 <StackPanel>
                     <TextBlock FontWeight="SemiBold" Text="{Binding Name}" Foreground="{Binding IsNegative, Converter={StaticResource NegativeBrush}}" />
                     <TextBlock Text="{Binding Detail}" FontSize="11" Style="{StaticResource Muted}" Visibility="{Binding Detail, Converter={StaticResource NullToVis}}" />
@@ -78,7 +78,8 @@
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" />
                         <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                            <controls:ClassSwatch Class="{Binding CollarClass}" Margin="0,0,6,0" />
+                            <controls:GameIcon Icon="{Binding SexIcon}" Fallback="{Binding SexGlyph}" Width="26" Height="26" HoverSize="90" Margin="0,0,4,0" VerticalAlignment="Center" />
+                            <controls:ClassSwatch Class="{Binding CollarClass}" Width="34" Height="34" Margin="2,0,6,0" />
                             <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" />
                         </StackPanel>
                         <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusKind, Converter={StaticResource StatusBrush}}" Margin="0,2,0,0" FontWeight="SemiBold" />
