@@ -32,7 +32,11 @@ public partial class App
         services.AddSingleton<GameCatalogService>();
         services.AddSingleton<Portraits.PortraitService>();
         services.AddSingleton<CatVoiceService>();
+        services.AddSingleton<RadioService>();
+        services.AddSingleton<RadioViewModel>();
         services.AddSingleton<Portraits.GameIconService>();
+        services.AddSingleton<Portraits.CatPhotoService>();
+        services.AddSingleton<PhotoStudioViewModel>();
         services.AddSingleton<ColonyService>();
         services.AddSingleton<DialogService>();
         services.AddSingleton<SaveWatcher>();

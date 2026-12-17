@@ -111,3 +111,50 @@ None of them is written to disk, cached as a file or exported. The only exceptio
 command, which may write plain text game data (GON, CSV, TXT, JSON) and nothing else (`GameMediaPolicy`). The repository
 contains no game media. `.gitignore` blocks such files, and the test `The_project_sources_contain_no_game_media` enforces
 it.
+
+## Radio
+
+`audio/music/radio.gon` lists the radio's songs: `all` holds the starting songs (names commented out there are the ones
+unlocked later), `locked` holds the rest, each with the area that unlocks it as a comment. The files are
+`audio/music/radio/songs/<id>.ogg` (Ogg Vorbis). `RadioLibrary` reads a song's compressed bytes from resources.gpak into
+memory, and NVorbis decodes them while the song plays. The decoded music is never kept whole, written to disk or
+exported. Song titles are the ids written as titles, because the game's text table has no names for them.
+
+The app does not read which songs the save has unlocked. Later songs are hidden by default because their titles may
+give away later areas.
+
+## Photo Studio
+
+The photos use the cat animations of catanis.swf, frozen at one frame, drawn with each cat's own parts and palette.
+"Class stance" is the class's idle animation (`graphics.alt_animations`). A saved photo is the user's own picture. It is
+a PNG of the composed scene, not a game file.
+
+Which cats "have been on an expedition" is read from the flags: OnAdventure, Retired (cannot be sent again after
+coming back) and DiedInBattle. These are DOCUMENTED by mewgenics_analysis and MewTree. The save keeps only the current
+party (`adventure_state`), so earlier parties cannot be rebuilt.
+
+## Sleeping z's
+
+The game does not draw the z's as a particle effect. Its house cat (`swfs/2d_catanis.swf`, `FlatCat` at
+`sleepingIdle`) places a text field containing "z" (font EdmundMcMillen_INTLv4, 25 px, black) three times, about
+40 frames apart, on a 120-frame loop at 60 fps. Each z rises up and to the right of the head, grows from about 1.7 to 2.5
+times its size, tilts a little and fades in and out. `SleepZs` reads these placements relative to the head, and the
+glyph's outline from the embedded font. It draws them over a catanis.swf cat whose animation is a sleep (sleepLoopF,
+sleepF), scaled by the ratio of the two rigs' head sizes. Where the z's sit relative to a catanis head is an
+ESTIMATED mapping, because the two rigs are different drawings. The motion and the glyph are the game's own.
+
+## Class colours and icon frames
+
+Each class names one or more rows of `textures/palette.png` in `classes.gon` (`graphics.palette`; the Jester lists
+every class). Entry 1 of the row is the main colour, the same one the class's collar shows (ui.swf `ClassCollar`).
+Colorless has no palette and no colour. The frames around icons are the shells of the level-up chooser
+(`AbilityChooser` in ui.swf): the ability card (`ABILITYICONSHELL`), and the passive shell, whose second frame is the
+dark cloud used for disorders. Parts the game fills in at run time (damage, mana, type, elements, the class marker, the
+placeholder icon) are left out. The class tint of a frame is the app's estimate.
+
+## House rig
+
+In the house, the game draws cats with a second rig, `FlatCat` in `swfs/2d_catanis.swf`. It uses the same part slots
+(head, body, tail, legs, arms) as the combat rig `CatTest` in catanis.swf. The app plays some of its animations (rolling
+onto the back: `playfulRoll`) with the cat's own parts. It scales and moves the rig so that the idle body matches the
+combat rig's idle body. That fit is ESTIMATED.

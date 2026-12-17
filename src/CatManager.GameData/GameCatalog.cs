@@ -63,6 +63,11 @@ public sealed partial class GameCatalog : IGameCatalog
         }
 
         catalog.Build(gons);
+        if (gpak.Contains("textures/palette.png"))
+        {
+            catalog.ApplyPalette(CatArt.PalettePng.ReadRows(gpak.Read("textures/palette.png")));
+        }
+
         return catalog;
     }
 
@@ -284,10 +289,24 @@ public sealed partial class GameCatalog : IGameCatalog
             var idle = (block.Obj("graphics")?["alt_animations"] as GonList)?.Items.OfType<GonList>()
                 .Select(p => p.Items.OfType<GonScalar>().Select(s => s.Value).ToList())
                 .FirstOrDefault(p => p is ["idle", _])?[1];
-            _classes[id] = new ClassInfo(id, ClassName(id) ?? Humanize(id), mods, stats, advanced, idle);
+            var palette = block.Obj("graphics")?["palette"];
+            var palettes = (palette is GonList pl ? pl.Items : palette is null ? [] : [palette]).OfType<GonScalar>()
+                .Select(s => int.TryParse(s.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var row) ? row : -1).Where(r => r >= 0).ToList();
+            _classes[id] = new ClassInfo(id, ClassName(id) ?? Humanize(id), mods, stats, advanced, idle, palettes);
         }
     }
 
+
+    /// <summary>Sets each class's colours from the palette rows it names: the row's main colour (entry 1), as the collar shows it.</summary>
+    internal void ApplyPalette(IReadOnlyList<IReadOnlyList<Swf.SwfColor>> rows)
+    {
+        foreach (var (id, info) in _classes.ToList())
+        {
+            var colors = (info.Palettes ?? []).Where(r => r < rows.Count && rows[r].Count > 1)
+                .Select(r => $"#{rows[r][1].R:X2}{rows[r][1].G:X2}{rows[r][1].B:X2}").ToList();
+            _classes[id] = info with { Colors = colors };
+        }
+    }
     private void BuildFurniture(GonObject root)
     {
         foreach (var (id, value) in root.Entries)

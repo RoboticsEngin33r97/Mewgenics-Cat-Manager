@@ -14,6 +14,9 @@ public sealed partial class GameCatalogService(ILogger<GameCatalogService> logge
 
     public string? PackagePath { get; private set; }
 
+    /// <summary>The catalog last loaded; null until one is. For lookups that cannot wait (class colours in bindings).</summary>
+    public IGameCatalog? Current { get; private set; }
+
     public Task<IGameCatalog> GetAsync(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -21,7 +24,7 @@ public sealed partial class GameCatalogService(ILogger<GameCatalogService> logge
         if (_loading is null || _loadedKey != key)
         {
             _loadedKey = key;
-            _loading = Task.Run(() => Load(settings));
+            _loading = Task.Run(() => Current = Load(settings));
         }
 
         return _loading;

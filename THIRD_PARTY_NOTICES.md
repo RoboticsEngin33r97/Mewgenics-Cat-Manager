@@ -65,6 +65,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 | Microsoft.Extensions.Logging.*, Microsoft.Extensions.DependencyInjection | MIT |
 | CommunityToolkit.Mvvm | MIT |
 | NAudio.Core, NAudio.WinMM (audio output and mixing) | MIT |
+| NVorbis (Ogg Vorbis decoding of the radio songs, in memory) | MIT |
 | xunit, Microsoft.NET.Test.Sdk, coverlet.collector | Apache-2.0 / MIT |
 
 ## Consulted but not used as code

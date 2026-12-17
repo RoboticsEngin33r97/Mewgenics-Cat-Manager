@@ -9,7 +9,7 @@
     <UserControl.Resources>
         <DataTemplate x:Key="TraitTemplate" DataType="{x:Type vm:TraitRow}">
             <DockPanel Margin="0,0,0,8">
-                <controls:GameIcon DockPanel.Dock="Left" Icon="{Binding Icon}" Width="52" Height="40" Margin="0,0,10,0" VerticalAlignment="Top"
+                <controls:GameIcon DockPanel.Dock="Left" Icon="{Binding Icon}" Width="62" Height="54" Margin="0,0,10,0" VerticalAlignment="Top"
                                    Visibility="{Binding Icon, Converter={StaticResource NullToVis}}" ToolTip="Icon from the game's own art" />
                 <StackPanel>
                     <TextBlock FontWeight="SemiBold" Text="{Binding Name}" Foreground="{Binding IsNegative, Converter={StaticResource NegativeBrush}}" />
@@ -30,7 +30,7 @@
             <Grid Margin="0,2">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="170" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal">
-                    <controls:GameIcon Icon="{Binding Icon}" Width="22" Height="22" Margin="0,0,6,0" VerticalAlignment="Center"
+                    <controls:GameIcon Icon="{Binding Icon}" Width="32" Height="28" Margin="0,0,6,0" VerticalAlignment="Center"
                                        Visibility="{Binding Icon, Converter={StaticResource NullToVis}}" />
                     <TextBlock Text="{Binding Key}" Style="{StaticResource Muted}" VerticalAlignment="Center" />
                 </StackPanel>
@@ -46,7 +46,7 @@
             <StackPanel Margin="16,4,16,16">
                 <!-- Header -->
                 <DockPanel Margin="0,0,0,12">
-                    <Border DockPanel.Dock="Left" Width="240" Height="240" CornerRadius="8" Margin="0,0,20,0" Padding="12"
+                    <Border DockPanel.Dock="Left" Width="360" Height="360" CornerRadius="8" Margin="0,0,20,0" Padding="8"
                             Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                             ToolTip="Drawn and animated from the game's own art and voices in your Mewgenics installation. Click the cat to pet it.">
                         <Grid>
@@ -57,6 +57,12 @@
                             <controls:AnimatedCat Fallback="{Binding Picture}" Appearance="{Binding LiveAppearance}" IdleAnimation="{Binding IdleAnimation}" />
                         </Grid>
                     </Border>
+                    <Button DockPanel.Dock="Right" Command="{Binding TakePhotoCommand}" VerticalAlignment="Top" Margin="8,0,0,0" ToolTip="Take a portrait of this cat in the Photo Studio">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE722;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="Portrait" />
+                        </StackPanel>
+                    </Button>
                     <Button DockPanel.Dock="Right" Command="{Binding ShowTreeCommand}" VerticalAlignment="Top" Margin="8,0,0,0" ToolTip="Show this cat in the family tree (Ctrl+4)">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE8D4;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0" />
@@ -71,7 +77,10 @@
                     </ToggleButton>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" />
-                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" Margin="0,2,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                            <controls:ClassSwatch Class="{Binding CollarClass}" Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" />
+                        </StackPanel>
                         <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusKind, Converter={StaticResource StatusBrush}}" Margin="0,2,0,0" FontWeight="SemiBold" />
                         <Button Command="{Binding NextQuoteCommand}" Cursor="Hand" HorizontalAlignment="Left" Margin="0,8,0,0" MaxWidth="560"
                                 Visibility="{Binding Quote, Converter={StaticResource NullToVis}}"

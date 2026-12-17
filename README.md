@@ -48,10 +48,13 @@ on your PC: no accounts, no cloud services, no telemetry and no network calls.
   frames. It blinks, meows with its own voice and pitch, purrs, kneads, scratches its ear and sleeps. Click it to pet
   it.
 - Game icons for abilities, passives, disorders and injuries.
+- A radio bar with the game's radio songs (pick, random, repeat, shuffle, volume), played from memory only.
+- A Photo Studio: portraits and group photos of expedition cats in the game's poses, saved as PNG.
+- Class colours from the game, and the game's own frames around ability, passive and disorder icons.
 - A little Mewgenics humour: cats say their class's lines from the game, Tink gives breeding tips, and the app adds
   a few jokes of its own.
 
-Animation, sound, sound effects and humour can each be switched off in **Settings**. The app has dark and light themes.
+Animation, sound, sound effects, humour and the radio can each be switched off in **Settings**. The app has dark and light themes.
 
 ## Requirements
 

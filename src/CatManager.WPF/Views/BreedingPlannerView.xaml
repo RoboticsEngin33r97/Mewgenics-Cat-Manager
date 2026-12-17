@@ -9,14 +9,14 @@
     <UserControl.Resources>
         <DataTemplate x:Key="ChipTemplate" DataType="{x:Type vm:TraitChip}">
             <StackPanel Orientation="Horizontal" Margin="0,1,10,1">
-                <controls:GameIcon Icon="{Binding Icon}" Width="30" Height="22" Margin="0,0,4,0" VerticalAlignment="Center" />
+                <controls:GameIcon Icon="{Binding Icon}" Width="36" Height="30" Margin="0,0,4,0" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="{Binding IsNegative, Converter={StaticResource NegativeBrush}}" />
             </StackPanel>
         </DataTemplate>
         <ItemsPanelTemplate x:Key="WrapItems"><WrapPanel /></ItemsPanelTemplate>
         <DataTemplate x:Key="TraitNameCell" DataType="{x:Type vm:OffspringTraitRow}">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <controls:GameIcon Icon="{Binding Icon}" Width="34" Height="24" Margin="0,1,6,1" VerticalAlignment="Center" />
+                <controls:GameIcon Icon="{Binding Icon}" Width="42" Height="34" Margin="0,1,6,1" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="170" />
             </StackPanel>
         </DataTemplate>
@@ -50,6 +50,10 @@
         </Style>
         <DataTemplate x:Key="ParentCardTemplate" DataType="{x:Type vm:ParentCard}">
             <Border Style="{StaticResource Card}" Margin="0,0,10,10">
+                <DockPanel>
+                <controls:AnimatedCat DockPanel.Dock="Left" Width="150" Height="150" Margin="0,0,14,0" VerticalAlignment="Top" Sound="False"
+                                      Appearance="{Binding LiveAppearance}" StillAppearance="{Binding Appearance}" IdleAnimation="{Binding IdleAnimation}"
+                                      ToolTip="Animated from the game's art in your installation. Click to pet." />
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -67,7 +71,10 @@
                     </Grid.RowDefinitions>
                     <TextBlock Grid.ColumnSpan="2" Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,6" />
                     <TextBlock Grid.Row="1" Text="Class" Style="{StaticResource Muted}" Margin="0,0,12,2" />
-                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Class}" TextWrapping="Wrap" />
+                    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+                        <controls:ClassSwatch Class="{Binding Class}" Margin="0,0,6,0" />
+                        <TextBlock Text="{Binding Class}" TextWrapping="Wrap" />
+                    </StackPanel>
                     <TextBlock Grid.Row="2" Text="Inbreeding" Style="{StaticResource Muted}" Margin="0,0,12,2" />
                     <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Inbreeding}" />
                     <TextBlock Grid.Row="3" Text="Pedigree" Style="{StaticResource Muted}" Margin="0,0,12,2" />
@@ -90,6 +97,7 @@
                     <TextBlock Grid.Row="7" Text="Mutations" Style="{StaticResource Muted}" Margin="0,0,12,2" />
                     <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding Mutations}" TextWrapping="Wrap" />
                 </Grid>
+                </DockPanel>
             </Border>
         </DataTemplate>
     </UserControl.Resources>

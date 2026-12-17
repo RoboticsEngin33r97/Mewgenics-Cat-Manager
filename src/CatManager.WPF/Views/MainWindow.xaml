@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
+        xmlns:v="clr-namespace:CatManager.WPF.Views"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:MainViewModel}"
         Title="{Binding WindowTitle}" Width="1440" Height="880" MinWidth="960" MinHeight="600"
         WindowStartupLocation="CenterScreen">
@@ -20,7 +21,9 @@
         <KeyBinding Gesture="Ctrl+7" Command="{Binding NavigateCommand}" CommandParameter="7" />
         <KeyBinding Gesture="Ctrl+8" Command="{Binding NavigateCommand}" CommandParameter="8" />
         <KeyBinding Gesture="Ctrl+9" Command="{Binding NavigateCommand}" CommandParameter="9" />
-        <KeyBinding Gesture="Ctrl+0" Command="{Binding NavigateCommand}" CommandParameter="10" />
+        <KeyBinding Gesture="Ctrl+0" Command="{Binding NavigateCommand}" CommandParameter="11" />
+        <KeyBinding Gesture="Ctrl+P" Command="{Binding NavigateCommand}" CommandParameter="10" />
+        <KeyBinding Gesture="Ctrl+Space" Command="{Binding Radio.PlayPauseCommand}" />
     </Window.InputBindings>
 
     <Grid>
@@ -32,6 +35,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- Side navigation -->
@@ -100,5 +104,9 @@
         </StackPanel>
 
         <ContentControl Grid.Column="1" Grid.Row="2" Content="{Binding CurrentPage}" Focusable="False" />
+
+        <!-- Radio: the game's radio songs, played from memory only. -->
+        <v:RadioBar Grid.Row="3" Grid.ColumnSpan="2" DataContext="{Binding Radio}"
+                    Visibility="{Binding IsVisible, Converter={StaticResource BoolToVis}}" />
     </Grid>
 </Window>

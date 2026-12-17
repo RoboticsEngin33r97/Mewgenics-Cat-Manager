@@ -28,7 +28,7 @@ public sealed record CatBehaviourTiming(
 public sealed class CatBehaviour
 {
     /// <summary>
-    /// House activities of catanis.swf that use the idle rig: the animations played in turn (a step may loop), and the
+    /// House activities (catanis.swf, and the house rig of 2d_catanis.swf for "house:" labels): the animations played in turn (a step may loop), and the
     /// sound started with each step. Which sound goes with which animation is an estimate.
     /// </summary>
     public static IReadOnlyList<CatActivity> Activities { get; } =
@@ -38,6 +38,8 @@ public sealed class CatBehaviour
         new("scratchearF", [new("scratchearF", 1, 1, null)]),
         new("tailwagF", [new("tailwagF", 1, 2, null)]),
         new("sleep", [new("sleepStartF", 1, 1, null), new("sleepLoopF", 2, 4, "Purr"), new("sleepEndF", 1, 1, null), new("toidleF", 1, 1, null)]),
+        // The house rig's roll onto the back, paws up, and back to its feet, purring (2d_catanis.swf FlatCat "playfulRoll").
+        new("roll", [new(CatArtComposer.HousePrefix + "playfulRoll", 1, 1, "Purr")]),
     ];
 
     /// <summary>Played when the cat is clicked.</summary>

@@ -65,10 +65,19 @@ public sealed class CatArtComposer
     public const string TreeRig = "familytree_fla.cat_6";
     public const string AnimationRoot = "CatTest";
 
+    /// <summary>The house cat of swfs/2d_catanis.swf: the rig the game draws cats with in the house.</summary>
+    public const string HouseRoot = "FlatCat";
+
+    /// <summary>Prefix of an animation of the house rig, e.g. "house:playfulRoll".</summary>
+    public const string HousePrefix = "house:";
+
     private readonly SwfDocument _parts;
     private readonly bool _plain;
     private readonly SwfDocument? _tree;
     private readonly SwfDocument? _anis;
+    private readonly int _root;
+    private CatArtComposer? _house;
+    private SwfMatrix _houseFit = SwfMatrix.Identity;
     private readonly Dictionary<string, int> _labels = new(StringComparer.Ordinal);
     private readonly HashSet<int> _markers = [];
     private readonly IReadOnlyList<IReadOnlyList<SwfColor>> _palette;
@@ -90,7 +99,7 @@ public sealed class CatArtComposer
         return new CatArtComposer(doc).Draw(doc, id, frame, new Dictionary<string, Override>(StringComparer.Ordinal), 0, SwfColorTransform.Identity, null);
     }
 
-    public CatArtComposer(SwfDocument parts, SwfDocument? familyTree, IReadOnlyList<IReadOnlyList<SwfColor>> paletteRows, SwfDocument? animations = null)
+    public CatArtComposer(SwfDocument parts, SwfDocument? familyTree, IReadOnlyList<IReadOnlyList<SwfColor>> paletteRows, SwfDocument? animations = null, string animationRoot = AnimationRoot)
     {
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(paletteRows);
@@ -102,9 +111,10 @@ public sealed class CatArtComposer
         _parts = parts;
         _tree = familyTree is not null && familyTree.Symbols.ContainsKey(TreeRig) ? familyTree : null;
         _palette = paletteRows;
-        if (animations is not null && animations.Symbols.TryGetValue(AnimationRoot, out var root))
+        if (animations is not null && animations.Symbols.TryGetValue(animationRoot, out var root))
         {
             _anis = animations;
+            _root = root;
             foreach (var (frame, label) in animations.FrameLabels(root))
             {
                 _labels.TryAdd(label, frame);
@@ -126,13 +136,97 @@ public sealed class CatArtComposer
 
     public bool CanDrawBody => _tree is not null;
 
+    /// <summary>The z's the game floats over a sleeping cat; null when unavailable.</summary>
+    public SleepZs? SleepZs { get; init; }
+
+    /// <summary>
+    /// <see cref="Pose"/> with the game's z's over the head when the animation is one of sleep (<see cref="SleepZs.IsAsleep"/>).
+    /// <paramref name="zFrame"/> is the frame of the z's own loop, which runs on its own clock.
+    /// </summary>
+    public CatPicture? PoseAsleep(CatLook look, string label, int frame, int zFrame, CatFace face = CatFace.Normal)
+    {
+        var picture = Pose(look, label, frame, face);
+        if (picture is null || SleepZs is not { } zs || !SleepZs.IsAsleep(label) || HeadAt(label, frame) is not { } head)
+        {
+            return picture;
+        }
+
+        return picture with { Root = new ArtGroup(SwfMatrix.Identity, [picture.Root, zs.Draw(zFrame, head)]) };
+    }
+
+    /// <summary>
+    /// Where the head is at a frame of an animation, in the coordinates of <see cref="Pose"/>'s picture (the clip's
+    /// placement times the head's). Null when unknown.
+    /// </summary>
+    public SwfMatrix? HeadAt(string label, int frame)
+    {
+        if (House(label) is var (house, inner))
+        {
+            return house.HeadAt(inner, frame) is { } h ? SwfMatrix.Multiply(_houseFit, h) : null;
+        }
+
+        return PartAt(label, frame, "head");
+    }
+
+    /// <summary>The world matrix of the first part whose placement name starts with <paramref name="name"/>, at a frame of an animation of this rig.</summary>
+    private SwfMatrix? PartAt(string label, int frame, string name)
+    {
+        if (_anis is null || !_labels.TryGetValue(label, out var at))
+        {
+            return null;
+        }
+
+        foreach (var e in _anis.DisplayList(_root, at))
+        {
+            if (e.CharacterId is not int clip || _anis.KindOf(clip) != SwfCharacterKind.Sprite || _markers.Contains(clip))
+            {
+                continue;
+            }
+
+            var n = _anis.FrameCount(clip);
+            var head = _anis.DisplayList(clip, Math.Max(0, frame) % n).FirstOrDefault(p => p.Name.StartsWith(name, StringComparison.Ordinal));
+            return head is null ? null : SwfMatrix.Multiply(e.Matrix, head.Matrix);
+        }
+
+        return null;
+    }
+
+    /// <summary>The house rig and its own label, for a label with <see cref="HousePrefix"/>; null otherwise.</summary>
+    private (CatArtComposer House, string Label)? House(string label) =>
+        _house is not null && label.StartsWith(HousePrefix, StringComparison.Ordinal) ? (_house, label[HousePrefix.Length..]) : null;
+
+    /// <summary>
+    /// Adds the house rig (swfs/2d_catanis.swf, FlatCat): the game draws cats in the house with it, and it has
+    /// animations the combat rig lacks (rolling on the back). Its poses are scaled and moved so that the body stands
+    /// where the combat rig's body stands when idle (both rigs drawn with the same parts); that fit is ESTIMATED.
+    /// </summary>
+    public void AddHouseRig(SwfDocument houseAnimations)
+    {
+        ArgumentNullException.ThrowIfNull(houseAnimations);
+        var house = new CatArtComposer(_parts, null, _palette, houseAnimations, HouseRoot);
+        if (!house.CanAnimate || PartAt("idleF", 0, "body") is not { } body || house.PartAt("standingIdle", 0, "body") is not { } houseBody)
+        {
+            return;
+        }
+
+        static double Scale(SwfMatrix m) => Math.Sqrt(Math.Abs((m.A * m.D) - (m.B * m.C)));
+        var k = Scale(body) / Scale(houseBody);
+        _houseFit = new SwfMatrix(k, 0, 0, k, body.Tx - (houseBody.Tx * k), body.Ty - (houseBody.Ty * k));
+        _house = house;
+    }
     public static CatArtComposer Load(GpakArchive gpak)
     {
         ArgumentNullException.ThrowIfNull(gpak);
         var parts = SwfDocument.Load(gpak.Read("swfs/catparts.swf"));
         var tree = gpak.Contains("swfs/familytree.swf") ? SwfDocument.Load(gpak.Read("swfs/familytree.swf")) : null;
         var anis = gpak.Contains("swfs/catanis.swf") ? SwfDocument.Load(gpak.Read("swfs/catanis.swf")) : null;
-        return new CatArtComposer(parts, tree, PalettePng.ReadRows(gpak.Read("textures/palette.png")), anis);
+        var composer = new CatArtComposer(parts, tree, PalettePng.ReadRows(gpak.Read("textures/palette.png")), anis) { SleepZs = SleepZs.Load(gpak) };
+        if (anis is not null && gpak.Contains("swfs/2d_catanis.swf"))
+        {
+            composer.AddHouseRig(SwfDocument.Load(gpak.Read("swfs/2d_catanis.swf")));
+        }
+
+        return composer;
     }
 
     private IReadOnlyList<SwfColor> PaletteRow(int index) =>
@@ -160,17 +254,22 @@ public sealed class CatArtComposer
     }
 
     /// <summary>The animations available in catanis.swf (frame labels of CatTest).</summary>
-    public IReadOnlyCollection<string> AnimationLabels => _labels.Keys;
+    public IReadOnlyCollection<string> AnimationLabels => _house is null ? _labels.Keys : [.. _labels.Keys, .. _house._labels.Keys.Select(l => HousePrefix + l)];
 
     /// <summary>The length of an animation: the timeline of the clip the game shows at that label. Null when unknown.</summary>
     public CatAnimationInfo? Animation(string label)
     {
+        if (House(label) is var (house, inner))
+        {
+            return house.Animation(inner) is { } info ? info with { Label = label } : null;
+        }
+
         if (_anis is null || !_labels.TryGetValue(label, out var at))
         {
             return null;
         }
 
-        var clip = _anis.DisplayList(_anis.Symbols[AnimationRoot], at)
+        var clip = _anis.DisplayList(_root, at)
             .Select(e => e.CharacterId).OfType<int>()
             .FirstOrDefault(id => _anis.KindOf(id) == SwfCharacterKind.Sprite && !_markers.Contains(id));
         return clip == 0 ? null : new CatAnimationInfo(label, _anis.FrameCount(clip), _anis.FrameRate);
@@ -184,6 +283,11 @@ public sealed class CatArtComposer
     public CatPicture? Pose(CatLook look, string label, int frame, CatFace face = CatFace.Normal)
     {
         ArgumentNullException.ThrowIfNull(look);
+        if (House(label) is var (house, inner))
+        {
+            return house.Pose(look, inner, frame, face) is { } p ? p with { Root = new ArtGroup(_houseFit, [p.Root]) } : null;
+        }
+
         if (_anis is null || !_labels.TryGetValue(label, out var at))
         {
             return null;
@@ -191,7 +295,7 @@ public sealed class CatArtComposer
 
         var cache = new Dictionary<CatFace, Dictionary<string, Override>>();
         Dictionary<string, Override> Overrides(CatFace f) => cache.TryGetValue(f, out var d) ? d : cache[f] = BodyOverrides(look, f);
-        var root = Draw(_anis, _anis.Symbols[AnimationRoot], at, Overrides(face), 0, SwfColorTransform.Identity, new Animate(Math.Max(0, frame), face, Overrides));
+        var root = Draw(_anis, _root, at, Overrides(face), 0, SwfColorTransform.Identity, new Animate(Math.Max(0, frame), face, Overrides));
         return root is null ? null : new CatPicture(root, PaletteRow(look.Palette));
     }
 

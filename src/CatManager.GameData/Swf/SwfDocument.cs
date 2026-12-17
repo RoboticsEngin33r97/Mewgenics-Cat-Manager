@@ -16,6 +16,8 @@ public sealed class SwfDocument
     private readonly ConcurrentDictionary<(int, int), IReadOnlyList<SwfPlacement>> _displayLists = new();
     private readonly ConcurrentDictionary<int, int> _frames = new();
     private readonly ConcurrentDictionary<int, SwfBitmap?> _bitmaps = new();
+    private readonly Dictionary<int, (int Pos, int Len, int Code)> _fontTags = [];
+    private readonly ConcurrentDictionary<int, SwfFont?> _fonts = new();
 
     private SwfDocument(byte[] body)
     {
@@ -36,6 +38,12 @@ public sealed class SwfDocument
                     break;
                 case 20 or 36:
                     _chars[U16(p)] = (SwfCharacterKind.Bitmap, p, len, code);
+                    break;
+                case 37:
+                    _chars[U16(p)] = (SwfCharacterKind.Text, p, len, code);
+                    break;
+                case 48 or 75:
+                    _fontTags[U16(p)] = (p, len, code);
                     break;
                 case 76:
                     var q = p + 2;
@@ -294,9 +302,16 @@ public sealed class SwfDocument
             bs.U8();
         }
 
-        var cur = new Group { Fills = ReadFills(ref bs, ver), Lines = ReadLines(ref bs, ver) };
-        var groups = new List<Group> { cur };
+        var groups = new List<Group> { new() { Fills = ReadFills(ref bs, ver), Lines = ReadLines(ref bs, ver) } };
         bs.Align();
+        ReadRecords(ref bs, ver, groups);
+        return BuildShape(id, bounds, groups);
+    }
+
+    /// <summary>Reads SHAPERECORDs up to the end record into <paramref name="groups"/> (new style sets start a new group).</summary>
+    private static void ReadRecords(ref SwfBits bs, int ver, List<Group> groups)
+    {
+        var cur = groups[^1];
         var nf = (int)bs.Ub(4);
         var nl = (int)bs.Ub(4);
         int x = 0, y = 0, f0 = 0, f1 = 0, l = 0;
@@ -377,7 +392,10 @@ public sealed class SwfDocument
                 y = ey;
             }
         }
+    }
 
+    private static SwfShape BuildShape(int id, SwfRect bounds, List<Group> groups)
+    {
         var fills = new List<SwfFillPath>();
         var strokes = new List<SwfStrokePath>();
         foreach (var g in groups)
@@ -402,6 +420,91 @@ public sealed class SwfDocument
 
         return new SwfShape(id, bounds, fills, strokes);
     }
+
+    // ------------------------------------------------------------------ text
+
+    /// <summary>A DefineEditText field; null when <paramref name="id"/> is not one.</summary>
+    public SwfEditText? EditText(int id)
+    {
+        if (!_chars.TryGetValue(id, out var c) || c.Kind != SwfCharacterKind.Text)
+        {
+            return null;
+        }
+
+        var bs = new SwfBits(_b, c.Pos);
+        bs.U16();
+        var bounds = bs.Rect();
+        bs.Align();
+        int f1 = bs.U8(), f2 = bs.U8();
+        bool hasText = (f1 & 0x80) != 0, hasColor = (f1 & 0x04) != 0, hasMax = (f1 & 0x02) != 0, hasFont = (f1 & 0x01) != 0;
+        bool hasFontClass = (f2 & 0x80) != 0, hasLayout = (f2 & 0x20) != 0;
+        int? fontId = hasFont ? bs.U16() : null;
+        if (hasFontClass)
+        {
+            bs.CString();
+        }
+
+        var height = hasFont || hasFontClass ? bs.U16() : 0;
+        var color = hasColor ? bs.Color(alpha: true) : new SwfColor(0, 0, 0, 255);
+        if (hasMax)
+        {
+            bs.U16();
+        }
+
+        var left = 0;
+        if (hasLayout)
+        {
+            bs.U8();
+            left = bs.U16();
+            bs.U16();
+            bs.U16();
+            bs.U16();
+        }
+
+        bs.CString();
+        var text = hasText ? System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(bs.CString(), "<[^>]*>", "")) : "";
+        return new SwfEditText(id, bounds, fontId, height, color, left, text);
+    }
+
+    /// <summary>
+    /// An embedded font (DefineFont2 or DefineFont3) with its glyphs as shapes filled with <see cref="SwfSolidFill"/>
+    /// black; null when absent. Glyph coordinates are font units: an em is 1024 (DefineFont2) or 20480 (DefineFont3).
+    /// </summary>
+    public SwfFont? Font(int id) => _fonts.GetOrAdd(id, fid =>
+    {
+        if (!_fontTags.TryGetValue(fid, out var t))
+        {
+            return null;
+        }
+
+        var p = t.Pos + 2;
+        int flags = _b[p];
+        bool hasLayout = (flags & 0x80) != 0, wideOffsets = (flags & 0x08) != 0, wideCodes = (flags & 0x04) != 0;
+        p += 2;
+        p += 1 + _b[p];
+        var count = U16(p);
+        p += 2;
+        var table = p;
+        int Offset(int i) => wideOffsets ? BitConverter.ToInt32(_b, table + (i * 4)) : U16(table + (i * 2));
+        var codeTable = table + Offset(count);
+        var glyphs = new Dictionary<char, SwfShape>();
+        for (var i = 0; i < count; i++)
+        {
+            var code = wideCodes ? (char)U16(codeTable + (i * 2)) : (char)_b[codeTable + i];
+            var bs = new SwfBits(_b, table + Offset(i));
+            var groups = new List<Group> { new() { Fills = [new SwfSolidFill(new SwfColor(0, 0, 0, 255))] } };
+            ReadRecords(ref bs, 1, groups);
+            var points = groups.SelectMany(g => g.Edges).SelectMany(e => new[] { e.Seg.Start, e.Seg.End }).ToList();
+            var box = points.Count == 0 ? new SwfRect(0, 0, 0, 0)
+                : new SwfRect(points.Min(q => q.X), points.Min(q => q.Y), points.Max(q => q.X), points.Max(q => q.Y));
+            glyphs[code] = BuildShape(-1, box, groups);
+        }
+
+        var em = t.Code == 75 ? 20480.0 : 1024.0;
+        var after = codeTable + (count * (wideCodes ? 2 : 1));
+        var ascent = hasLayout ? U16(after) : em * 0.8;
+        return new SwfFont(fid, em, ascent, glyphs);
+    });
 
     /// <summary>All fill edges of every fill style, for use as a clip mask.</summary>
     public IReadOnlyList<SwfSegment> MaskSegments(int shapeId) =>

@@ -186,7 +186,16 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="Class" Binding="{Binding ClassName}" SortMemberPath="ClassName" Width="Auto" MinWidth="40" ElementStyle="{StaticResource TextCell}" />
+                    <DataGridTemplateColumn Header="Class" SortMemberPath="ClassName" Width="Auto" MinWidth="40">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0">
+                                    <controls:ClassSwatch Class="{Binding ClassName}" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding ClassName}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Gen" Binding="{Binding Generation, TargetNullValue='?'}" SortMemberPath="Generation" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
                     <DataGridTextColumn Header="Sex" Binding="{Binding SexGlyph}" SortMemberPath="Sex" Width="Auto" MinWidth="40" FontFamily="Segoe UI Symbol" ElementStyle="{StaticResource TextCell}" />
                     <DataGridTemplateColumn Header="Status" SortMemberPath="Status" Width="150">

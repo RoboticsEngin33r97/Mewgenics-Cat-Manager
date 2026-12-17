@@ -24,6 +24,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         CatSounds = s.CatSounds;
         CatEffectSounds = s.CatEffectSounds;
         Humor = s.Humor;
+        ShowRadio = s.ShowRadio;
         CatSoundVolume = Math.Round(s.CatSoundVolume * 100);
     }
 
@@ -41,6 +42,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] public partial bool CatSounds { get; set; }
     [ObservableProperty] public partial bool CatEffectSounds { get; set; }
     [ObservableProperty] public partial bool Humor { get; set; }
+    [ObservableProperty] public partial bool ShowRadio { get; set; }
 
     /// <summary>Volume in percent (0–100).</summary>
     [ObservableProperty] public partial double CatSoundVolume { get; set; }
@@ -52,6 +54,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnCatEffectSoundsChanged(bool value) => _settings.Update(s => s with { CatEffectSounds = value });
 
     partial void OnHumorChanged(bool value) => _settings.Update(s => s with { Humor = value });
+
+    partial void OnShowRadioChanged(bool value) => _settings.Update(s => s with { ShowRadio = value });
 
     partial void OnCatSoundVolumeChanged(double value) => _settings.Update(s => s with { CatSoundVolume = Math.Clamp(Math.Round(value) / 100, 0, 1) });
 

@@ -8,7 +8,9 @@ using Microsoft.Extensions.Logging;
 namespace CatManager.WPF.Portraits;
 
 /// <summary>Which game icon to show: an ability, a passive or disorder, or a status keyword.</summary>
-public sealed record IconRef(GameIconKind Kind, string Name);
+/// <param name="Frame">The game's frame around the icon (ability card, passive or disorder frame); None for the bare icon.</param>
+/// <param name="Tint">Class colour "#RRGGBB" for the frame; null to leave the frame as the game draws it.</param>
+public sealed record IconRef(GameIconKind Kind, string Name, IconFrame Frame = IconFrame.None, string? Tint = null);
 
 /// <summary>
 /// Ability, passive, disorder and status icons drawn from the game's own art in the user's installation
@@ -44,7 +46,7 @@ public sealed partial class GameIconService(SettingsService settings, PortraitSe
     {
         try
         {
-            if (library.Draw(icon.Kind, icon.Name) is not { } node)
+            if (library.DrawFramed(icon.Kind, icon.Name, icon.Frame, Tint(icon.Tint)) is not { } node)
             {
                 return null;
             }
@@ -94,6 +96,11 @@ public sealed partial class GameIconService(SettingsService settings, PortraitSe
         }
     }
 
+    private static CatManager.GameData.Swf.SwfColor? Tint(string? hex) =>
+        hex is { Length: 7 } && hex[0] == '#' && uint.TryParse(hex.AsSpan(1), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out var v)
+            ? new CatManager.GameData.Swf.SwfColor((byte)(v >> 16), (byte)(v >> 8), (byte)v, 255)
+            : null;
+
     [LoggerMessage(Level = LogLevel.Error, Message = "Could not load game icons from {Path}")]
     private partial void LogLoadFailed(Exception ex, string path);
 
@@ -105,10 +112,15 @@ public sealed partial class GameIconService(SettingsService settings, PortraitSe
 public static class TraitIcons
 {
     public static IconRef Ability(CatManager.Core.GameData.IGameCatalog? catalog, string id) =>
-        new(GameIconKind.Ability, catalog?.Ability(id)?.Icon ?? id);
+        new(GameIconKind.Ability, catalog?.Ability(id)?.Icon ?? id, IconFrame.Ability, ClassTint(catalog, catalog?.Ability(id)?.Class));
 
     public static IconRef Passive(CatManager.Core.GameData.IGameCatalog? catalog, string id, int level = 0) =>
-        new(GameIconKind.Passive, catalog?.Passive(id)?.IconFor(level) ?? id);
+        new(GameIconKind.Passive, catalog?.Passive(id)?.IconFor(level) ?? id,
+            catalog?.Passive(id)?.IsDisorder == true ? IconFrame.Disorder : IconFrame.Passive, ClassTint(catalog, catalog?.Passive(id)?.Class));
+
+    /// <summary>The colour of the class an ability or passive belongs to; null for none (or one without a colour).</summary>
+    public static string? ClassTint(CatManager.Core.GameData.IGameCatalog? catalog, string? classId) =>
+        classId is null ? null : catalog?.Classes.FirstOrDefault(c => string.Equals(c.Id, classId, StringComparison.OrdinalIgnoreCase))?.Colors is [var first, ..] ? first : null;
 
     /// <summary>Injury slot (index-aligned with injuries.gon) → the game's injury or curse status icon.</summary>
     public static IconRef Injury(int index) => new(GameIconKind.Status, GameIconLibrary.InjuryKeyword(index));

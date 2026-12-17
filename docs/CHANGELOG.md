@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+### Class colours, icon frames and rolling cats (2026-12-17)
+
+Added
+- Class colours from the game: each class's palette row (classes.gon graphics.palette, textures/palette.png entry
+  1), the colour of its collar; the Jester, whose palette lists every class, is a gradient. Shown as a collar-coloured
+  swatch by the class in the registry, the cat details, the Breeding Planner and the Class Advisor (`ClassInfo.Colors`,
+  `ClassSwatch`). DOCUMENTED by the game data; the swatch itself is the app's.
+- The game's frames around icons: abilities in the ability card shell, passives in the passive frame and disorders in
+  the dark cloud frame (swfs/ui.swf AbilityChooser shells), with the icon where the game puts it. Class abilities and
+  passives have their frame tinted in the class colour (how the game tints its shells is not in its data: ESTIMATED).
+  `GameIconLibrary.DrawFramed`, `IconFrame`.
+- Cats in the house now sometimes roll onto their back, paws up, purring: the house rig's "playfulRoll"
+  (swfs/2d_catanis.swf FlatCat), drawn with the cat's own parts and fitted to the combat rig's size
+  (`CatArtComposer.AddHouseRig`, labels "house:…"). The fit between the two rigs is ESTIMATED.
+
+### Radio, Photo Studio and livelier cats (2026-12-17)
+
+Added
+- Radio bar at the bottom of the window: the game's radio songs (audio/music/radio.gon, radio/songs/*.ogg) with song
+  list, previous/next, random song, repeat, shuffle, volume, play and pause (Ctrl+Space). A song's compressed bytes are
+  read into memory and decoded while playing (`RadioLibrary`, NVorbis); the music is never written to disk and cannot
+  be exported. Songs the game unlocks later are hidden unless "Include later songs" is ticked. Setting "Show the radio
+  bar".
+- Photo Studio page (Ctrl+P, and "Portrait" in the cat details): a portrait of one cat, or a group photo of up to 8
+  cats that have been on an expedition (out now, retired after one, or fallen in battle; the save keeps no earlier
+  parties). Each cat poses in one of 26 of the game's animations, at a chosen moment, with a face (normal, eyes closed,
+  meowing, yawning) and facing. Backgrounds, caption and names; saved as PNG (512, 1024 or 2048 px cats) or copied.
+  `PhotoPoses`, `Expeditions`, `CatPhotoService`.
+- A sleeping cat floats z's, as in the game: the z's of the game's house cat (2d_catanis.swf, FlatCat at
+  "sleepingIdle"), drawn in the game's own embedded font, with their rise, growth, tilt and fade read frame by frame
+  and placed relative to the cat's head. Shown on the animated cats while they sleep and in sleeping photos.
+  `SleepZs`; the SWF reader now reads text fields (DefineEditText) and embedded fonts (DefineFont2/3).
+- The cat in the details view is larger (360 px). The Breeding Planner's parent cards show the cats, animated.
+- New dependency: NVorbis 0.10.5 (MIT).
+
 ### Game media stays in memory (2026-12-17)
 
 Changed

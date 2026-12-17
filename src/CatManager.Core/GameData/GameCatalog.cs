@@ -143,6 +143,9 @@ public sealed record FurnitureInfo(
     IReadOnlyDictionary<RoomStat, int> Effects,
     IReadOnlyDictionary<string, double> OtherEffects);
 
+/// <summary>A tip an NPC gives in the house: the lines of one short dialogue, in order.</summary>
+public sealed record NpcTip(string Npc, string Topic, IReadOnlyList<string> Lines);
+
 /// <summary>
 /// A collar class from the game data.
 /// </summary>
@@ -151,10 +154,12 @@ public sealed record FurnitureInfo(
 /// <param name="LevelUpStats">The stats the class offers on level-up (<c>levelup_stats</c>), in file order.</param>
 /// <param name="Advanced">From advanced_classes.gon.</param>
 /// <param name="IdleAnimation">The idle animation the class swaps in (graphics.alt_animations [idle, X]), e.g. "TankIdle"; null when none.</param>
-/// <summary>A tip an NPC gives in the house: the lines of one short dialogue, in order.</summary>
-public sealed record NpcTip(string Npc, string Topic, IReadOnlyList<string> Lines);
-
-public sealed record ClassInfo(string Id, string Name, IReadOnlyDictionary<StatKind, int> StatModifiers, IReadOnlyList<StatKind> LevelUpStats, bool Advanced, string? IdleAnimation = null)
+/// <param name="Palettes">The class's rows of textures/palette.png (graphics.palette; the Jester lists several).</param>
+/// <param name="Colors">
+/// The class colour per palette row, as "#RRGGBB": the row's main colour, which is also the colour of the class's collar.
+/// Empty when unknown (Colorless has no palette).
+/// </param>
+public sealed record ClassInfo(string Id, string Name, IReadOnlyDictionary<StatKind, int> StatModifiers, IReadOnlyList<StatKind> LevelUpStats, bool Advanced, string? IdleAnimation = null, IReadOnlyList<int>? Palettes = null, IReadOnlyList<string>? Colors = null)
 {
     public override string ToString() => Name;
 }

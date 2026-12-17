@@ -78,10 +78,24 @@ public sealed partial class CatDetailsViewModel : ObservableObject
     /// <summary>The user wants this cat's family tree.</summary>
     public event EventHandler<CatId>? ShowTreeRequested;
 
+    public event EventHandler<CatId>? PhotoRequested;
+
+    [RelayCommand]
+    private void TakePhoto()
+    {
+        if (CurrentId is { } id)
+        {
+            PhotoRequested?.Invoke(this, id);
+        }
+    }
+
     [ObservableProperty] public partial CatId? CurrentId { get; private set; }
     [ObservableProperty] public partial bool HasCat { get; private set; }
     [ObservableProperty] public partial string Title { get; private set; } = "";
     [ObservableProperty] public partial string Subtitle { get; private set; } = "";
+
+    /// <summary>The cat's class id, for its class colour.</summary>
+    [ObservableProperty] public partial string? CollarClass { get; private set; }
     [ObservableProperty] public partial string StatusText { get; private set; } = "";
     [ObservableProperty] public partial CatStatus StatusKind { get; private set; }
     [ObservableProperty] public partial string Note { get; set; } = "";
@@ -134,6 +148,7 @@ public sealed partial class CatDetailsViewModel : ObservableObject
         var r = cat.Record;
         var catalog = colony.Catalog;
         var className = catalog.ClassName(r.Collar) ?? r.Collar;
+        CollarClass = r.Collar;
         Title = r.Name;
         Subtitle = $"{Formatting.SexGlyph(r.Sex)} {Formatting.Sex(r.Sex)} · {className} · Level {r.Level} · #{r.Id}";
         StatusText = Formatting.Status(cat.Whereabouts) + (cat.Whereabouts.Room is { } room ? " – " + Formatting.Room(room) : "");

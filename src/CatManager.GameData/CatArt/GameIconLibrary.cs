@@ -15,6 +15,21 @@ public enum GameIconKind
     Status,
 }
 
+/// <summary>The frame the game draws around an icon in its menus (swfs/ui.swf AbilityChooser).</summary>
+public enum IconFrame
+{
+    None,
+
+    /// <summary>The ability card shell (ABILITYICONSHELL).</summary>
+    Ability,
+
+    /// <summary>The passive frame (the shell of a selectable passive, first frame).</summary>
+    Passive,
+
+    /// <summary>The disorder frame: the passive shell's second frame, the dark cloud.</summary>
+    Disorder,
+}
+
 /// <summary>
 /// Icons from the user's own game installation: ability and passive/disorder icons (swfs/ability_icons.swf, one frame
 /// per id, named by frame labels) and status icons (swfs/ui.swf StatusIcon; the keyword → frame map is
@@ -71,6 +86,103 @@ public sealed class GameIconLibrary
         return doc is not null && doc.Symbols.TryGetValue(clip, out var id) ? CatArtComposer.DrawSymbol(doc, id, frame) : null;
     }
 
+
+    public const string ChooserClip = "AbilityChooser";
+
+    /// <summary>
+    /// The icon inside the frame the game's menus draw around it: the shell of an ability card or of a passive in
+    /// swfs/ui.swf (AbilityChooser at "ability" / "passive"; a disorder is the passive shell's second frame, the dark
+    /// cloud). The shell's own frame art is kept; what the game fills in at run time (the placeholder icon, damage, mana,
+    /// type, elements, the class marker) is left out, and the icon goes where the placeholder was.
+    /// <paramref name="tint"/> colours the frame in a class colour (light parts take it, dark parts a share of it;
+    /// how the game itself colours its shells is not in its data, so this tint is ESTIMATED); null leaves it as drawn.
+    /// Returns the plain icon when the frame is unavailable, and null when the icon is.
+    /// </summary>
+    public ArtNode? DrawFramed(GameIconKind kind, string name, IconFrame frame, SwfColor? tint = null)
+    {
+        var icon = Draw(kind, name);
+        if (icon is null || frame == IconFrame.None || _ui is null || Shell(frame) is not var (shell, shellFrame))
+        {
+            return icon;
+        }
+
+        var parts = new List<ArtNode>();
+        foreach (var p in _ui.DisplayList(shell, shellFrame))
+        {
+            if (p.CharacterId is not int c)
+            {
+                continue;
+            }
+
+            if (p.Name == "icon")
+            {
+                parts.Add(new ArtGroup(p.Matrix, [icon]));
+                continue;
+            }
+
+            var keep = _ui.KindOf(c) == SwfCharacterKind.Shape || p.Name.StartsWith("up", StringComparison.Ordinal);
+            if (keep && CatArtComposer.DrawSymbol(_ui, c, 0) is { } art)
+            {
+                var cx = p.ColorTransform ?? SwfColorTransform.Identity;
+                if (tint is { } t)
+                {
+                    // Light parts take the colour; dark parts get a share of it, so the frame reads as the class on a dark page.
+                    cx = SwfColorTransform.Compose(new SwfColorTransform(t.R / 255.0, t.G / 255.0, t.B / 255.0, 1, t.R * 0.45, t.G * 0.45, t.B * 0.45, 0), cx);
+                }
+
+                parts.Add(new ArtGroup(p.Matrix, [Recolour(art, cx)]));
+            }
+        }
+
+        return new ArtGroup(SwfMatrix.Identity, parts);
+    }
+
+    private (int Id, int Frame)? Shell(IconFrame frame)
+    {
+        if (_ui is null || !_ui.Symbols.TryGetValue(ChooserClip, out var chooser))
+        {
+            return null;
+        }
+
+        var label = frame == IconFrame.Ability ? "ability" : "passive";
+        if (_ui.FrameLabels(chooser).FirstOrDefault(l => l.Label == label) is not { Label: not null } at)
+        {
+            return null;
+        }
+
+        int? Find(int sprite, int f, int depth)
+        {
+            foreach (var p in _ui.DisplayList(sprite, f))
+            {
+                if (p.CharacterId is not int c || _ui.KindOf(c) != SwfCharacterKind.Sprite)
+                {
+                    continue;
+                }
+
+                if (p.Name == "shell")
+                {
+                    return c;
+                }
+
+                if (depth < 4 && Find(c, 0, depth + 1) is int found)
+                {
+                    return found;
+                }
+            }
+
+            return null;
+        }
+
+        return Find(chooser, at.Frame, 0) is int id ? (id, frame == IconFrame.Disorder ? Math.Min(1, _ui.FrameCount(id) - 1) : 0) : null;
+    }
+
+    private static ArtNode Recolour(ArtNode node, SwfColorTransform cx) => node switch
+    {
+        ArtGroup g => new ArtGroup(g.Matrix, g.Children.Select(c => Recolour(c, cx)).ToList()),
+        ArtClip c => new ArtClip(c.Mask, c.Children.Select(n => Recolour(n, cx)).ToList()),
+        ArtShape s => s with { ColorTransform = SwfColorTransform.Compose(cx, s.ColorTransform) },
+        _ => node,
+    };
     private int? Frame(GameIconKind kind, string name)
     {
         var map = kind switch { GameIconKind.Ability => _ability, GameIconKind.Passive => _passive, _ => _status };

@@ -54,7 +54,10 @@ public sealed record ParentCard(
     string Mutations,
     IReadOnlyList<TraitChip> ActiveChips,
     IReadOnlyList<TraitChip> PassiveChips,
-    IReadOnlyList<TraitChip> DisorderChips);
+    IReadOnlyList<TraitChip> DisorderChips,
+    CatAppearance Appearance,
+    CatAppearance? LiveAppearance,
+    string? IdleAnimation);
 
 /// <summary>
 /// Breeding Planner: pick two cats and a room Stimulation, see what a kitten can inherit and with which chance,
@@ -598,7 +601,10 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
             List(c.Mutations, m => $"{m.Part}: {m.Info?.Label ?? "#" + m.Index.ToString(CultureInfo.InvariantCulture)}"),
             [.. g.Actives.Select(a => new TraitChip(a.Name + (a.IsCollarless ? " (Collarless)" : ""), Portraits.TraitIcons.Ability(catalog, a.Id)))],
             [.. g.Passives.Select(p => new TraitChip(p.Name + (p.Level >= 2 ? "+" : ""), Portraits.TraitIcons.Passive(catalog, p.Id, p.Level)))],
-            [.. g.Disorders.Select(d => new TraitChip(d.Name, Portraits.TraitIcons.Passive(catalog, d.Id, d.Level), IsNegative: true))]);
+            [.. g.Disorders.Select(d => new TraitChip(d.Name, Portraits.TraitIcons.Passive(catalog, d.Id, d.Level), IsNegative: true))],
+            r.Appearance,
+            c.Whereabouts.Status is CatStatus.Dead ? null : r.Appearance,
+            catalog.Classes.FirstOrDefault(k => k.Id == r.Collar)?.IdleAnimation);
     }
 
     private static string Describe(PartVersion v) => v.Kind switch

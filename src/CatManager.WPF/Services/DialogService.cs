@@ -21,5 +21,20 @@ public sealed class DialogService
         return dlg.ShowDialog() == true ? dlg.FileName : null;
     }
 
+    /// <summary>Where to save a photo; PNG.</summary>
+    public string? PickPhotoFile(string suggestedName)
+    {
+        var dlg = new SaveFileDialog
+        {
+            Title = "Save the photo",
+            Filter = "PNG image (*.png)|*.png",
+            DefaultExt = ".png",
+            AddExtension = true,
+            FileName = string.Concat(suggestedName.Split(Path.GetInvalidFileNameChars())),
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
+        };
+        return dlg.ShowDialog() == true ? dlg.FileName : null;
+    }
+
     public string? AskText(string title, string prompt) => Views.TextPromptWindow.Ask(title, prompt);
 }

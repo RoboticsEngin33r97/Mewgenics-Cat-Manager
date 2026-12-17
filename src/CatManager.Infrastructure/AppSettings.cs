@@ -44,6 +44,16 @@ public sealed record AppSettings
     /// <summary>Mewgenics humour: the cats' own lines, NPC tips and the app's jokes.</summary>
     public bool Humor { get; init; } = true;
 
+    /// <summary>Show the radio bar at the bottom of the window (the game's radio songs, played from memory).</summary>
+    public bool ShowRadio { get; init; } = true;
+
+    public double RadioVolume { get; init; } = 0.4;
+    public bool RadioRepeat { get; init; }
+    public bool RadioShuffle { get; init; }
+
+    /// <summary>List the songs the game unlocks later in the radio too.</summary>
+    public bool RadioIncludeLocked { get; init; }
+
     /// <summary>Volume of the cats' voices, 0…1.</summary>
     public double CatSoundVolume { get; init; } = 0.6;
 

@@ -20,13 +20,15 @@ public sealed partial class MainViewModel : ObservableObject
     public MainViewModel(ColonyService colony, SettingsService settings, DialogService dialogs, SaveWatcher watcher,
         Portraits.PortraitService portraits, DashboardViewModel dashboard, CatDetailsViewModel details, FamilyTreeViewModel tree,
         GeneticAnalysisViewModel genetics, BreedingPlannerViewModel breeding, PairRankingViewModel ranking,
-        ClassAdvisorViewModel classAdvisor, ColonyStatisticsViewModel statistics, SettingsViewModel settingsPage)
+        ClassAdvisorViewModel classAdvisor, ColonyStatisticsViewModel statistics, SettingsViewModel settingsPage, RadioViewModel radio,
+        PhotoStudioViewModel photos)
     {
         _colony = colony;
         _settings = settings;
         _dialogs = dialogs;
         _watcher = watcher;
         Details = details;
+        Radio = radio;
         Registry = new RegistryViewModel(colony, settings, dialogs, portraits, OpenDetails);
         details.NavigateRequested += (_, id) => OpenDetails(id);
         details.ShowTreeRequested += (_, id) => OpenTree(id);
@@ -38,6 +40,11 @@ public sealed partial class MainViewModel : ObservableObject
         ranking.PlannerRequested += (_, pair) => OpenBreeding(pair.A, pair.B);
         classAdvisor.PlannerRequested += (_, pair) => OpenBreeding(pair.A, pair.B);
         classAdvisor.DetailsRequested += (_, id) => OpenDetails(id);
+        details.PhotoRequested += (_, id) =>
+        {
+            photos.ShowPortrait(id);
+            SelectedNav = NavItems!.First(n => n.Key == "photo");
+        };
 
         _pages = new Dictionary<string, object>
         {
@@ -50,6 +57,7 @@ public sealed partial class MainViewModel : ObservableObject
             ["class"] = classAdvisor,
             ["genetics"] = genetics,
             ["stats"] = statistics,
+            ["photo"] = photos,
             ["settings"] = settingsPage,
         };
 
@@ -64,6 +72,7 @@ public sealed partial class MainViewModel : ObservableObject
             new("class", "Class Advisor", "\uE734", "Ctrl+7"),
             new("genetics", "Genetic Analysis", "\uE9D9", "Ctrl+8"),
             new("stats", "Colony Statistics", "\uE9D2", "Ctrl+9"),
+            new("photo", "Photo Studio", "\uE722", "Ctrl+P"),
             new("settings", "Settings", "\uE713", "Ctrl+0"),
         ];
         SelectedNav = NavItems[0];
@@ -87,6 +96,9 @@ public sealed partial class MainViewModel : ObservableObject
     public FamilyTreeViewModel Tree { get; }
 
     public BreedingPlannerViewModel Breeding { get; }
+
+    /// <summary>The radio bar at the bottom of the window.</summary>
+    public RadioViewModel Radio { get; }
     public ObservableCollection<SaveChoice> DiscoveredSaves { get; } = [];
 
     public bool IsLoading => _colony.IsLoading;

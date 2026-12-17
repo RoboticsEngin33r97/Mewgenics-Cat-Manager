@@ -42,6 +42,14 @@
             </Border>
             <Border Style="{StaticResource Card}">
                 <StackPanel>
+                    <TextBlock Text="Radio" Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                               Text="The bar at the bottom plays the songs of the game's radio from your Mewgenics installation. A song is read into memory and decoded while it plays; the music is never saved to disk and cannot be exported. Nothing plays until you press play (Ctrl+Space)." />
+                    <CheckBox Content="Show the radio bar" IsChecked="{Binding ShowRadio}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
                     <TextBlock Text="Game data" Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
                     <TextBlock Style="{StaticResource Muted}"
                                Text="Names and descriptions of classes, abilities, passives, items and mutations are read from resources.gpak in your Mewgenics installation at run time. Nothing from the game is bundled with this app. Leave the path empty to find it through Steam." />

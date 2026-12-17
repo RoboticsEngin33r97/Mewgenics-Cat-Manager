@@ -75,4 +75,14 @@ public enum SwfCharacterKind
     Shape,
     Sprite,
     Bitmap,
+    Text,
 }
+
+/// <summary>
+/// A DefineEditText text field: its box, font, size (twips), colour, layout margins and initial text, with any HTML
+/// markup removed.
+/// </summary>
+public sealed record SwfEditText(int Id, SwfRect Bounds, int? FontId, int Height, SwfColor Color, int LeftMargin, string Text);
+
+/// <summary>An embedded font (DefineFont2/3): its glyph shapes in font units, with the size of an em and the ascent in the same units.</summary>
+public sealed record SwfFont(int Id, double EmSize, double Ascent, IReadOnlyDictionary<char, SwfShape> Glyphs);

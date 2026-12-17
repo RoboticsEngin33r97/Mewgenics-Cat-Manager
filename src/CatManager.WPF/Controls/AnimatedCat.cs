@@ -27,6 +27,10 @@ public sealed class AnimatedCat : FrameworkElement
     public static readonly DependencyProperty FallbackProperty = DependencyProperty.Register(
         nameof(Fallback), typeof(ImageSource), typeof(AnimatedCat), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>Drawn standing still (whole body) when the cat is not animated: a dead cat, or animation switched off. Used when no <see cref="Fallback"/> is given.</summary>
+    public static readonly DependencyProperty StillAppearanceProperty = DependencyProperty.Register(
+        nameof(StillAppearance), typeof(CatAppearance), typeof(AnimatedCat), new PropertyMetadata(null, (d, _) => ((AnimatedCat)d).Reset()));
+
     public static readonly DependencyProperty SoundProperty = DependencyProperty.Register(
         nameof(Sound), typeof(bool), typeof(AnimatedCat), new PropertyMetadata(true, (d, e) => ((AnimatedCat)d)._behaviour?.Sounds = (bool)e.NewValue));
 
@@ -44,6 +48,18 @@ public sealed class AnimatedCat : FrameworkElement
     private Drawing? _current;
     private int _generation;
     private bool _subscribed;
+    private ImageSource? _still;
+    private readonly ConcurrentDictionary<int, Drawing?> _zFrames = new();
+    private readonly ConcurrentDictionary<(string Label, int Frame), CatManager.GameData.Swf.SwfMatrix?> _heads = new();
+    private double _zTime;
+    private Drawing? _zCurrent;
+    private Matrix _zAt;
+
+    public CatAppearance? StillAppearance
+    {
+        get => (CatAppearance?)GetValue(StillAppearanceProperty);
+        set => SetValue(StillAppearanceProperty, value);
+    }
 
     public AnimatedCat()
     {
@@ -89,8 +105,17 @@ public sealed class AnimatedCat : FrameworkElement
         _behaviour = null;
         _current = null;
         _frames.Clear();
+        _zCurrent = null;
+        _zFrames.Clear();
+        _heads.Clear();
         SetValue(IsAnimatingKey, false);
         InvalidateVisual();
+        _still = null;
+        if (IsLoaded && Fallback is null && (StillAppearance ?? Appearance) is { } still && Services?.GetService<PortraitService>() is { } stillPortraits)
+        {
+            _ = LoadStillAsync(stillPortraits, still, ++_generation);
+        }
+
         if (!IsLoaded || Appearance is not { } appearance || Services?.GetService<PortraitService>() is not { } portraits
             || Services.GetService<SettingsService>() is not { } settings || !settings.Current.AnimateCats)
         {
@@ -98,6 +123,16 @@ public sealed class AnimatedCat : FrameworkElement
         }
 
         _ = StartAsync(portraits, appearance, IdleAnimation, ++_generation);
+    }
+
+    private async Task LoadStillAsync(PortraitService portraits, CatAppearance appearance, int generation)
+    {
+        var image = await portraits.GetAsync(appearance, wholeBody: true);
+        if (generation == _generation)
+        {
+            _still = image;
+            InvalidateVisual();
+        }
     }
 
     private async Task StartAsync(PortraitService portraits, CatAppearance appearance, string? classIdle, int generation)
@@ -139,6 +174,26 @@ public sealed class AnimatedCat : FrameworkElement
                     {
                         _frames.TryAdd((label, f, CatFace.Normal), d);
                         union.Union(d.Bounds);
+                    }
+                }
+            }
+
+            // Room above the head for the z's a sleeping cat floats, as the game draws them.
+            if (composer.SleepZs is { } zs)
+            {
+                foreach (var label in labels.Where(SleepZs.IsAsleep))
+                {
+                    for (var f = 0; f < (composer.Animation(label)?.Frames ?? 0); f += 12)
+                    {
+                        for (var z = 0; z < zs.Frames; z += 10)
+                        {
+                            if (ZDrawing(builder, zs, z) is { } d && HeadTransform(composer, label, f) is { } at)
+                            {
+                                var r = d.Bounds;
+                                r.Transform(at);
+                                union.Union(r);
+                            }
+                        }
                     }
                 }
             }
@@ -217,6 +272,7 @@ public sealed class AnimatedCat : FrameworkElement
         _clock.Restart();
         PlaySounds(b.Advance(dt));
         Show(b);
+        ShowZs(b, dt);
     }
 
     private void Show(CatBehaviour b)
@@ -235,6 +291,48 @@ public sealed class AnimatedCat : FrameworkElement
         }
     }
 
+
+    /// <summary>The game's z's over a sleeping cat: their own loop runs on its own clock while the cat sleeps.</summary>
+    private void ShowZs(CatBehaviour b, double dt)
+    {
+        Drawing? drawing = null;
+        if (_composer?.SleepZs is { } zs && SleepZs.IsAsleep(b.Label) && HeadTransform(_composer, b.Label, b.Frame) is { } at)
+        {
+            _zTime += dt;
+            drawing = ZDrawing(Services!.GetRequiredService<PortraitService>().Builder, zs, (int)(_zTime * zs.FrameRate) % zs.Frames);
+            _zAt = at;
+        }
+        else
+        {
+            _zTime = 0;
+        }
+
+        if (!ReferenceEquals(drawing, _zCurrent))
+        {
+            _zCurrent = drawing;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>The z's at one frame of their loop, around a head at the origin with the game's head size.</summary>
+    private Drawing? ZDrawing(ArtDrawingBuilder builder, SleepZs zs, int frame) => _zFrames.GetOrAdd(frame, f =>
+    {
+        var d = builder.Build(new CatPicture(zs.Draw(f, CatManager.GameData.Swf.SwfMatrix.Identity), []));
+        d.Freeze();
+        return d;
+    });
+
+    /// <summary>Moves the z's to the head of the cat at this frame, scaled with the head.</summary>
+    private Matrix? HeadTransform(CatArtComposer composer, string label, int frame)
+    {
+        if (_heads.GetOrAdd((label, frame), k => composer.HeadAt(k.Label, k.Frame)) is not { } h)
+        {
+            return null;
+        }
+
+        var s = Math.Sqrt(Math.Abs((h.A * h.D) - (h.B * h.C)));
+        return new Matrix(s, 0, 0, s, h.Tx, h.Ty);
+    }
     private void PlaySounds(IReadOnlyList<CatSoundRequest> sounds)
     {
         if (sounds.Count == 0 || Appearance is not { } appearance || Services?.GetService<CatVoiceService>() is not { } voice)
@@ -285,9 +383,16 @@ public sealed class AnimatedCat : FrameworkElement
             var y = ((size.Height - (_viewport.Height * scale)) / 2) - (_viewport.Y * scale);
             drawingContext.PushTransform(new MatrixTransform(scale, 0, 0, scale, x, y));
             drawingContext.DrawDrawing(_current);
+            if (_zCurrent is not null)
+            {
+                drawingContext.PushTransform(new MatrixTransform(_zAt));
+                drawingContext.DrawDrawing(_zCurrent);
+                drawingContext.Pop();
+            }
+
             drawingContext.Pop();
         }
-        else if (Fallback is { } image && image.Width > 0 && image.Height > 0)
+        else if ((Fallback ?? _still) is { } image && image.Width > 0 && image.Height > 0)
         {
             var scale = Math.Min(size.Width / image.Width, size.Height / image.Height);
             var w = image.Width * scale;
