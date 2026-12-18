@@ -231,10 +231,10 @@ public sealed class CatArtComposer
 
     /// <summary>
     /// An item's picture as the game's menus show it (swfs/catparts.swf <c>&lt;slot&gt;Icon</c> at the item's 1-based
-    /// <paramref name="frame"/>, without the slot placeholder the game fills in), coloured by palette row
-    /// <paramref name="palette"/> (the cat's colours; below 0 draws the art as it is). Null when unknown.
+    /// <paramref name="frame"/>, without the slot placeholder the game fills in), in the item's own colours: the game draws items the same on every
+    /// cat. Null when unknown.
     /// </summary>
-    public CatPicture? ItemPicture(string slot, int frame, int palette)
+    public CatPicture? ItemPicture(string slot, int frame)
     {
         ArgumentNullException.ThrowIfNull(slot);
         if (IconClip(slot) is not { } clip || !_parts.Symbols.TryGetValue(clip, out var id) || frame < 1 || frame > _parts.FrameCount(id))
@@ -244,7 +244,7 @@ public sealed class CatArtComposer
 
         var ov = new Dictionary<string, Override>(StringComparer.Ordinal) { ["sloticon"] = Override.Hidden, ["rarity"] = Override.Hidden };
         var root = Draw(_parts, id, frame - 1, ov, 0, SwfColorTransform.Identity, null);
-        return root is null ? null : new CatPicture(root, palette >= 0 ? PaletteRow(palette) : []);
+        return root is null ? null : new CatPicture(Unpaletted(root), []);
     }
 
     /// <summary>True when swfs/catanis.swf was loaded and the cat can be animated.</summary>
@@ -546,6 +546,7 @@ public sealed class CatArtComposer
             var name = e.Name;
             var childOv = ov;
             var behind = false;
+            var asItIs = false;
             if (anim is not null && ReferenceEquals(doc, _anis))
             {
                 if (_markers.Contains(cid))
@@ -591,6 +592,7 @@ public sealed class CatArtComposer
                 if (o.Plain)
                 {
                     childOv = NoOverrides;
+                    asItIs = true;
                 }
 
                 behind = o.Behind;
@@ -629,7 +631,7 @@ public sealed class CatArtComposer
 
             if (drawn.Count > 0)
             {
-                (behind ? backs : children).Add(new ArtGroup(m, drawn));
+                (behind ? backs : children).Add(new ArtGroup(m, asItIs ? drawn.ConvertAll(Unpaletted) : drawn));
             }
 
             if (name == "arm2" && heldWeapon is { } hw && DrawItem(hw.Weapon.Symbol!, hw.Weapon.Frame, SwfMatrix.Multiply(m, hw.Grip), cx) is { } held)
@@ -655,7 +657,19 @@ public sealed class CatArtComposer
 
     /// <summary>A worn item's clip of swfs/catparts.swf at a frame, placed by <paramref name="m"/>; null when it draws nothing.</summary>
     private ArtGroup? DrawItem(string symbol, int frame, SwfMatrix m, SwfColorTransform cx) =>
-        _parts.Symbols.TryGetValue(symbol, out var id) && Draw(_parts, id, frame, NoOverrides, 1, cx, null) is { } node ? new ArtGroup(m, [node]) : null;
+        _parts.Symbols.TryGetValue(symbol, out var id) && Draw(_parts, id, frame, NoOverrides, 1, cx, null) is { } node ? new ArtGroup(m, [Unpaletted(node)]) : null;
+
+    /// <summary>
+    /// The same drawing without the palette shader. Items keep the colours they have in the game's art, whatever the cat's
+    /// fur or class colours: the game draws them unchanged.
+    /// </summary>
+    private static ArtNode Unpaletted(ArtNode node) => node switch
+    {
+        ArtShape { Paletted: true } s => s with { Paletted = false },
+        ArtGroup g => g with { Children = g.Children.Select(Unpaletted).ToList() },
+        ArtClip c => c with { Children = c.Children.Select(Unpaletted).ToList() },
+        _ => node,
+    };
 
     private static List<ArtNode> CloseClip((int ClipDepth, List<ArtNode> Outer, List<ArtMask> Mask) clip, List<ArtNode> clipped)
     {

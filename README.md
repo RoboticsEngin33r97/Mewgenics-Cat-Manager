@@ -61,8 +61,8 @@ on your PC: no accounts, no cloud services, no telemetry and no network calls.
 - A **Class colours** button: show cats in their class's colours, as the game does, or in their own colours.
 - An **Items** button: show the head, face and neck items and the weapon each cat wears on its picture in every view.
   Trinkets are carried, not worn, so the game never draws them on a cat.
-- Pictures of every mutated body part and of every equipped item, in the game's item box, drawn in the cat's colours
-  (its class colours when Class colours is on). The game's own icons for the stats, class, level, HP, mutations,
+- Pictures of every mutated body part, in the cat's colours (its class colours when Class colours is on), and of every
+  equipped item in its own colours, in the game's item box. The game's own icons for the stats, class, level, HP, mutations,
   kittens, lovers, rivals and retired cats.
 - A random cat from your colony in the top-left corner; click it for another.
 - A little Mewgenics humour: cats say their class's lines from the game, Tink gives breeding tips, and the app adds

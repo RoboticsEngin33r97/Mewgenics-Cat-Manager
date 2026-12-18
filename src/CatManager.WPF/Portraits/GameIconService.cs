@@ -86,7 +86,7 @@ public sealed partial class GameIconService(SettingsService settings, PortraitSe
         {
             var parts = icon.Name.Split(':');
             picture = parts.Length == 2 && int.TryParse(parts[1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var frame)
-                ? composer.ItemPicture(parts[0], frame, icon.Look?.Palette ?? -1)
+                ? composer.ItemPicture(parts[0], frame)
                 : null;
         }
         else
@@ -194,20 +194,17 @@ public static class TraitIcons
         new(GameIconKind.Collar, classId, Title: (catalog?.ClassName(classId) ?? classId) + " collar");
 
     /// <summary>
-    /// An item's picture in the game's item box. <paramref name="cat"/>: the look of the cat wearing it, whose palette colours
-    /// the item's grey parts as on the cat (ESTIMATED; null draws the art as it is). <paramref name="tint"/>: the box's class colour.
+    /// An item's picture in the game's grey item box, in the item's own colours (the game draws an item the same on every cat).
     /// Null when the game data gives the item no picture.
     /// </summary>
-    public static IconRef? Item(CatManager.Core.GameData.IGameCatalog? catalog, string itemId, CatLook? cat = null, string? tint = null)
+    public static IconRef? Item(CatManager.Core.GameData.IGameCatalog? catalog, string itemId)
     {
         if (catalog?.Item(itemId) is not { Slot: { } slot, Frame: int frame } info || CatArtComposer.IconClip(slot) is null)
         {
             return null;
         }
-
-        var palette = cat is null ? null : new CatLook(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, cat.Palette);
         return new IconRef(GameIconKind.Item, slot.ToLowerInvariant() + ":" + frame.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            IconFrame.Box, tint, info.Name, info.Description, palette);
+            IconFrame.Box, null, info.Name, info.Description);
     }
 
     /// <summary>A cat's body part (a mutation or birth defect) on its own, in the cat's colours, in the game's item box.</summary>

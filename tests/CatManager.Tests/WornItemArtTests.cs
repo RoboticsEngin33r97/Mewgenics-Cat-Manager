@@ -17,6 +17,14 @@ public class WornItemArtTests
         _ => 0,
     };
 
+    private static int Paletted(ArtNode node) => node switch
+    {
+        ArtShape s => s.Paletted ? 1 : 0,
+        ArtGroup g => g.Children.Sum(Paletted),
+        ArtClip c => c.Children.Sum(Paletted),
+        _ => 0,
+    };
+
     [GameInstalledFact]
     public void Items_carry_the_frame_of_their_picture_and_their_rarity()
     {
@@ -39,14 +47,14 @@ public class WornItemArtTests
 
         foreach (var slot in new[] { "Head", "Face", "Neck", "Weapon", "Trinket" })
         {
-            var picture = composer.ItemPicture(slot, 1, 3);
+            var picture = composer.ItemPicture(slot, 1);
             Assert.True(picture is not null && Shapes(picture.Root) > 0, slot);
         }
 
-        Assert.NotNull(composer.ItemPicture("Head", 141, -1));
-        Assert.Null(composer.ItemPicture("Head", 0, 3));
-        Assert.Null(composer.ItemPicture("Head", 100_000, 3));
-        Assert.Null(composer.ItemPicture("NoSuchSlot", 1, 3));
+        Assert.NotNull(composer.ItemPicture("Head", 141));
+        Assert.Null(composer.ItemPicture("Head", 0));
+        Assert.Null(composer.ItemPicture("Head", 100_000));
+        Assert.Null(composer.ItemPicture("NoSuchSlot", 1));
     }
 
     [GameInstalledFact]
@@ -83,6 +91,10 @@ public class WornItemArtTests
         // The held weapon alone adds shapes too.
         var armed = composer.Pose(look with { Worn = WornItems.None with { Weapon = 8 } }, "idleF", 0);
         Assert.True(Shapes(armed!.Root) > Shapes(plain.Root));
+
+        // Items keep their own colours: nothing an item adds goes through the cat's palette.
+        Assert.Equal(Paletted(plain.Root), Paletted(dressed.Root));
+        Assert.Equal(0, Paletted(composer.ItemPicture("Head", 141)!.Root));
 
         // The house rig carries the items as well.
         var house = composer.Pose(look, "house:standingIdle", 0);

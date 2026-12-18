@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.7.1: Items keep their own colours (2026-12-18)
+
+Fixed
+- Items keep their own colours, as in the game. In 0.7.0 their grey parts took the cat's fur or class colours, on the
+  cat and in the item pictures; now an item looks the same on every cat. Item boxes keep the game's grey; only body-part
+  boxes take the class colour when Class colours is on.
+
 ### 0.7.0: Items on the cats, mutation and item pictures, game icons (2026-12-18)
 
 Added

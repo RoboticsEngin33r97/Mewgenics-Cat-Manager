@@ -267,7 +267,7 @@ public sealed partial class CatDetailsViewModel : ObservableObject
                 var info = catalog.Item(item.Id);
                 var rarity = info?.Rarity is { } rr ? " · " + rr.Replace('_', ' ') : "";
                 Equipment.Add(new TraitRow($"{e.Slot}: {info?.Name ?? item.Id}", (item.UsesLeft < 0 ? "no use limit" : $"uses left {item.UsesLeft}") + rarity, info?.Description,
-                    IsUnknown: info is null && catalog.IsAvailable, Icon: Portraits.TraitIcons.Item(catalog, item.Id, look, boxTint)));
+                    IsUnknown: info is null && catalog.IsAvailable, Icon: Portraits.TraitIcons.Item(catalog, item.Id)));
             }
         }
 
