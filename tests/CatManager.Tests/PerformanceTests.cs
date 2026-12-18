@@ -60,8 +60,15 @@ public class PerformanceTests(ITestOutputHelper output)
         return ColonyTests.Snapshot(records, pedigree, house);
     }
 
+    /// <summary>
+    /// Shared CI runners are slow and run other test classes at the same time; the budgets catch quadratic or worse
+    /// work, not noise, so they are five times wider there.
+    /// </summary>
+    private static readonly double Slack = Environment.GetEnvironmentVariable("CI") is { Length: > 0 } ? 5 : 1;
+
     private T Time<T>(string what, double budgetSeconds, Func<T> work)
     {
+        budgetSeconds *= Slack;
         var sw = Stopwatch.StartNew();
         var result = work();
         sw.Stop();
