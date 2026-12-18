@@ -136,6 +136,9 @@ dotnet test MewgenicsCatManager.slnx
 Some tests read a real save from `saves/` and the installed game. Saves are never committed, so these tests are
 skipped when either is missing.
 
+Performance tests (a 3,000-cat colony) run with the rest; see [docs/QUALITY.md](docs/QUALITY.md) for the results and
+what was checked for damaged saves.
+
 Every push is built and tested on GitHub Actions; a version tag also publishes the installer and the single-file exe.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
@@ -145,6 +148,15 @@ Diagnostic tool examples:
 dotnet run --project src/CatManager.DiagnosticCli -- list
 dotnet run --project src/CatManager.DiagnosticCli -- export <path-to.sav> --out out/cats.json
 ```
+
+## Troubleshooting
+
+- **Something went wrong:** go to **Settings → Your data → Open log folder**. The day's log and `crash.log` say
+  what happened.
+- **Windows SmartScreen warns about the download:** the files are not code-signed. Choose **More info** → **Run
+  anyway**.
+- **No pictures or names:** the app could not find Mewgenics. Set the path to `resources.gpak` in **Settings → Game
+  data**.
 
 ## Legal
 

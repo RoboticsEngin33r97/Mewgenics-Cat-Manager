@@ -32,6 +32,22 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string DataDirectory => AppPaths.DataDirectory;
 
+    /// <summary>The app's version (from the build).</summary>
+    public string Version { get; } = "Version " + (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "?");
+
+    [RelayCommand]
+    private static void OpenDataFolder() => OpenFolder(AppPaths.DataDirectory);
+
+    [RelayCommand]
+    private static void OpenLogFolder() => OpenFolder(AppPaths.LogDirectory);
+
+    /// <summary>Shows a local folder in File Explorer (created first if it does not exist yet).</summary>
+    private static void OpenFolder(string path)
+    {
+        System.IO.Directory.CreateDirectory(path);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "\"" + path + "\"") { UseShellExecute = true })?.Dispose();
+    }
+
     public string DetectedPackage => _catalogs.PackagePath ?? "(not found yet)";
 
     [ObservableProperty] public partial bool IsDarkTheme { get; set; }

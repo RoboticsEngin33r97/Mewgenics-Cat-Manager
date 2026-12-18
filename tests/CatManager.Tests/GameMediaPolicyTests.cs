@@ -55,3 +55,49 @@ public class GameMediaPolicyTests
         Assert.Empty(media);
     }
 }
+
+public class ArchivePathsTests
+{
+    private static readonly string Root = Path.Combine(Path.GetTempPath(), "catmanager-out");
+
+    [Theory]
+    [InlineData("data/classes.gon", "data", "classes.gon")]
+    [InlineData("data\\text\\en.csv", "data", "text", "en.csv")]
+    [InlineData("readme.txt", "readme.txt")]
+    public void Ordinary_names_stay_inside_the_folder(string name, params string[] expected)
+    {
+        Assert.Equal(Path.Combine([Path.GetFullPath(Root), .. expected]), ArchivePaths.ResolveInside(Root, name));
+    }
+
+    [Theory]
+    [InlineData("../evil.txt")]
+    [InlineData("..\\evil.txt")]
+    [InlineData("data/../../evil.txt")]
+    [InlineData("data/./x.txt")]
+    [InlineData("/etc/passwd.txt")]
+    [InlineData("\\Windows\\win.ini")]
+    [InlineData("C:\\Windows\\win.ini")]
+    [InlineData("C:evil.txt")]
+    [InlineData("\\\\server\\share\\x.txt")]
+    [InlineData("//server/share/x.txt")]
+    [InlineData("data//x.txt")]
+    [InlineData("x.txt:stream")]
+    [InlineData("CON.txt")]
+    [InlineData("data/nul")]
+    [InlineData("data/x.txt.")]
+    [InlineData("data/x.txt ")]
+    [InlineData("a\0b.txt")]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void Names_that_could_leave_the_folder_are_refused(string name)
+    {
+        Assert.Null(ArchivePaths.ResolveInside(Root, name));
+    }
+
+    [Fact]
+    public void A_sibling_folder_with_the_same_prefix_is_not_inside()
+    {
+        // "out" + "-evil" shares the root's text prefix; only a separator-terminated root counts.
+        Assert.Null(ArchivePaths.ResolveInside(Root, "../catmanager-out-evil/x.txt"));
+    }
+}

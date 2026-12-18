@@ -45,7 +45,7 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <TextBlock TextWrapping="Wrap" Margin="0,2">
-                            <Run Text="{Binding Severity, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Scope, Mode=OneWay}" /> <Run Text="{Binding Key, Mode=OneWay}" />: <Run Text="{Binding Message, Mode=OneWay}" />
+                            <Run Text="{Binding Severity, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Where, Mode=OneWay}" />: <Run Text="{Binding Message, Mode=OneWay}" />
                         </TextBlock>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

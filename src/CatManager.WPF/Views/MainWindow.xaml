@@ -130,6 +130,10 @@
                     <Run Text="Could not load the save: " FontWeight="SemiBold" /><Run Text="{Binding LoadError, Mode=OneWay}" />
                 </TextBlock>
             </Border>
+            <Border Style="{StaticResource Card}" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                    Visibility="{Binding MetadataError, Converter={StaticResource NullToVis}}">
+                <TextBlock TextWrapping="Wrap" Text="{Binding MetadataError}" />
+            </Border>
         </StackPanel>
 
         <ContentControl Grid.Column="1" Grid.Row="2" Content="{Binding CurrentPage}" Focusable="False" />

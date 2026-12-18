@@ -88,3 +88,34 @@ public sealed record SaveSnapshot
     public required IReadOnlyDictionary<string, SaveProperty> Properties { get; init; }
     public required IReadOnlyList<ParseIssue> Issues { get; init; }
 }
+
+/// <summary>Parse issues with the same severity, scope and message, as one line (a save can repeat one thousands of times).</summary>
+/// <param name="Keys">The first few keys (e.g. cat ids) the issue was raised for.</param>
+public sealed record ParseIssueGroup(ParseSeverity Severity, string Scope, string Message, int Count, IReadOnlyList<string> Keys)
+{
+    /// <summary>"cat 61, 62, 63 and 2,997 more", or just the scope when no key was given.</summary>
+    public string Where
+    {
+        get
+        {
+            if (Keys.Count == 0)
+            {
+                return Count == 1 ? Scope : $"{Scope} ({Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} times)";
+            }
+
+            var more = Count - Keys.Count;
+            return $"{Scope} {string.Join(", ", Keys)}" + (more > 0 ? $" and {more.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} more" : "");
+        }
+    }
+
+    public static IReadOnlyList<ParseIssueGroup> Of(IEnumerable<ParseIssue> issues, int keysShown = 5)
+    {
+        ArgumentNullException.ThrowIfNull(issues);
+        return [.. issues
+            .GroupBy(i => (i.Severity, i.Scope, i.Message))
+            .OrderByDescending(g => g.Key.Severity)
+            .ThenByDescending(g => g.Count())
+            .Select(g => new ParseIssueGroup(g.Key.Severity, g.Key.Scope, g.Key.Message, g.Count(),
+                [.. g.Where(i => i.Key is not null).Select(i => i.Key!).Take(keysShown)]))];
+    }
+}

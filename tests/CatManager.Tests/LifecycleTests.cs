@@ -107,3 +107,21 @@ public class LifecycleTests
         Assert.Equal(30, lines.Single(l => l.Cat.Value == 7).End);
     }
 }
+
+public class ParseIssueGroupTests
+{
+    [Fact]
+    public void Repeated_parser_messages_become_one_line_with_the_first_keys()
+    {
+        var issues = Enumerable.Range(1, 3000).Select(i => new ParseIssue(ParseSeverity.Warning, "cat", i.ToString(System.Globalization.CultureInfo.InvariantCulture), "cat has no entry in files/pedigree"))
+            .Append(new ParseIssue(ParseSeverity.Error, "files", null, "pedigree could not be read"))
+            .ToList();
+
+        var groups = ParseIssueGroup.Of(issues);
+
+        Assert.Equal(2, groups.Count);
+        Assert.Equal((ParseSeverity.Error, "files"), (groups[0].Severity, groups[0].Where));
+        Assert.Equal(3000, groups[1].Count);
+        Assert.Equal("cat 1, 2, 3, 4, 5 and 2,995 more", groups[1].Where);
+    }
+}

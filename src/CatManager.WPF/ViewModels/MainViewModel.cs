@@ -91,7 +91,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         _colony.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(ColonyService.SavePath) or nameof(ColonyService.Colony) or nameof(ColonyService.IsLoading) or nameof(ColonyService.LoadError))
+            if (e.PropertyName is nameof(ColonyService.SavePath) or nameof(ColonyService.Colony) or nameof(ColonyService.IsLoading) or nameof(ColonyService.LoadError) or nameof(ColonyService.MetadataError))
             {
                 if (e.PropertyName == nameof(ColonyService.Colony))
                 {
@@ -100,6 +100,7 @@ public sealed partial class MainViewModel : ObservableObject
 
                 OnPropertyChanged(nameof(IsLoading));
                 OnPropertyChanged(nameof(LoadError));
+                OnPropertyChanged(nameof(MetadataError));
                 UpdateTitle();
             }
         };
@@ -120,6 +121,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool IsLoading => _colony.IsLoading;
     public string? LoadError => _colony.LoadError;
+    public string? MetadataError => _colony.MetadataError;
 
     [ObservableProperty] public partial NavItem SelectedNav { get; set; }
     [ObservableProperty] public partial object? CurrentPage { get; private set; }

@@ -5,8 +5,8 @@ namespace CatManager.SaveParser;
 
 /// <summary>
 /// A private temporary copy of a save (plus its SQLite -wal file if present). The original is opened
-/// read-only with full sharing, so the game is never blocked or modified. A copy is accepted only when the
-/// file did not change while it was being read and no rollback journal exists (the game is not mid-write).
+/// read-only with full sharing, so the game is never blocked or modified. A copy is accepted only when neither the
+/// database nor its -wal file changed while they were read and no rollback journal exists (the game is not mid-write).
 /// </summary>
 public sealed class SaveWorkingCopy : IDisposable
 {
@@ -58,19 +58,57 @@ public sealed class SaveWorkingCopy : IDisposable
         throw new SaveUnstableException($"Could not get a stable copy of {full} after {attempts} attempts. Is the game writing it?", last!);
     }
 
+    /// <summary>What a file looked like at one moment: whether it existed, its length and its last write time.</summary>
+    internal readonly record struct FileState(bool Exists, long Length, DateTime LastWriteUtc)
+    {
+        public static FileState Of(string path)
+        {
+            var info = new FileInfo(path);
+            info.Refresh();
+            return info.Exists ? new FileState(true, info.Length, info.LastWriteTimeUtc) : default;
+        }
+    }
+
+    /// <summary>The database, its write-ahead log and its rollback journal at one moment.</summary>
+    internal readonly record struct SaveState(FileState Main, FileState Wal, FileState Journal)
+    {
+        public static SaveState Of(string full) => new(FileState.Of(full), FileState.Of(full + "-wal"), FileState.Of(full + "-journal"));
+    }
+
+    /// <summary>
+    /// A copy is consistent only when nothing changed while it was read: the database and its -wal file have the same
+    /// existence, length and write time before and after, the bytes read match those lengths, and no rollback journal
+    /// existed at either moment (the game was not mid-write). A WAL that changed while being read could pair the database
+    /// with half of a transaction's frames, so it is checked exactly like the database.
+    /// </summary>
+    internal static bool IsStable(SaveState before, SaveState after, long mainRead, long? walRead) =>
+        !before.Journal.Exists && !after.Journal.Exists
+        && before.Main.Exists && before.Main == after.Main && mainRead == after.Main.Length
+        && before.Wal == after.Wal
+        && (after.Wal.Exists ? walRead == after.Wal.Length : walRead is null);
+
+    private static readonly AsyncLocal<Func<string, Task>?> AfterRead = new();
+
+    /// <summary>Test hook, per async flow: runs between reading the files and checking them again.</summary>
+    internal static Func<string, Task>? AfterReadForTests { get => AfterRead.Value; set => AfterRead.Value = value; }
+
     private static async Task<SaveWorkingCopy?> TryCreateAsync(string full, CancellationToken ct)
     {
-        if (File.Exists(full + "-journal"))
+        var before = SaveState.Of(full);
+        if (before.Journal.Exists)
         {
             return null;
         }
 
-        var before = new FileInfo(full);
         var main = await ReadSharedAsync(full, ct).ConfigureAwait(false);
-        var walPath = full + "-wal";
-        var wal = File.Exists(walPath) ? await ReadSharedAsync(walPath, ct).ConfigureAwait(false) : null;
-        var after = new FileInfo(full);
-        if (before.Length != after.Length || before.LastWriteTimeUtc != after.LastWriteTimeUtc || main.Length != after.Length)
+        var wal = before.Wal.Exists ? await ReadSharedOrNullAsync(full + "-wal", ct).ConfigureAwait(false) : null;
+        if (AfterReadForTests is { } hook)
+        {
+            await hook(full).ConfigureAwait(false);
+        }
+
+        var after = SaveState.Of(full);
+        if (!IsStable(before, after, main.Length, wal?.LongLength))
         {
             return null;
         }
@@ -84,8 +122,21 @@ public sealed class SaveWorkingCopy : IDisposable
             await File.WriteAllBytesAsync(db + "-wal", wal, ct).ConfigureAwait(false);
         }
 
-        var info = new SaveFileInfo(full, main.Length, new DateTimeOffset(after.LastWriteTimeUtc, TimeSpan.Zero), Convert.ToHexString(SHA256.HashData(main)));
+        var info = new SaveFileInfo(full, main.Length, new DateTimeOffset(after.Main.LastWriteUtc, TimeSpan.Zero), Convert.ToHexString(SHA256.HashData(main)));
         return new SaveWorkingCopy(dir, db, wal is { Length: > 0 }, info);
+    }
+
+    /// <summary>The file's bytes, or null when it vanished between the check and the read (the state check then fails).</summary>
+    private static async Task<byte[]?> ReadSharedOrNullAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            return await ReadSharedAsync(path, ct).ConfigureAwait(false);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
     }
 
     private static async Task<byte[]> ReadSharedAsync(string path, CancellationToken ct)

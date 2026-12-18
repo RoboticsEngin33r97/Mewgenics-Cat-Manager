@@ -36,7 +36,8 @@ All integers are little-endian. `String` = `u64 byte length` + UTF-8 bytes (no t
 | Test slots | `test*.sav`; may be empty (no `pedigree`, `house_state`, `version_string`) | TESTED |
 
 Safety: the reader never opens the original for writing. It reads the bytes with full sharing,
-refuses the copy if a `-journal` file exists or the file changed during the read (retry up to 5 times), writes a private
+refuses the copy if a `-journal` file exists before or after the read, or if the database or its `-wal` file changed
+during the read (existence, length and write time before and after, and the number of bytes read; retry up to 5 times), writes a private
 copy (plus `-wal` if present) to `%TEMP%\CatManager\save-<guid>\`, runs `PRAGMA quick_check` on the copy and deletes the
 copy afterwards. The SHA-256 of the original bytes identifies the snapshot.
 

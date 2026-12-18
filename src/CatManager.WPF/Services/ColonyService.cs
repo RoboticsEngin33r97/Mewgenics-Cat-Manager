@@ -53,7 +53,7 @@ public sealed partial class ColonyService(
             var snapshot = await reader.ReadAsync(path, ct);
             var catalog = await catalogTask;
             var key = AppPaths.SaveKey(path);
-            var meta = await metadataStore.LoadAsync(key, ct);
+            var meta = await LoadMetadataAsync(key, ct);
             var colony = await Task.Run(() => ColonyModel.Build(snapshot, catalog), ct);
             var kinship = await Task.Run(() => new CatManager.Breeding.Genetics.KinshipCalculator(snapshot.Pedigree), ct);
 
@@ -65,7 +65,8 @@ public sealed partial class ColonyService(
             settings.Update(s => s with { LastSavePath = path });
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException
+                                   or FormatException or ArgumentException or IndexOutOfRangeException or OverflowException or NotSupportedException
                                    or CatManager.SaveParser.Binary.SaveFormatException or Microsoft.Data.Sqlite.SqliteException)
         {
             LogLoadFailed(ex, path);
@@ -75,6 +76,26 @@ public sealed partial class ColonyService(
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    /// <summary>Why the notes, tags and favourites could not be read; the save is then shown without them.</summary>
+    [ObservableProperty]
+    public partial string? MetadataError { get; private set; }
+
+    private async Task<IReadOnlyDictionary<CatId, CatUserMetadata>> LoadMetadataAsync(string key, CancellationToken ct)
+    {
+        try
+        {
+            var meta = await metadataStore.LoadAsync(key, ct);
+            MetadataError = null;
+            return meta;
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            LogMetadataFailed(ex, AppPaths.DataDirectory);
+            MetadataError = $"Your notes, tags and favourites could not be read ({ex.Message}). The save is shown without them; the file in {AppPaths.DataDirectory} is left as it is.";
+            return new Dictionary<CatId, CatUserMetadata>();
         }
     }
 
@@ -103,6 +124,9 @@ public sealed partial class ColonyService(
         _metadata[metadata.Cat] = metadata with { UpdatedUtc = DateTimeOffset.UtcNow };
         MetadataChanged?.Invoke(this, metadata.Cat);
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not read the user metadata in {Directory}")]
+    private partial void LogMetadataFailed(Exception ex, string directory);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Could not load save {Path}")]
     private partial void LogLoadFailed(Exception ex, string path);

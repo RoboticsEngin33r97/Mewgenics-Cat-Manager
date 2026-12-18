@@ -44,7 +44,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     public partial IReadOnlyList<CountItem> Counts { get; private set; } = [];
 
     [ObservableProperty]
-    public partial IReadOnlyList<ParseIssue> Issues { get; private set; } = [];
+    public partial IReadOnlyList<ParseIssueGroup> Issues { get; private set; } = [];
 
     [ObservableProperty]
     public partial bool HasColony { get; private set; }
@@ -109,7 +109,7 @@ public sealed partial class DashboardViewModel : ObservableObject
             new("Save format supported", c.Snapshot.Version.IsSupported ? "Yes" : "No – some data may be missing"),
         ];
         RefreshHumor();
-        Issues = c.Snapshot.Issues;
+        Issues = ParseIssueGroup.Of(c.Snapshot.Issues);
         GameDataStatus = c.Catalog.IsAvailable
             ? $"Game names and descriptions loaded from your installation ({c.Catalog.Language})."
             : c.Catalog.UnavailableReason ?? "Game data unavailable.";

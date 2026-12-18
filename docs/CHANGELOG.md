@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+### 0.5.0: Phase 7 continued: performance, reliability, polish (2026-12-18)
+
+Security
+- `catmanager-diag gpak <filter> <folder>` no longer writes outside the output folder. Entry names come from the
+  archive file, and a name with `..`, a drive, a rooted or UNC path, `:` or a device name could escape the folder
+  ("zip slip"). Such entries are now refused and reported, and the command exits with code 2 (`ArchivePaths`).
+- The working copy of a save now checks the SQLite `-wal` file the same way as the database: whether it exists, its
+  length and its write time before and after the copy, and that all its bytes were read. A rollback journal that
+  appears during the copy is also caught. Before, a WAL written while it was copied could pair the database with half
+  a transaction. Such a copy is now rejected and retried.
+
+Added
+- Large-colony performance tests (3,000 cats, deep looped pedigree) with time budgets; results in docs/QUALITY.md.
+- Background-task and fatal errors are logged; a failure at start-up is written to `crash.log` and shown instead of
+  the app vanishing.
+- A damaged notes database no longer blocks the save: cats are shown without notes, with a warning banner.
+- Settings: the version, **Open data folder** and **Open log folder** buttons, and the full list of keyboard shortcuts.
+
+Changed
+- The dashboard groups repeated parser messages ("cat 61, 62, 63 … and 2,995 more"); one line per message made it
+  slow on large or damaged saves.
+- A wider range of parser errors is reported as *Could not load the save* instead of an error dialog.
+
+Verified
+- 240 damaged copies of a real save: no crash in parsing, analysis, ranking or drawing (docs/QUALITY.md).
+- The SQLite native library in use (SQLitePCLRaw 2.1.14) has no known vulnerability (`dotnet list package --vulnerable`).
+
 ### 0.4.0: Life Cycle, class colours, app icon and installer (2026-12-18)
 
 Added

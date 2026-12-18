@@ -532,19 +532,30 @@ static int GpakDump(string filter, string? outDir)
     }
 
     var gpak = CatManager.GameData.GpakArchive.Open(path);
+    var refused = 0;
     foreach (var name in gpak.EntryNames.Where(n => n.Contains(filter, StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal))
     {
         var exportable = CatManager.GameData.GameMediaPolicy.MayExport(name);
-        Console.WriteLine(outDir is not null && !exportable ? name + "  (not written: game media stays in memory)" : name);
-        if (outDir is not null && exportable)
+        if (outDir is null || !exportable)
         {
-            var target = Path.Combine(outDir, name.Replace('/', Path.DirectorySeparatorChar));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.WriteAllBytes(target, gpak.Read(name));
+            Console.WriteLine(outDir is not null ? name + "  (not written: game media stays in memory)" : name);
+            continue;
         }
+
+        // Entry names come from the archive: never let one write outside the output folder.
+        if (CatManager.GameData.ArchivePaths.ResolveInside(outDir, name) is not { } target)
+        {
+            Console.Error.WriteLine($"{name}  (not written: the name would leave the output folder or is not a valid file name)");
+            refused++;
+            continue;
+        }
+
+        Console.WriteLine(name);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        File.WriteAllBytes(target, gpak.Read(name));
     }
 
-    return 0;
+    return refused == 0 ? 0 : 2;
 }
 
 static async Task<int> RoomsReport(string savePath)
