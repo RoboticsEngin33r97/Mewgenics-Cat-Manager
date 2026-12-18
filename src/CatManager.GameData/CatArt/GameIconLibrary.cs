@@ -22,6 +22,12 @@ public enum GameIconKind
 
     /// <summary>A named object of swfs/interactive_objects.swf at its first frame (e.g. Tombstone, the game's grave).</summary>
     WorldObject,
+
+    /// <summary>An item's picture (swfs/catparts.swf <c>&lt;slot&gt;Icon</c>), by "slot:frame" (e.g. "head:141"); drawn by the cat art, not this library.</summary>
+    Item,
+
+    /// <summary>A body part of a cat on its own (a mutation or birth defect), by slot name; drawn by the cat art, not this library.</summary>
+    Mutation,
 }
 
 /// <summary>The frame the game draws around an icon in its menus (swfs/ui.swf AbilityChooser).</summary>
@@ -37,6 +43,9 @@ public enum IconFrame
 
     /// <summary>The disorder frame: the passive shell's second frame, the dark cloud.</summary>
     Disorder,
+
+    /// <summary>The box the game shows items and mutations in (swfs/ui.swf ItemBG, its background at the second frame).</summary>
+    Box,
 }
 
 /// <summary>
@@ -158,8 +167,7 @@ public sealed class GameIconLibrary
                 var cx = p.ColorTransform ?? SwfColorTransform.Identity;
                 if (tint is { } t)
                 {
-                    // Light parts take the colour; dark parts get a share of it, so the frame reads as the class on a dark page.
-                    cx = SwfColorTransform.Compose(new SwfColorTransform(t.R / 255.0, t.G / 255.0, t.B / 255.0, 1, t.R * 0.45, t.G * 0.45, t.B * 0.45, 0), cx);
+                    cx = SwfColorTransform.Compose(Tinted(t), cx);
                 }
 
                 parts.Add(new ArtGroup(p.Matrix, [Recolour(art, cx)]));
@@ -167,6 +175,26 @@ public sealed class GameIconLibrary
         }
 
         return new ArtGroup(SwfMatrix.Identity, parts);
+    }
+
+    /// <summary>Light parts take the colour; dark parts get a share of it, so a frame reads as the class on a dark page.</summary>
+    private static SwfColorTransform Tinted(SwfColor t) => new(t.R / 255.0, t.G / 255.0, t.B / 255.0, 1, t.R * 0.45, t.G * 0.45, t.B * 0.45, 0);
+
+    public const string ItemBoxClip = "ItemBG";
+
+    /// <summary>
+    /// The box the game shows an item or a mutation in (ui.swf ItemBG: its "bg" at the second frame, the metal frame),
+    /// tinted like <see cref="DrawFramed"/> when <paramref name="tint"/> is given; null when unavailable.
+    /// </summary>
+    public ArtNode? ItemBox(SwfColor? tint = null)
+    {
+        if (_ui is null || !_ui.Symbols.TryGetValue(ItemBoxClip, out var id) || _ui.DisplayList(id, 0).FirstOrDefault(p => p.Name == "bg") is not { CharacterId: int bg })
+        {
+            return null;
+        }
+
+        var art = CatArtComposer.DrawSymbol(_ui, bg, Math.Min(1, _ui.FrameCount(bg) - 1));
+        return art is null || tint is not { } t ? art : Recolour(art, Tinted(t));
     }
 
     private (int Id, int Frame)? Shell(IconFrame frame)

@@ -15,6 +15,19 @@ public readonly record struct SwfMatrix(double A, double B, double C, double D, 
         outer.B * inner.C + outer.D * inner.D,
         outer.A * inner.Tx + outer.C * inner.Ty + outer.Tx,
         outer.B * inner.Tx + outer.D * inner.Ty + outer.Ty);
+
+    /// <summary>The inverse; identity when the matrix cannot be inverted.</summary>
+    public SwfMatrix Invert()
+    {
+        var det = (A * D) - (B * C);
+        if (Math.Abs(det) < 1e-12)
+        {
+            return Identity;
+        }
+
+        var (a, b, c, d) = (D / det, -B / det, -C / det, A / det);
+        return new SwfMatrix(a, b, c, d, -((a * Tx) + (c * Ty)), -((b * Tx) + (d * Ty)));
+    }
 }
 
 public readonly record struct SwfColor(byte R, byte G, byte B, byte A);

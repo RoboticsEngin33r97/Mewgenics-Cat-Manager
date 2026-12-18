@@ -8,7 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CatManager.WPF.ViewModels;
 
-public sealed record StatRow(string Name, int Base, int Levelling, int Injury, int Current)
+public sealed record StatRow(string Name, int Base, int Levelling, int Injury, int Current, Portraits.IconRef? Icon = null)
 {
     public string LevellingText => Levelling == 0 ? "" : Formatting.WithSign(Levelling);
     public string InjuryText => Injury == 0 ? "" : Formatting.WithSign(Injury);
@@ -177,8 +177,15 @@ public sealed partial class CatDetailsViewModel : ObservableObject
         Facts.Add(new("Generation", cat.Generation is { } g ? Inv(g) : "unknown (no pedigree entry)"));
         Facts.Add(new("Pedigree depth", cat.PedigreeDepth is { } d ? $"{d} generation(s) recorded" : "unknown"));
         Facts.Add(new("Age", cat.AgeDays is { } age ? $"{age} days (born day {r.Birthday})" : $"born day {r.Birthday}"));
+        Facts.Add(new("Class", className, Portraits.UiIcons.Class(r.Collar, className)));
+        Facts.Add(new("Level", Inv(r.Level), Portraits.UiIcons.Level));
         Facts.Add(new("Life stage", r.Lifestage.ToString()));
-        Facts.Add(new("HP", r.Campaign.Hp is { } hp ? Inv(hp) : "not set"));
+        if ((r.Flags & CatStatusBits.Retired) != 0)
+        {
+            Facts.Add(new("Retired", "yes: cannot go on adventures any more", Portraits.UiIcons.Retired));
+        }
+
+        Facts.Add(new("HP", r.Campaign.Hp is { } hp ? Inv(hp) : "not set", Portraits.UiIcons.Health));
         Facts.Add(new("Inbreeding (game COI)", $"{Formatting.Percent(r.CoefficientOfInbreeding)} – {Descriptors.Label(Descriptors.Inbreeding(r.CoefficientOfInbreeding))}"));
         if (_colony.Kinship is { } kin)
         {
@@ -209,7 +216,7 @@ public sealed partial class CatDetailsViewModel : ObservableObject
         var h = r.Stats.Heritable;
         foreach (var k in Enum.GetValues<StatKind>())
         {
-            Stats.Add(new StatRow(Formatting.StatShort(k), h[k], r.Stats.Levelling[k], r.Stats.Injuries[k], r.Stats.Current[k]));
+            Stats.Add(new StatRow(Formatting.StatShort(k), h[k], r.Stats.Levelling[k], r.Stats.Injuries[k], r.Stats.Current[k], Portraits.UiIcons.Stat(k)));
         }
 
         Stats.Add(new StatRow("Total", h.Total, r.Stats.Levelling.Total, r.Stats.Injuries.Total, r.Stats.Current.Total));
@@ -238,14 +245,19 @@ public sealed partial class CatDetailsViewModel : ObservableObject
             Disorders.Add(new TraitRow(info?.Name ?? p.Id, $"{p.Id}, level {p.Level}", info?.Describe(p.Level), IsNegative: true, Icon: Portraits.TraitIcons.Passive(catalog, p.Id, p.Level)));
         }
 
+        // Pictures in the colours the cat is drawn in (its own, or its class's), in a box of its class colour or the game's grey.
+        var look = CatManager.GameData.CatArt.CatLook.From(Portraits.CatColours.Of(r) with { Worn = null });
+        var boxTint = Portraits.TraitIcons.BoxTint(catalog, r.Collar, _settings.Current.ClassColours);
         foreach (var m in cat.Mutations)
         {
             var mods = m.Info?.StatModifiers is { Count: > 0 } sm
                 ? " · " + string.Join(", ", sm.Select(kv => $"{Formatting.StatShort(kv.Key)} {Formatting.WithSign(kv.Value)}"))
                 : "";
             var kind = m.IsBirthDefect switch { true => "Birth defect", false => "Mutation", null => "Mutation table entry" };
-            Mutations.Add(new TraitRow($"{m.Part}: {m.Info?.Label ?? "#" + Inv(m.Index)}", $"{kind} · {m.Group} {m.Index}{mods}", m.Info?.Description,
-                IsNegative: m.IsBirthDefect == true, IsUnknown: m.Info is null));
+            var title = $"{m.Part}: {m.Info?.Label ?? "#" + Inv(m.Index)}";
+            var partSlot = Enum.TryParse<BodyPartSlot>(m.Part, out var ps) ? ps : BodyPartSlot.Body;
+            Mutations.Add(new TraitRow(title, $"{kind} · {m.Group} {m.Index}{mods}", m.Info?.Description,
+                IsNegative: m.IsBirthDefect == true, IsUnknown: m.Info is null, Icon: Portraits.TraitIcons.Mutation(look, partSlot, title, m.Info?.Description, boxTint)));
         }
 
         foreach (var e in r.Equipment)
@@ -253,7 +265,9 @@ public sealed partial class CatDetailsViewModel : ObservableObject
             if (e.Item is { } item)
             {
                 var info = catalog.Item(item.Id);
-                Equipment.Add(new TraitRow($"{e.Slot}: {info?.Name ?? item.Id}", $"uses left {item.UsesLeft}", info?.Description));
+                var rarity = info?.Rarity is { } rr ? " · " + rr.Replace('_', ' ') : "";
+                Equipment.Add(new TraitRow($"{e.Slot}: {info?.Name ?? item.Id}", (item.UsesLeft < 0 ? "no use limit" : $"uses left {item.UsesLeft}") + rarity, info?.Description,
+                    IsUnknown: info is null && catalog.IsAvailable, Icon: Portraits.TraitIcons.Item(catalog, item.Id, look, boxTint)));
             }
         }
 
@@ -295,12 +309,12 @@ public sealed partial class CatDetailsViewModel : ObservableObject
 
         if (r.Personality.Lover is { } lover)
         {
-            Relationships.Add(new("Lover", $"{Link(lover).Label}, affinity {Inv(r.Personality.LoverAffinity, "0.00")}"));
+            Relationships.Add(new("Lover", $"{Link(lover).Label}, affinity {Inv(r.Personality.LoverAffinity, "0.00")}", Portraits.UiIcons.Heart));
         }
 
         if (r.Personality.Rival is { } rival)
         {
-            Relationships.Add(new("Rival", $"{Link(rival).Label}, affinity {Inv(r.Personality.RivalAffinity, "0.00")}"));
+            Relationships.Add(new("Rival", $"{Link(rival).Label}, affinity {Inv(r.Personality.RivalAffinity, "0.00")}", Portraits.UiIcons.Rival));
         }
 
         IdleAnimation = catalog.Classes.FirstOrDefault(c => c.Id == r.Collar)?.IdleAnimation;

@@ -24,7 +24,8 @@ public sealed record OffspringStatRow(
     string Range,
     string AtLeastTarget,
     string Simulated,
-    int Better)
+    int Better,
+    Portraits.IconRef? Icon = null)
 {
     public bool AIsBetter => Better < 0;
     public bool BIsBetter => Better > 0;
@@ -37,7 +38,8 @@ public sealed record OffspringTraitRow(string Name, string From, string Chance, 
 public sealed record TraitChip(string Name, Portraits.IconRef Icon, bool IsNegative = false);
 
 /// <summary>One body part group.</summary>
-public sealed record PartRow(string Part, string A, string B, string Outcomes, string Mutation, string Defect, string Simulated, string Note);
+/// <param name="IconA">Parent A's part, drawn as on the cat (with a mutation or defect it shows it); null when unavailable.</param>
+public sealed record PartRow(string Part, string A, string B, string Outcomes, string Mutation, string Defect, string Simulated, string Note, Portraits.IconRef? IconA = null, Portraits.IconRef? IconB = null);
 
 /// <summary>A breeding room in the room picker; a null Room means "enter Stimulation by hand".</summary>
 public sealed record RoomChoice(string? Room, string Display, int? Stimulation);
@@ -445,7 +447,7 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
             Stats.Add(new OffspringStatRow(Formatting.StatShort(s.Stat), s.FromA, s.FromB,
                 s.FromA == s.FromB ? "–" : Pct(s.ChanceFromA), s.FromA == s.FromB ? "–" : Pct(s.ChanceFromB),
                 s.Expected.ToString("0.00", CultureInfo.InvariantCulture), s.Min == s.Max ? $"{s.Min}" : $"{s.Min}–{s.Max}",
-                Pct(s.ChanceAtLeast(TargetStat)), simText, s.FromA.CompareTo(s.FromB) * -1));
+                Pct(s.ChanceAtLeast(TargetStat)), simText, s.FromA.CompareTo(s.FromB) * -1, Portraits.UiIcons.Stat(s.Stat)));
         }
 
         var expected = p.ExpectedTotal;
@@ -484,6 +486,20 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
                 : $"max(2 %, 0.4 × inbreeding − 6 %), only if fewer than two were inherited; draws one of the game's {pool.Count} birth_defects entries (listed twice = twice as likely)"));
         DisorderSummary = $"At least one disorder: {Pct(p.AnyDisorderChance)}." + (sim is null ? "" : $" Simulated: {Pct(sim.AnyDisorder)}.");
 
+        var colony = _colony.Colony;
+        var recA = colony is not null && ParentA is { } pa && colony.Cats.TryGetValue(pa.Id, out var oa) ? oa.Record : null;
+        var recB = colony is not null && ParentB is { } pb && colony.Cats.TryGetValue(pb.Id, out var ob) ? ob.Record : null;
+        Portraits.IconRef? PartIcon(CatManager.Core.Models.CatRecord? rec, PartGroup group, string text)
+        {
+            if (rec is null)
+            {
+                return null;
+            }
+
+            var look = CatManager.GameData.CatArt.CatLook.From(Portraits.CatColours.Of(rec) with { Worn = null });
+            return Portraits.TraitIcons.Mutation(look, GroupSlot(group), $"{rec.Name}: {text}", null, Portraits.TraitIcons.BoxTint(catalog, rec.Collar, _settings.Current.ClassColours));
+        }
+
         foreach (var part in p.Parts)
         {
             var outcomes = string.Join("  ·  ", part.Outcomes.Where(o => o.Chance >= 0.0005).Select(o => $"{o.Label} {Pct(o.Chance)}"));
@@ -495,7 +511,7 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
             }
 
             Parts.Add(new PartRow(PartName(part.Group), Describe(part.A), Describe(part.B), outcomes, Pct(part.MutationChance), Pct(part.DefectChance),
-                simText, part.Uncertain ? "Part kinds unknown (no game data): split 50/50. " + part.Note : part.Note));
+                simText, part.Uncertain ? "Part kinds unknown (no game data): split 50/50. " + part.Note : part.Note, PartIcon(recA, part.Group, Describe(part.A)), PartIcon(recB, part.Group, Describe(part.B))));
         }
 
         PartSummary = $"Each part is taken from one parent (mutations and defects compete by the Stimulation and inbreeding formulas), then left/right pairs are made identical, one part group in 55 may be rerolled to a new ordinary part, and inbreeding can add a birth defect ({Pct(p.NewBirthDefectChance)} for the kitten).";
@@ -615,6 +631,20 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
         PartKind.Mutation => v.Label,
         PartKind.BirthDefect => v.Label + " (defect)",
         _ => v.Label + " (?)",
+    };
+
+    /// <summary>The body part whose picture stands for a group (the left one of a pair; the body for the fur texture).</summary>
+    private static CatManager.Core.Models.BodyPartSlot GroupSlot(PartGroup g) => g switch
+    {
+        PartGroup.Head => CatManager.Core.Models.BodyPartSlot.Head,
+        PartGroup.Tail => CatManager.Core.Models.BodyPartSlot.Tail,
+        PartGroup.Mouth => CatManager.Core.Models.BodyPartSlot.Mouth,
+        PartGroup.Legs => CatManager.Core.Models.BodyPartSlot.Leg1,
+        PartGroup.Arms => CatManager.Core.Models.BodyPartSlot.Arm1,
+        PartGroup.Eyes => CatManager.Core.Models.BodyPartSlot.LeftEye,
+        PartGroup.Eyebrows => CatManager.Core.Models.BodyPartSlot.LeftEyebrow,
+        PartGroup.Ears => CatManager.Core.Models.BodyPartSlot.LeftEar,
+        _ => CatManager.Core.Models.BodyPartSlot.Body,
     };
 
     private static string PartName(PartGroup g) => g switch

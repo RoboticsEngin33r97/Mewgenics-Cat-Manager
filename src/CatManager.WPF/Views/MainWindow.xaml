@@ -91,6 +91,13 @@
                         <TextBlock Text="Class colours" />
                     </StackPanel>
                 </ToggleButton>
+                <ToggleButton IsChecked="{Binding ShowItems}" Margin="0,0,8,0" AutomationProperties.Name="Show items"
+                              ToolTip="Show the items cats wear on them (hats, face and neck items, weapons) in every view. Trinkets are never drawn on a cat, also not in the game.">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE7BF;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="Items" />
+                    </StackPanel>
+                </ToggleButton>
                 <ComboBox x:Name="SavePicker" Width="300" ItemsSource="{Binding DiscoveredSaves}" DisplayMemberPath="Label"
                           ToolTip="Saves found in your Steam installation" Margin="0,0,8,0" SelectionChanged="OnSavePicked"
                           Visibility="{Binding DiscoveredSaves.Count, Converter={x:Static vm:Ui.CountToVisibility}}" />

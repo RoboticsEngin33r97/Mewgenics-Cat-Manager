@@ -62,6 +62,9 @@ public sealed record AppSettings
 
     /// <summary>Draw cats in their class's colours instead of their own fur colours.</summary>
     public bool ClassColours { get; init; }
+
+    /// <summary>Draw the items cats wear (head, face, neck, weapon) on them.</summary>
+    public bool ShowItems { get; init; }
 }
 
 /// <summary>Loads and saves <see cref="AppSettings"/>. A broken file is kept aside and defaults are used.</summary>

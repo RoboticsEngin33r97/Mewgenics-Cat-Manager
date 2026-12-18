@@ -28,6 +28,20 @@ public sealed record CatAppearance(
     double VoicePitch)
 {
     public BodyPart this[BodyPartSlot slot] => Parts[(int)slot];
+
+    /// <summary>The items to draw on the cat; null draws none. Not read from the appearance block: the app fills it from the equipment.</summary>
+    public WornItems? Worn { get; init; }
+}
+
+/// <summary>
+/// The pictures of the items a cat wears, to draw on it: per slot the 1-based frame of the slot's clips in
+/// swfs/catparts.swf (data/items/*.gon <c>frame</c>); 0 when nothing (or nothing drawable) is worn.
+/// </summary>
+public sealed record WornItems(int Head, int Face, int Neck, int Weapon, int Trinket)
+{
+    public static WornItems None { get; } = new(0, 0, 0, 0, 0);
+
+    public bool IsEmpty => this == None;
 }
 
 /// <summary>A passive or disorder slot: id of the passive and its level (1 base, 2 upgraded "+").</summary>

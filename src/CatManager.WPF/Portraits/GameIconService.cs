@@ -12,10 +12,11 @@ namespace CatManager.WPF.Portraits;
 /// <param name="Tint">Class colour "#RRGGBB" for the frame; null to leave the frame as the game draws it.</param>
 /// <param name="Title">Shown with the enlarged icon when hovered (e.g. the ability's name).</param>
 /// <param name="Description">Shown under the title when hovered.</param>
-public sealed record IconRef(GameIconKind Kind, string Name, IconFrame Frame = IconFrame.None, string? Tint = null, string? Title = null, string? Description = null)
+/// <param name="Look">For an item, its colours (the palette of the cat wearing it); for a mutation, the cat whose part it is.</param>
+public sealed record IconRef(GameIconKind Kind, string Name, IconFrame Frame = IconFrame.None, string? Tint = null, string? Title = null, string? Description = null, CatLook? Look = null)
 {
     /// <summary>What the picture depends on (the cache key): not the title or description.</summary>
-    internal (GameIconKind, string, IconFrame, string?) Art => (Kind, Name, Frame, Tint);
+    internal (GameIconKind, string, IconFrame, string?, CatLook?) Art => (Kind, Name, Frame, Tint, Look);
 }
 
 /// <summary>
@@ -24,7 +25,7 @@ public sealed record IconRef(GameIconKind Kind, string Name, IconFrame Frame = I
 /// </summary>
 public sealed partial class GameIconService(SettingsService settings, PortraitService portraits, ILogger<GameIconService> logger)
 {
-    private readonly ConcurrentDictionary<(GameIconKind, string, IconFrame, string?), ImageSource?> _cache = new();
+    private readonly ConcurrentDictionary<(GameIconKind, string, IconFrame, string?, CatLook?), ImageSource?> _cache = new();
     private readonly Lock _lock = new();
     private Task<GameIconLibrary?>? _loading;
     private string? _loadedPath;
@@ -43,15 +44,21 @@ public sealed partial class GameIconService(SettingsService settings, PortraitSe
             return null;
         }
 
-        var image = await Task.Run(() => Render(library, icon)).ConfigureAwait(false);
+        var composer = icon.Kind is GameIconKind.Item or GameIconKind.Mutation ? await portraits.ComposerAsync().ConfigureAwait(false) : null;
+        var image = await Task.Run(() => Render(library, composer, icon)).ConfigureAwait(false);
         _cache[icon.Art] = image;
         return image;
     }
 
-    private DrawingImage? Render(GameIconLibrary library, IconRef icon)
+    private DrawingImage? Render(GameIconLibrary library, CatArtComposer? composer, IconRef icon)
     {
         try
         {
+            if (icon.Kind is GameIconKind.Item or GameIconKind.Mutation)
+            {
+                return composer is null ? null : Boxed(library, composer, icon);
+            }
+
             if (library.DrawFramed(icon.Kind, icon.Name, icon.Frame, Tint(icon.Tint)) is not { } node)
             {
                 return null;
@@ -66,6 +73,55 @@ public sealed partial class GameIconService(SettingsService settings, PortraitSe
             LogRenderFailed(ex, icon.ToString());
             return null;
         }
+    }
+
+    /// <summary>
+    /// An item's or a body part's picture in the cat's colours, inside the game's item box (tinted with the class colour
+    /// when given). Without the box, the picture alone.
+    /// </summary>
+    private DrawingImage? Boxed(GameIconLibrary library, CatArtComposer composer, IconRef icon)
+    {
+        CatPicture? picture;
+        if (icon.Kind == GameIconKind.Item)
+        {
+            var parts = icon.Name.Split(':');
+            picture = parts.Length == 2 && int.TryParse(parts[1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var frame)
+                ? composer.ItemPicture(parts[0], frame, icon.Look?.Palette ?? -1)
+                : null;
+        }
+        else
+        {
+            picture = icon.Look is { } look && Enum.TryParse<CatManager.Core.Models.BodyPartSlot>(icon.Name, out var slot) ? composer.PartPicture(look, slot) : null;
+        }
+
+        if (picture is null)
+        {
+            return null;
+        }
+
+        var content = portraits.Builder.Build(picture);
+        var box = icon.Frame == IconFrame.Box && library.ItemBox(Tint(icon.Tint)) is { } node ? portraits.Builder.Build(new CatPicture(node, [])) : null;
+        Drawing drawing = content;
+        if (box is not null && !box.Bounds.IsEmpty && !content.Bounds.IsEmpty)
+        {
+            // The picture fills the inside of the box (its frame is about a tenth of its width on each side).
+            var inner = box.Bounds;
+            inner.Inflate(-inner.Width * 0.13, -inner.Height * 0.13);
+            var c = content.Bounds;
+            var k = Math.Min(inner.Width / c.Width, inner.Height / c.Height);
+            var placed = new DrawingGroup
+            {
+                Children = { content },
+                Transform = new MatrixTransform(k, 0, 0, k,
+                    inner.X + ((inner.Width - (c.Width * k)) / 2) - (c.X * k),
+                    inner.Y + ((inner.Height - (c.Height * k)) / 2) - (c.Y * k)),
+            };
+            drawing = new DrawingGroup { Children = { box, placed } };
+        }
+
+        var image = new DrawingImage(drawing);
+        image.Freeze();
+        return image;
     }
 
     private Task<GameIconLibrary?> LibraryAsync()
@@ -136,6 +192,31 @@ public static class TraitIcons
     /// <summary>The collar of a class, as the game draws it (ui.swf ClassCollar).</summary>
     public static IconRef Collar(CatManager.Core.GameData.IGameCatalog? catalog, string classId) =>
         new(GameIconKind.Collar, classId, Title: (catalog?.ClassName(classId) ?? classId) + " collar");
+
+    /// <summary>
+    /// An item's picture in the game's item box. <paramref name="cat"/>: the look of the cat wearing it, whose palette colours
+    /// the item's grey parts as on the cat (ESTIMATED; null draws the art as it is). <paramref name="tint"/>: the box's class colour.
+    /// Null when the game data gives the item no picture.
+    /// </summary>
+    public static IconRef? Item(CatManager.Core.GameData.IGameCatalog? catalog, string itemId, CatLook? cat = null, string? tint = null)
+    {
+        if (catalog?.Item(itemId) is not { Slot: { } slot, Frame: int frame } info || CatArtComposer.IconClip(slot) is null)
+        {
+            return null;
+        }
+
+        var palette = cat is null ? null : new CatLook(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, cat.Palette);
+        return new IconRef(GameIconKind.Item, slot.ToLowerInvariant() + ":" + frame.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            IconFrame.Box, tint, info.Name, info.Description, palette);
+    }
+
+    /// <summary>A cat's body part (a mutation or birth defect) on its own, in the cat's colours, in the game's item box.</summary>
+    public static IconRef Mutation(CatLook cat, CatManager.Core.Models.BodyPartSlot slot, string title, string? description, string? tint = null) =>
+        new(GameIconKind.Mutation, slot.ToString(), IconFrame.Box, tint, title, description, cat with { Worn = null });
+
+    /// <summary>The box tint for a cat: its class colour while cats are shown in class colours, otherwise none (the game's own grey).</summary>
+    public static string? BoxTint(CatManager.Core.GameData.IGameCatalog? catalog, string? classId, bool classColours) =>
+        classColours ? ClassTint(catalog, classId) : null;
 
     /// <summary>The game's grave (interactive_objects.swf Tombstone), shown next to a dead cat.</summary>
     public static IconRef Tombstone { get; } = new(GameIconKind.WorldObject, GameIconLibrary.Tombstone, Title: "Dead");

@@ -31,6 +31,7 @@ public sealed partial class MainViewModel : ObservableObject
         _watcher = watcher;
         _pictures = portraits;
         ClassColours = settings.Current.ClassColours;
+        ShowItems = settings.Current.ShowItems;
         lifecycle.DetailsRequested += (_, id) => OpenDetails(id);
         details.LifeRequested += (_, id) =>
         {
@@ -139,6 +140,18 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] public partial CatAppearance? MascotAppearance { get; private set; }
     [ObservableProperty] public partial System.Windows.Media.ImageSource? Mascot { get; private set; }
     [ObservableProperty] public partial string MascotName { get; private set; } = "";
+
+    /// <summary>True: cats are drawn with the items they wear.</summary>
+    [ObservableProperty] public partial bool ShowItems { get; set; }
+
+    partial void OnShowItemsChanged(bool value)
+    {
+        if (_settings.Current.ShowItems != value)
+        {
+            _settings.Update(s => s with { ShowItems = value });
+            _colony.Refresh();
+        }
+    }
 
     partial void OnClassColoursChanged(bool value)
     {

@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### 0.7.0: Items on the cats, mutation and item pictures, game icons (2026-12-18)
+
+Added
+- An **Items** button in the top bar shows the items each cat wears on its picture in every view: head, face and neck
+  items (`HeadItemF/B`, `FaceItemF/B`, `NeckItemF/B` in `swfs/catparts.swf`, at the item's `frame` from
+  `data/items`) and the weapon. A neck item sits behind the head. Trinkets are not drawn: the game never draws them on
+  a cat. The setting is remembered.
+  - Weapon animations place the weapon at the game's `weapon` marker. Other poses have no such marker; there the
+    weapon is held in the front paw (`arm2`) with the grip of the first frame of `weaponstabF` (ESTIMATED).
+  - Item art has grey palette slots; they are shaded with the cat's own palette, or its class palette when Class
+    colours is on (ESTIMATED: the game's own rule for item colours is not known).
+- Cat Details shows a picture of every mutated or defective body part and of every equipped item, in the game's item
+  box (`ui.swf` `ItemBG`). Parts are drawn in the cat's colours. With Class colours on, the box is tinted with the
+  class colour (this app's choice), otherwise it keeps the game's grey. Items show their rarity, and "no use limit"
+  instead of "uses left -1".
+- Breeding Planner shows both parents' parts as pictures in the body-part table, and stat icons in the stat table.
+- The game's font icons (`ui.swf` `FontIcon_*`) for the seven stats in the registry headers, Cat Details and the
+  Breeding Planner, and for class, level, HP, retired, mutations, kittens, lovers and rivals in Cat Details.
+
 ### 0.6.2: Strongest pros and cons for every pair (2026-12-18)
 
 Added

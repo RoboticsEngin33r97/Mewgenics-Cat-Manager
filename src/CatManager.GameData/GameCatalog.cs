@@ -212,7 +212,8 @@ public sealed partial class GameCatalog : IGameCatalog
         var upper = id.ToUpperInvariant();
         var name = _text.Get(block.Str("name")) ?? _text.Get(meta?.Str("name")) ?? _text.Get($"ITEM_{upper}_NAME") ?? _text.Get($"{upper}_NAME");
         var desc = _text.Get(block.Str("desc")) ?? _text.Get(meta?.Str("desc")) ?? _text.Get($"ITEM_{upper}_DESC");
-        return new ItemInfo(id, name ?? Humanize(id), desc, block.Str("kind"));
+        var frame = int.TryParse(block.Str("frame"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var f) && f >= 1 ? f : (int?)null;
+        return new ItemInfo(id, name ?? Humanize(id), desc, block.Str("kind"), frame, block.Str("rarity"));
     }
 
     private readonly Dictionary<string, List<string>> _quotes = new(StringComparer.OrdinalIgnoreCase);

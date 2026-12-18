@@ -215,17 +215,17 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Room" Binding="{Binding Room}" SortMemberPath="Room" Width="120" ElementStyle="{StaticResource TextCell}" />
-                    <DataGridTextColumn Header="Level" Binding="{Binding Level}" SortMemberPath="Level" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
+                    <DataGridTextColumn Header="{x:Static p:UiIcons.LevelLabel}" Binding="{Binding Level}" SortMemberPath="Level" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
                     <DataGridTextColumn Header="Age" Binding="{Binding Age, TargetNullValue='?'}" SortMemberPath="Age" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
-                <DataGridTextColumn Header="STR" Binding="{Binding Strength}" SortMemberPath="Strength" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
-                <DataGridTextColumn Header="DEX" Binding="{Binding Dexterity}" SortMemberPath="Dexterity" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
-                <DataGridTextColumn Header="CON" Binding="{Binding Constitution}" SortMemberPath="Constitution" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
-                <DataGridTextColumn Header="INT" Binding="{Binding Intelligence}" SortMemberPath="Intelligence" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
-                <DataGridTextColumn Header="SPD" Binding="{Binding Speed}" SortMemberPath="Speed" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
-                <DataGridTextColumn Header="CHA" Binding="{Binding Charisma}" SortMemberPath="Charisma" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
-                <DataGridTextColumn Header="LCK" Binding="{Binding Luck}" SortMemberPath="Luck" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
+                <DataGridTextColumn Header="{x:Static p:UiIcons.Str}" Binding="{Binding Strength}" SortMemberPath="Strength" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
+                <DataGridTextColumn Header="{x:Static p:UiIcons.Dex}" Binding="{Binding Dexterity}" SortMemberPath="Dexterity" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
+                <DataGridTextColumn Header="{x:Static p:UiIcons.Con}" Binding="{Binding Constitution}" SortMemberPath="Constitution" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
+                <DataGridTextColumn Header="{x:Static p:UiIcons.Intl}" Binding="{Binding Intelligence}" SortMemberPath="Intelligence" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
+                <DataGridTextColumn Header="{x:Static p:UiIcons.Spd}" Binding="{Binding Speed}" SortMemberPath="Speed" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
+                <DataGridTextColumn Header="{x:Static p:UiIcons.Cha}" Binding="{Binding Charisma}" SortMemberPath="Charisma" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
+                <DataGridTextColumn Header="{x:Static p:UiIcons.Lck}" Binding="{Binding Luck}" SortMemberPath="Luck" Width="Auto" MinWidth="40" ElementStyle="{StaticResource StatCell}" />
                     <DataGridTextColumn Header="Total" Binding="{Binding TotalBase}" SortMemberPath="TotalBase" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
-                    <DataGridTextColumn Header="Mutations" Binding="{Binding MutationCount}" SortMemberPath="MutationCount" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
+                    <DataGridTextColumn Header="{x:Static p:UiIcons.MutationsLabel}" Binding="{Binding MutationCount}" SortMemberPath="MutationCount" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
                     <DataGridTextColumn Header="Defects" Binding="{Binding DefectCount, TargetNullValue='?'}" SortMemberPath="DefectCount" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
                     <DataGridTextColumn Header="Actives" Binding="{Binding AbilityCount}" SortMemberPath="AbilityCount" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
                     <DataGridTextColumn Header="Passives" Binding="{Binding PassiveCount}" SortMemberPath="PassiveCount" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />

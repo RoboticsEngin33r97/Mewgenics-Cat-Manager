@@ -8,7 +8,7 @@ namespace CatManager.GameData.CatArt;
 /// <summary>Part indices as stored in the save (1-based frame numbers; ≤ 0 means the part is missing).</summary>
 public sealed record CatLook(
     int Head, int LeftEar, int RightEar, int LeftEye, int RightEye, int LeftEyebrow, int RightEyebrow, int Mouth,
-    int Body, int Tail, int Leg1, int Leg2, int Arm1, int Arm2, int Texture, int Palette)
+    int Body, int Tail, int Leg1, int Leg2, int Arm1, int Arm2, int Texture, int Palette, WornItems? Worn = null)
 {
     public static CatLook From(CatAppearance a)
     {
@@ -17,7 +17,7 @@ public sealed record CatLook(
         return new CatLook(P(BodyPartSlot.Head), P(BodyPartSlot.LeftEar), P(BodyPartSlot.RightEar), P(BodyPartSlot.LeftEye),
             P(BodyPartSlot.RightEye), P(BodyPartSlot.LeftEyebrow), P(BodyPartSlot.RightEyebrow), P(BodyPartSlot.Mouth),
             P(BodyPartSlot.Body), P(BodyPartSlot.Tail), P(BodyPartSlot.Leg1), P(BodyPartSlot.Leg2), P(BodyPartSlot.Arm1),
-            P(BodyPartSlot.Arm2), a.FurTextureIndex, a.PaletteIndex);
+            P(BodyPartSlot.Arm2), a.FurTextureIndex, a.PaletteIndex, a.Worn is { IsEmpty: false } w ? w : null);
     }
 }
 
@@ -82,6 +82,12 @@ public sealed class CatArtComposer
     private readonly HashSet<int> _markers = [];
     private readonly IReadOnlyList<IReadOnlyList<SwfColor>> _palette;
 
+    /// <summary>Where the far front paw (arm2) holds a weapon: the weapon marker relative to the paw; null when unknown.</summary>
+    private SwfMatrix? _grip;
+
+    /// <summary>The weapon animation the grip is read from, and how the grip is found in it.</summary>
+    public const string GripAnimation = "weaponstabF";
+
     private CatArtComposer(SwfDocument plain)
     {
         _parts = plain;
@@ -128,7 +134,117 @@ public sealed class CatArtComposer
                     _markers.Add(id);
                 }
             }
+
+            _grip = FindGrip();
         }
+    }
+
+    /// <summary>
+    /// The weapon's place relative to the far front paw, read from the first frame of the game's weapon stab
+    /// (<see cref="GripAnimation"/>) that shows both. Other poses hold the weapon the same way (ESTIMATED: the game
+    /// itself only draws a weapon in its weapon animations).
+    /// </summary>
+    private SwfMatrix? FindGrip()
+    {
+        if (_anis is null || !_labels.TryGetValue(GripAnimation, out var at))
+        {
+            return null;
+        }
+
+        foreach (var e in _anis.DisplayList(_root, at))
+        {
+            if (e.CharacterId is not int clip || _anis.KindOf(clip) != SwfCharacterKind.Sprite || _markers.Contains(clip))
+            {
+                continue;
+            }
+
+            for (var f = 0; f < _anis.FrameCount(clip); f++)
+            {
+                var list = _anis.DisplayList(clip, f);
+                if (list.FirstOrDefault(p => p.Name == WeaponMarker) is { } weapon && list.FirstOrDefault(p => p.Name == "arm2") is { } arm)
+                {
+                    return SwfMatrix.Multiply(arm.Matrix.Invert(), weapon.Matrix);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>True when the game's weapon animation told where a paw holds a weapon.</summary>
+    public bool KnowsGrip => _grip is not null;
+
+    /// <summary>
+    /// One body part on its own, as the game draws it on the cat (the cat's fur texture and palette): the head with its
+    /// face, or an ear, eye, eyebrow, mouth, body, tail or leg at the part index of <paramref name="slot"/>. Null when the
+    /// game has no such picture. Used to show a mutation or birth defect.
+    /// </summary>
+    public CatPicture? PartPicture(CatLook look, BodyPartSlot slot)
+    {
+        ArgumentNullException.ThrowIfNull(look);
+        if (slot == BodyPartSlot.Head)
+        {
+            return Face(look with { Worn = null });
+        }
+
+        var (symbol, index) = slot switch
+        {
+            BodyPartSlot.LeftEar => ("CatEar", look.LeftEar),
+            BodyPartSlot.RightEar => ("CatEar", look.RightEar),
+            BodyPartSlot.LeftEye => ("CatEye", look.LeftEye),
+            BodyPartSlot.RightEye => ("CatEye", look.RightEye),
+            BodyPartSlot.LeftEyebrow => ("CatEyebrow", look.LeftEyebrow),
+            BodyPartSlot.RightEyebrow => ("CatEyebrow", look.RightEyebrow),
+            BodyPartSlot.Mouth => ("CatMouth", look.Mouth),
+            BodyPartSlot.Body => ("CatBody", look.Body),
+            BodyPartSlot.Tail => ("CatTail", look.Tail),
+            BodyPartSlot.Leg1 => ("CatLeg", look.Leg1),
+            BodyPartSlot.Leg2 => ("CatLeg", look.Leg2),
+            BodyPartSlot.Arm1 => ("CatLeg", look.Arm1),
+            BodyPartSlot.Arm2 => ("CatLeg", look.Arm2),
+            _ => ("", 0),
+        };
+        if (index <= 0 || !_parts.Symbols.TryGetValue(symbol, out var id) || index > _parts.FrameCount(id))
+        {
+            return null;
+        }
+
+        var ov = FaceOverrides(look with { Worn = null }, CatFace.Normal);
+        ov["aux"] = Override.Hidden;
+        var root = Draw(_parts, id, index - 1, ov, 0, SwfColorTransform.Identity, null);
+        if (root is null)
+        {
+            return null;
+        }
+
+        // An eye or a mouth is small; its eyebrow belongs with it, as on the cat.
+        if (slot is BodyPartSlot.LeftEye or BodyPartSlot.RightEye
+            && (slot == BodyPartSlot.LeftEye ? look.LeftEyebrow : look.RightEyebrow) is > 0 and var brow
+            && _parts.Symbols.TryGetValue("CatEyebrow", out var browId) && brow <= _parts.FrameCount(browId)
+            && Draw(_parts, browId, brow - 1, ov, 0, SwfColorTransform.Identity, null) is { } b)
+        {
+            root = new ArtGroup(SwfMatrix.Identity, [root, b]);
+        }
+
+        return new CatPicture(root, PaletteRow(look.Palette));
+    }
+
+    /// <summary>
+    /// An item's picture as the game's menus show it (swfs/catparts.swf <c>&lt;slot&gt;Icon</c> at the item's 1-based
+    /// <paramref name="frame"/>, without the slot placeholder the game fills in), coloured by palette row
+    /// <paramref name="palette"/> (the cat's colours; below 0 draws the art as it is). Null when unknown.
+    /// </summary>
+    public CatPicture? ItemPicture(string slot, int frame, int palette)
+    {
+        ArgumentNullException.ThrowIfNull(slot);
+        if (IconClip(slot) is not { } clip || !_parts.Symbols.TryGetValue(clip, out var id) || frame < 1 || frame > _parts.FrameCount(id))
+        {
+            return null;
+        }
+
+        var ov = new Dictionary<string, Override>(StringComparer.Ordinal) { ["sloticon"] = Override.Hidden, ["rarity"] = Override.Hidden };
+        var root = Draw(_parts, id, frame - 1, ov, 0, SwfColorTransform.Identity, null);
+        return root is null ? null : new CatPicture(root, palette >= 0 ? PaletteRow(palette) : []);
     }
 
     /// <summary>True when swfs/catanis.swf was loaded and the cat can be animated.</summary>
@@ -212,6 +328,7 @@ public sealed class CatArtComposer
         static double Scale(SwfMatrix m) => Math.Sqrt(Math.Abs((m.A * m.D) - (m.B * m.C)));
         var k = Scale(body) / Scale(houseBody);
         _houseFit = new SwfMatrix(k, 0, 0, k, body.Tx - (houseBody.Tx * k), body.Ty - (houseBody.Ty * k));
+        house._grip = _grip;
         _house = house;
     }
     public static CatArtComposer Load(GpakArchive gpak)
@@ -313,13 +430,53 @@ public sealed class CatArtComposer
         ov["arm2"] = Part("CatLeg", look.Arm2);
         ov["head"] = Part(Placements, look.Head);
         ov["aux"] = Override.Hidden;
+        ov[WeaponMarker] = Item(WeaponClip, null, look.Worn?.Weapon ?? 0);
         return ov;
     }
 
-    private sealed record Override(bool Hide = false, string? Symbol = null, int Frame = 0, bool PositionOnly = false, (int Id, int Frame)? Extra = null)
+    /// <param name="Back">A second symbol drawn at the same place behind everything else of the parent (an item's back half).</param>
+    /// <param name="Behind">Draw the symbol itself behind everything else of the parent too (a neck item sits under the head).</param>
+    /// <param name="Plain">Draw the symbol as it is, without the cat's overrides (items have parts of their own named like the cat's).</param>
+    private sealed record Override(bool Hide = false, string? Symbol = null, int Frame = 0, bool PositionOnly = false, (int Id, int Frame)? Extra = null, string? Back = null, bool Plain = false, bool Behind = false)
     {
         public static Override Hidden { get; } = new(Hide: true);
     }
+
+    /// <summary>The marker the game's weapon animations place the weapon at (catanis.swf).</summary>
+    public const string WeaponMarker = "weapon";
+
+    public const string WeaponClip = "Weapon";
+    public const string TrinketClip = "Trinket";
+
+    /// <summary>
+    /// The clip the game draws a worn item of a slot with (swfs/catparts.swf): the front half, and the back half drawn behind
+    /// the head; null for a slot it does not draw on the cat. Head, face and neck items sit at the head's markers
+    /// (ahead, aface, aneck); the weapon at the marker of the weapon animations. The game never draws a trinket on the cat.
+    /// </summary>
+    public static (string Front, string? Back)? WornClips(string slot) => slot.ToUpperInvariant() switch
+    {
+        "HEAD" => ("HeadItemF", "HeadItemB"),
+        "FACE" => ("FaceItemF", "FaceItemB"),
+        "NECK" => ("NeckItemF", "NeckItemB"),
+        "WEAPON" => (WeaponClip, null),
+        _ => null,
+    };
+
+    /// <summary>The clip of an item's picture in the game's menus (swfs/catparts.swf), by slot; null when unknown.</summary>
+    public static string? IconClip(string slot) => slot.ToUpperInvariant() switch
+    {
+        "HEAD" => "HeadItemIcon",
+        "FACE" => "FaceItemIcon",
+        "NECK" => "NeckItemIcon",
+        "WEAPON" => "WeaponIcon",
+        "TRINKET" => "TrinketIcon",
+        _ => null,
+    };
+
+    private Override Item(string front, string? back, int frame, bool behind = false) =>
+        frame >= 1 && _parts.Symbols.TryGetValue(front, out var id) && frame <= _parts.FrameCount(id)
+            ? new Override(Symbol: front, Frame: frame - 1, Back: back is not null && _parts.Symbols.ContainsKey(back) ? back : null, Plain: true, Behind: behind)
+            : Override.Hidden;
 
     private Dictionary<string, Override> FaceOverrides(CatLook look, CatFace face) => new(StringComparer.Ordinal)
     {
@@ -332,9 +489,9 @@ public sealed class CatArtComposer
         ["leye"] = Part((face & CatFace.EyesClosed) != 0 ? "CatEyeClosed" : "CatEye", look.LeftEye, positionOnly: true, brow: look.LeftEyebrow),
         ["reye"] = Part((face & CatFace.EyesClosed) != 0 ? "CatEyeClosed" : "CatEye", look.RightEye, positionOnly: true, brow: look.RightEyebrow),
         ["mouth"] = Part((face & CatFace.MouthOpen) != 0 ? "CatMouthOpen" : "CatMouth", look.Mouth, positionOnly: true),
-        ["ahead"] = Override.Hidden,
-        ["aface"] = Override.Hidden,
-        ["aneck"] = Override.Hidden,
+        ["ahead"] = Item("HeadItemF", "HeadItemB", look.Worn?.Head ?? 0),
+        ["aface"] = Item("FaceItemF", "FaceItemB", look.Worn?.Face ?? 0),
+        ["aneck"] = Item("NeckItemF", "NeckItemB", look.Worn?.Neck ?? 0, behind: true),
     };
 
     private Override Part(string symbol, int index, bool positionOnly = false, int brow = 0)
@@ -362,8 +519,14 @@ public sealed class CatArtComposer
 
         frame = Math.Clamp(frame, 0, doc.FrameCount(id) - 1);
         var children = new List<ArtNode>();
+        var backs = new List<ArtNode>();
         var clips = new Stack<(int ClipDepth, List<ArtNode> Outer, List<ArtMask> Mask)>();
-        foreach (var e in doc.DisplayList(id, frame))
+        var displayList = doc.DisplayList(id, frame);
+
+        // A weapon in a pose without the game's weapon marker: held in the far front paw, as in the game's weapon stab (ESTIMATED).
+        var heldWeapon = !_plain && _grip is { } grip && ov.TryGetValue(WeaponMarker, out var w) && !w.Hide
+                         && !displayList.Any(e => e.Name == WeaponMarker) ? (Grip: grip, Weapon: w) : default((SwfMatrix Grip, Override Weapon)?);
+        foreach (var e in displayList)
         {
             while (clips.Count > 0 && e.Depth > clips.Peek().ClipDepth)
             {
@@ -382,6 +545,7 @@ public sealed class CatArtComposer
             var d = doc;
             var name = e.Name;
             var childOv = ov;
+            var behind = false;
             if (anim is not null && ReferenceEquals(doc, _anis))
             {
                 if (_markers.Contains(cid))
@@ -424,6 +588,17 @@ public sealed class CatArtComposer
 
                 childFrame = o.Frame;
                 extra = o.Extra;
+                if (o.Plain)
+                {
+                    childOv = NoOverrides;
+                }
+
+                behind = o.Behind;
+
+                if (o.Back is { } back && DrawItem(back, o.Frame, m, cx) is { } backHalf)
+                {
+                    backs.Add(backHalf);
+                }
                 if (o.PositionOnly)
                 {
                     m = new SwfMatrix(m.A < 0 ? -1 : 1, 0, 0, 1, m.Tx, m.Ty);
@@ -454,7 +629,12 @@ public sealed class CatArtComposer
 
             if (drawn.Count > 0)
             {
-                children.Add(new ArtGroup(m, drawn));
+                (behind ? backs : children).Add(new ArtGroup(m, drawn));
+            }
+
+            if (name == "arm2" && heldWeapon is { } hw && DrawItem(hw.Weapon.Symbol!, hw.Weapon.Frame, SwfMatrix.Multiply(m, hw.Grip), cx) is { } held)
+            {
+                backs.Add(held);
             }
         }
 
@@ -463,8 +643,19 @@ public sealed class CatArtComposer
             children = CloseClip(clips.Pop(), children);
         }
 
+        if (backs.Count > 0)
+        {
+            children.InsertRange(0, backs);
+        }
+
         return children.Count == 0 ? null : new ArtGroup(SwfMatrix.Identity, children);
     }
+
+    private static readonly Dictionary<string, Override> NoOverrides = new(StringComparer.Ordinal);
+
+    /// <summary>A worn item's clip of swfs/catparts.swf at a frame, placed by <paramref name="m"/>; null when it draws nothing.</summary>
+    private ArtGroup? DrawItem(string symbol, int frame, SwfMatrix m, SwfColorTransform cx) =>
+        _parts.Symbols.TryGetValue(symbol, out var id) && Draw(_parts, id, frame, NoOverrides, 1, cx, null) is { } node ? new ArtGroup(m, [node]) : null;
 
     private static List<ArtNode> CloseClip((int ClipDepth, List<ArtNode> Outer, List<ArtMask> Mask) clip, List<ArtNode> clipped)
     {

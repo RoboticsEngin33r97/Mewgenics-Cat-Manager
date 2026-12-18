@@ -4,7 +4,8 @@
                     xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
                     xmlns:v="clr-namespace:CatManager.WPF.Views"
                     xmlns:an="clr-namespace:CatManager.Analytics;assembly=CatManager.Analytics"
-                    xmlns:ctl="clr-namespace:CatManager.WPF.Controls">
+                    xmlns:ctl="clr-namespace:CatManager.WPF.Controls"
+                    xmlns:p="clr-namespace:CatManager.WPF.Portraits">
 
     <c:StatBrushConverter x:Key="StatBrush" />
     <c:StatusBrushConverter x:Key="StatusBrush" />
@@ -30,6 +31,14 @@
     </DataTemplate>
 
     <!-- Every row of a drop-down list takes a click across its whole width (Controls/DropDownFixes.cs). -->
+    <!-- A label with the game's icon (table headers, field names). -->
+    <DataTemplate DataType="{x:Type p:IconLabel}">
+        <StackPanel Orientation="Horizontal" ToolTip="{Binding ToolTip}">
+            <ctl:GameIcon Icon="{Binding Icon}" Width="16" Height="16" HoverSize="60" Margin="0,0,4,0" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
+        </StackPanel>
+    </DataTemplate>
+
     <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
         <Setter Property="ctl:DropDownFixes.ClickableRow" Value="True" />
     </Style>

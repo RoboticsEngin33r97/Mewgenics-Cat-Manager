@@ -68,7 +68,10 @@ public sealed record PassiveInfo(string Id, string Name, string? Class, bool IsD
         : DescriptionByLevel.TryGetValue(0, out var any) ? any : null;
 }
 
-public sealed record ItemInfo(string Id, string Name, string? Description, string? Slot);
+/// <param name="Slot">Where it is worn (data/items/*.gon <c>kind</c>: head, face, neck, weapon, trinket).</param>
+/// <param name="Frame">Its picture: the 1-based frame of the slot's clips in swfs/catparts.swf (<c>frame</c>); null when not given.</param>
+/// <param name="Rarity">The game's rarity id (common, uncommon, rare, very_rare, ...); null when not given.</param>
+public sealed record ItemInfo(string Id, string Name, string? Description, string? Slot, int? Frame = null, string? Rarity = null);
 
 /// <summary>
 /// Names and descriptions read from the user's own game installation. Every lookup returns null when the

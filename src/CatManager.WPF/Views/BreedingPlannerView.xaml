@@ -197,7 +197,16 @@
                     <TextBlock Text="{Binding TotalSummary}" Style="{StaticResource Muted}" />
                     <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding Stats}">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Stat" Binding="{Binding Stat}" Width="60" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTemplateColumn Header="Stat" Width="70">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="4,0" VerticalAlignment="Center">
+                                            <controls:GameIcon Icon="{Binding Icon}" Width="16" Height="16" HoverSize="60" Margin="0,0,4,0" />
+                                            <TextBlock Text="{Binding Stat}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTemplateColumn Header="Parent A" Width="80">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
@@ -264,8 +273,26 @@
                     <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding Parts}">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Part" Binding="{Binding Part}" Width="90" ElementStyle="{StaticResource Cell}" />
-                            <DataGridTextColumn Header="Parent A" Binding="{Binding A}" Width="140" ElementStyle="{StaticResource Cell}" />
-                            <DataGridTextColumn Header="Parent B" Binding="{Binding B}" Width="140" ElementStyle="{StaticResource Cell}" />
+                            <DataGridTemplateColumn Header="Parent A" Width="190">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="4,2">
+                                            <controls:GameIcon Icon="{Binding IconA}" Width="34" Height="34" HoverSize="160" Margin="0,0,6,0" />
+                                            <TextBlock Text="{Binding A}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="140" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Parent B" Width="190">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="4,2">
+                                            <controls:GameIcon Icon="{Binding IconB}" Width="34" Height="34" HoverSize="160" Margin="0,0,6,0" />
+                                            <TextBlock Text="{Binding B}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="140" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Header="Mutation" Binding="{Binding Mutation}" Width="80" ElementStyle="{StaticResource Num}" />
                             <DataGridTextColumn Header="Defect" Binding="{Binding Defect}" Width="80" ElementStyle="{StaticResource Num}" />
                             <DataGridTextColumn Header="Outcomes (calculated)" Binding="{Binding Outcomes}" Width="2*" ElementStyle="{StaticResource Cell}" />

@@ -119,7 +119,7 @@
                                 <TextBlock Text="Stats" Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="60" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="66" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="1" Text="Base" Style="{StaticResource Muted}" ToolTip="Heritable base stat (what kittens inherit)" />
                                     <TextBlock Grid.Column="2" Text="Level-up" Style="{StaticResource Muted}" ToolTip="Bonus from levelling; not inherited" />
@@ -131,9 +131,13 @@
                                         <DataTemplate DataType="{x:Type vm:StatRow}">
                                             <Grid Margin="0,2">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="60" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="66" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <controls:GameIcon Icon="{Binding Icon}" Width="16" Height="16" HoverSize="60" Margin="0,0,5,0" VerticalAlignment="Center"
+                                                                       Visibility="{Binding Icon, Converter={StaticResource NullToVis}}" />
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding Base}" FontWeight="SemiBold" Foreground="{Binding Base, Converter={StaticResource StatBrush}}" />
                                                 <TextBlock Grid.Column="2" Text="{Binding LevellingText}" />
                                                 <TextBlock Grid.Column="3" Text="{Binding InjuryText}" Foreground="#E06A6A" />
@@ -159,7 +163,10 @@
                     <!-- Column 2: traits -->
                     <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
                         <StackPanel>
-                        <TextBlock Text="Body parts: mutations and defects" Style="{StaticResource SectionHeader}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,6">
+                            <controls:GameIcon Icon="{x:Static p:UiIcons.Mutation}" Width="18" Height="18" HoverSize="70" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Body parts: mutations and defects" Style="{StaticResource SectionHeader}" Margin="0" />
+                        </StackPanel>
                         <TextBlock Text="None" Style="{StaticResource Muted}" Visibility="{Binding Mutations.Count, Converter={x:Static vm:Ui.ZeroToVisibility}}" />
                         <ItemsControl ItemsSource="{Binding Mutations}" ItemTemplate="{StaticResource TraitTemplate}" />
                         <TextBlock Text="Active abilities" Style="{StaticResource SectionHeader}" />
@@ -198,7 +205,10 @@
                         <TextBlock Text="Parents" Style="{StaticResource SectionHeader}" />
                         <TextBlock Text="None recorded" Style="{StaticResource Muted}" Visibility="{Binding Parents.Count, Converter={x:Static vm:Ui.ZeroToVisibility}}" />
                         <ItemsControl ItemsSource="{Binding Parents}" ItemTemplate="{StaticResource LinkTemplate}" />
-                        <TextBlock Text="Children" Style="{StaticResource SectionHeader}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,6">
+                            <controls:GameIcon Icon="{x:Static p:UiIcons.Kitten}" Width="18" Height="18" HoverSize="70" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Children" Style="{StaticResource SectionHeader}" Margin="0" />
+                        </StackPanel>
                         <TextBlock Text="None recorded" Style="{StaticResource Muted}" Visibility="{Binding Children.Count, Converter={x:Static vm:Ui.ZeroToVisibility}}" />
                         <ItemsControl ItemsSource="{Binding Children}" ItemTemplate="{StaticResource LinkTemplate}" />
                         <TextBlock Text="Siblings (shared parent)" Style="{StaticResource SectionHeader}" />
