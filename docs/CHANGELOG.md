@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+### 0.6.0: Class Advisor reasons, cat thumbnails, dead cats (2026-12-18)
+
 Added
 - Dead cats get the game's tombstone (`swfs/interactive_objects.swf` Tombstone) next to their name in the registry,
   Cat Details, Life Cycle, the family tree and the drop-down lists. Their full pictures (Cat Details, Life Cycle,
