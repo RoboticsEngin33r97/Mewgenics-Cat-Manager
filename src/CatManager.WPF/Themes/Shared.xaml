@@ -3,11 +3,13 @@
                     xmlns:c="clr-namespace:CatManager.WPF.Converters"
                     xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
                     xmlns:v="clr-namespace:CatManager.WPF.Views"
-                    xmlns:an="clr-namespace:CatManager.Analytics;assembly=CatManager.Analytics">
+                    xmlns:an="clr-namespace:CatManager.Analytics;assembly=CatManager.Analytics"
+                    xmlns:ctl="clr-namespace:CatManager.WPF.Controls">
 
     <c:StatBrushConverter x:Key="StatBrush" />
     <c:StatusBrushConverter x:Key="StatusBrush" />
     <c:StatusOpacityConverter x:Key="StatusOpacity" />
+    <c:DeadToVisibilityConverter x:Key="DeadToVis" />
     <c:InbreedingBrushConverter x:Key="InbreedingBrush" />
     <c:BoolToVisibilityConverter x:Key="BoolToVis" />
     <c:BoolToVisibilityConverter x:Key="InvBoolToVis" Invert="True" />
@@ -18,6 +20,29 @@
     <Geometry x:Key="CatGlyph">M 4,22 L 6,4 L 14,12 Q 20,10 26,12 L 34,4 L 36,22 Q 36,36 20,36 Q 4,36 4,22 Z</Geometry>
 
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+    <!-- A cat in a drop-down list: a small picture of its face and its label. Items need Id (CatId) and Label. -->
+    <DataTemplate x:Key="CatChoiceTemplate">
+        <StackPanel Orientation="Horizontal">
+            <ctl:CatThumbnail Cat="{Binding Id}" Margin="0,0,8,0" />
+            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Drop-down list of cats: pictures, type-to-search on the label, and only the visible rows are drawn. -->
+    <Style x:Key="CatComboBox" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+        <Setter Property="ItemTemplate" Value="{StaticResource CatChoiceTemplate}" />
+        <Setter Property="TextSearch.TextPath" Value="Label" />
+        <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 
     <Style x:Key="SectionHeader" TargetType="TextBlock">
         <Setter Property="FontSize" Value="15" />

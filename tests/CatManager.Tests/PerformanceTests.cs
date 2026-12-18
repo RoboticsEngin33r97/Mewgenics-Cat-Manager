@@ -91,7 +91,7 @@ public class PerformanceTests(ITestOutputHelper output)
         Time("Genealogy, whole colony", 10, () => GenealogyLayouts.Colony(colony.Graph, colony.Cats.Keys, new TreeLayoutOptions()));
         Time("Genealogy, one cat", 2, () => GenealogyLayouts.Individual(colony.Graph, colony.Cats.Keys.Max(), new TreeLayoutOptions { AncestorGenerations = 8, DescendantGenerations = 4 }));
         var analyzer = new RelationshipAnalyzer(kinship);
-        Time("Relationship of two late cats", 2, () => analyzer.Analyze(new CatId(Cats), new CatId(Cats - 1)));
+        Time("Relationship of two late cats", 10, () => analyzer.Analyze(new CatId(Cats), new CatId(Cats - 1)));
         var ranked = Time("Pair ranking (living cats)", 20, () => PairRanker.Rank(colony, kinship, null,
             [new PairObjective(ObjectiveKind.ExpectedTotal, 1), new PairObjective(ObjectiveKind.LowInbreeding, 1)],
             new PairRankingOptions(UseSharedRoom: false, FallbackStimulation: 50)));

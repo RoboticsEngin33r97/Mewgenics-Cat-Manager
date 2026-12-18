@@ -14,7 +14,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CatManager.WPF.ViewModels;
 
-public sealed record PhotoCatChoice(CatId Id, string Label);
+public sealed record PhotoCatChoice(CatId Id, string Label)
+{
+    public override string ToString() => Label;
+}
 
 public sealed record FaceChoice(CatFace Face, string Name);
 

@@ -57,7 +57,8 @@ public sealed record ParentCard(
     IReadOnlyList<TraitChip> DisorderChips,
     CatAppearance Appearance,
     CatAppearance? LiveAppearance,
-    string? IdleAnimation);
+    string? IdleAnimation,
+    bool Dead = false);
 
 /// <summary>
 /// Breeding Planner: pick two cats and a room Stimulation, see what a kitten can inherit and with which chance,
@@ -604,7 +605,8 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
             [.. g.Disorders.Select(d => new TraitChip(d.Name, Portraits.TraitIcons.Passive(catalog, d.Id, d.Level), IsNegative: true))],
             CatManager.WPF.Portraits.CatColours.Of(r),
             c.Whereabouts.Status is CatStatus.Dead ? null : CatManager.WPF.Portraits.CatColours.Of(r),
-            catalog.Classes.FirstOrDefault(k => k.Id == r.Collar)?.IdleAnimation);
+            catalog.Classes.FirstOrDefault(k => k.Id == r.Collar)?.IdleAnimation,
+            c.Whereabouts.Status is CatStatus.Dead);
     }
 
     private static string Describe(PartVersion v) => v.Kind switch

@@ -390,7 +390,7 @@ public sealed partial class RegistryViewModel : ObservableObject
                 return;
             }
 
-            row.Portrait = await _portraits.GetAsync(CatManager.WPF.Portraits.CatColours.Of(row.Overview.Record), wholeBody: false);
+            row.Portrait = await _portraits.GetAsync(row.Overview, wholeBody: false);
         }
     }
 

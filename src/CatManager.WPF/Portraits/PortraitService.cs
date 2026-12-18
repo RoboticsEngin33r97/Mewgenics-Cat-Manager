@@ -14,7 +14,7 @@ namespace CatManager.WPF.Portraits;
 public sealed partial class PortraitService(SettingsService settings, ILogger<PortraitService> logger)
 {
     private readonly ArtDrawingBuilder _builder = new();
-    private readonly ConcurrentDictionary<(CatLook, bool, CatFace), ImageSource?> _cache = new();
+    private readonly ConcurrentDictionary<(CatLook, bool, CatFace, bool), ImageSource?> _cache = new();
     private Task<CatArtComposer?>? _loading;
     private string? _loadedPath;
 
@@ -23,11 +23,17 @@ public sealed partial class PortraitService(SettingsService settings, ILogger<Po
 
     /// <param name="wholeBody">True: the whole cat in the family tree pose; false: the head only.</param>
     /// <param name="face">Closed eyes or an open mouth (for blinking and meowing pictures).</param>
-    public async Task<ImageSource?> GetAsync(CatAppearance appearance, bool wholeBody, CatFace face = CatFace.Normal)
+    /// <param name="dead">A dead cat: the whole cat lies in the game's "play dead" pose, a head has its eyes closed.</param>
+    public async Task<ImageSource?> GetAsync(CatAppearance appearance, bool wholeBody, CatFace face = CatFace.Normal, bool dead = false)
     {
         ArgumentNullException.ThrowIfNull(appearance);
         var look = CatLook.From(appearance);
-        if (_cache.TryGetValue((look, wholeBody, face), out var cached))
+        if (dead && !wholeBody)
+        {
+            face = CatFace.EyesClosed;
+        }
+
+        if (_cache.TryGetValue((look, wholeBody, face, dead), out var cached))
         {
             return cached;
         }
@@ -38,16 +44,35 @@ public sealed partial class PortraitService(SettingsService settings, ILogger<Po
             return null;
         }
 
-        var image = await Task.Run(() => Render(composer, look, wholeBody, face)).ConfigureAwait(false);
-        _cache[(look, wholeBody, face)] = image;
+        var image = await Task.Run(() => Render(composer, look, wholeBody, face, dead)).ConfigureAwait(false);
+        _cache[(look, wholeBody, face, dead)] = image;
         return image;
     }
 
-    private DrawingImage? Render(CatArtComposer composer, CatLook look, bool wholeBody, CatFace face)
+    /// <summary>A cat's picture with its colours (class colours when on), dead or alive as the save says.</summary>
+    public Task<ImageSource?> GetAsync(CatManager.Core.Colony.CatOverview cat, bool wholeBody)
+    {
+        ArgumentNullException.ThrowIfNull(cat);
+        return GetAsync(CatColours.Of(cat.Record), wholeBody, CatFace.Normal, IsDead(cat));
+    }
+
+    /// <summary>True for a cat the save records as dead.</summary>
+    public static bool IsDead(CatManager.Core.Colony.CatOverview cat) =>
+        cat.Whereabouts.Status == CatManager.Core.Models.CatStatus.Dead;
+
+    /// <summary>The game's "play dead" animation; its last frame is the cat lying still.</summary>
+    public const string DeadPose = "deadF";
+
+    private static CatPicture? Dead(CatArtComposer composer, CatLook look) =>
+        composer.Animation(DeadPose) is { Frames: > 0 } a ? composer.Pose(look, DeadPose, a.Frames - 1) : null;
+
+    private DrawingImage? Render(CatArtComposer composer, CatLook look, bool wholeBody, CatFace face, bool dead)
     {
         try
         {
-            var picture = wholeBody ? composer.Body(look) ?? composer.Face(look, face) : composer.Face(look, face);
+            var picture = wholeBody
+                ? (dead ? Dead(composer, look) : null) ?? composer.Body(look) ?? composer.Face(look, face)
+                : composer.Face(look, face);
             if (picture is null)
             {
                 return null;

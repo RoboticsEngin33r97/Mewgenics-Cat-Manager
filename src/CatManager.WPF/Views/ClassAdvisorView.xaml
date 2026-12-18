@@ -9,7 +9,7 @@
     <DockPanel Margin="16,8,16,16">
         <TextBlock DockPanel.Dock="Top" Text="Class Advisor" Style="{StaticResource PageTitle}" />
         <TextBlock DockPanel.Dock="Top" Margin="0,6,0,10" Style="{StaticResource Muted}" MaxWidth="1000" HorizontalAlignment="Left"
-                   Text="Choose a class to see the three living cats that fit it best and the pairs most likely to have a kitten that fits it. Fit is the weighted mean of the stats the class is built around, with weights from the game's class data. The weights are an estimate, and you can change them." />
+                   Text="Pick a collarless cat to see which class suits it, or choose a class to see the three collarless cats that fit it best and the pairs most likely to have a kitten that fits it. Fit is the weighted mean of the stats the class is built around, with weights from the game's class data. The weights are an estimate, and you can change them." />
         <TextBlock DockPanel.Dock="Top" Text="{Binding Unavailable}" Foreground="#E8A33D" TextWrapping="Wrap" Margin="0,0,0,8"
                    Visibility="{Binding Unavailable, Converter={StaticResource NullToVis}}" />
 
@@ -46,20 +46,66 @@
                 </ItemsControl>
                 <Button Content="Reset to game-data weights" Command="{Binding ResetWeightsCommand}" Margin="0,8,0,0" HorizontalAlignment="Left" />
                 <TextBlock Text="{Binding ClassSource}" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0" />
-                <CheckBox Content="Include cats on an adventure" IsChecked="{Binding IncludeAdventurers}" Margin="0,10,0,0" />
-                <CheckBox Content="Leave out cats with disorders" IsChecked="{Binding SkipCatsWithDisorders}" />
+                <CheckBox Content="Leave out cats with disorders" IsChecked="{Binding SkipCatsWithDisorders}" Margin="0,10,0,0" />
             </StackPanel>
         </Border>
 
         <ScrollViewer VerticalScrollBarVisibility="Auto" PreviewMouseWheel="OnWheel">
             <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                <!-- Best class for one cat, to the right of the best three cats -->
+                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="12,0,0,12" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="Which class suits a cat?" Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock Text="Collarless cat in the house" Style="{StaticResource FilterLabel}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ComboBox ItemsSource="{Binding FitCats}" SelectedItem="{Binding FitCat}" Width="240" HorizontalAlignment="Left" Style="{StaticResource CatComboBox}"
+                                      AutomationProperties.Name="Cat to find a class for"
+                                      ToolTip="Only collarless cats in the house can be given a class" />
+                        </DockPanel>
+                        <DataGrid x:Name="FitGrid" ItemsSource="{Binding FitRows}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                                  GridLinesVisibility="None" SelectionMode="Single" MaxHeight="520" MouseDoubleClick="OnFitDoubleClick">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="40" />
+                                <DataGridTemplateColumn Header="Class" Width="Auto" MinWidth="210">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <controls:ClassSwatch Class="{Binding ClassId}" Margin="0,0,8,0" />
+                                                <TextBlock Text="{Binding ClassName}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Score" Binding="{Binding Score}" Width="Auto" />
+                                <DataGridTextColumn Header="Base score" Binding="{Binding BaseScore}" Width="Auto" />
+                                <DataGridTextColumn Header="Compared with your cats of that class" Binding="{Binding Versus}" Width="Auto" MaxWidth="260">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="Stats that count" Binding="{Binding Explanation}" Width="*" MinWidth="200">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="{Binding FitSummary}" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" MaxWidth="940" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Border>
+
                 <!-- Best three cats -->
+                <StackPanel Grid.Column="0" Width="300">
                 <TextBlock Text="Best three cats" Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
                 <ItemsControl ItemsSource="{Binding BestCats}">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Style="{StaticResource Card}" Width="300" Margin="0,0,12,12" VerticalAlignment="Top">
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12" VerticalAlignment="Top">
                                 <DockPanel>
                                     <Grid DockPanel.Dock="Left" Width="64" Height="64" Margin="0,0,12,0" VerticalAlignment="Top">
                                         <TextBlock Text="&#xE77B;" FontFamily="{StaticResource IconFont}" FontSize="36" Opacity="0.4" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -85,7 +131,9 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="{Binding CatsSummary}" Style="{StaticResource Muted}" TextWrapping="Wrap" MaxWidth="940" HorizontalAlignment="Left" />
+                <TextBlock Text="{Binding CatsSummary}" Style="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12" />
+                </StackPanel>
+                </Grid>
 
                 <!-- Best pairs -->
                 <TextBlock Text="Pairs most likely to have a suitable kitten" Style="{StaticResource SectionHeader}" Margin="0,18,0,6" />
@@ -112,27 +160,80 @@
                 </WrapPanel>
                 <TextBlock Text="{Binding ThresholdNote}" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
                 <TextBlock Text="{Binding PairsSummary}" Style="{StaticResource Muted}" TextWrapping="Wrap" MaxWidth="940" HorizontalAlignment="Left" Margin="0,0,0,6" />
-                <DataGrid x:Name="PairGrid" ItemsSource="{Binding BestPairs}" SelectedItem="{Binding SelectedPair}" AutoGenerateColumns="False" IsReadOnly="True"
-                          HeadersVisibility="Column" GridLinesVisibility="None" SelectionMode="Single" MouseDoubleClick="OnPairDoubleClick" MaxHeight="420">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="40" />
-                        <DataGridTextColumn Header="Pair" Binding="{Binding Pair}" Width="200" />
-                        <DataGridTextColumn Header="Suitable kitten" Binding="{Binding Chance}" Width="Auto" />
-                        <DataGridTextColumn Header="Reaches score" Binding="{Binding StatChance}" Width="Auto" />
-                        <DataGridTextColumn Header="Expected" Binding="{Binding Expected}" Width="Auto" />
-                        <DataGridTextColumn Header="Possible" Binding="{Binding Range}" Width="Auto" />
-                        <DataGridTextColumn Header="Disorder" Binding="{Binding Disorder}" Width="Auto" />
-                        <DataGridTextColumn Header="Inbreeding" Binding="{Binding Inbreeding}" Width="Auto" />
-                        <DataGridTextColumn Header="Stimulation" Binding="{Binding Stimulation}" Width="*" MinWidth="140" />
-                    </DataGrid.Columns>
-                </DataGrid>
+                <TabControl>
+                    <TabItem Header="Best pairs">
+                        <DataGrid x:Name="PairGrid" ItemsSource="{Binding BestPairs}" SelectedItem="{Binding SelectedPair}" AutoGenerateColumns="False" IsReadOnly="True"
+                                  HeadersVisibility="Column" GridLinesVisibility="None" SelectionMode="Single" MouseDoubleClick="OnPairDoubleClick" MaxHeight="420">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="40" />
+                                <DataGridTextColumn Header="Pair" Binding="{Binding Pair}" Width="Auto" MinWidth="200" />
+                                <DataGridTextColumn Header="Suitable kitten" Binding="{Binding Chance}" Width="Auto" />
+                                <DataGridTextColumn Header="What makes it good" Binding="{Binding Why}" Width="Auto" MinWidth="220" />
+                                <DataGridTextColumn Header="Reaches score" Binding="{Binding StatChance}" Width="Auto" />
+                                <DataGridTextColumn Header="Expected" Binding="{Binding Expected}" Width="Auto" />
+                                <DataGridTextColumn Header="Possible" Binding="{Binding Range}" Width="Auto" />
+                                <DataGridTextColumn Header="Disorder" Binding="{Binding Disorder}" Width="Auto" />
+                                <DataGridTextColumn Header="Inbreeding" Binding="{Binding Inbreeding}" Width="Auto" />
+                                <DataGridTextColumn Header="Stimulation" Binding="{Binding Stimulation}" Width="*" MinWidth="140" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </TabItem>
+                    <TabItem Header="Worst pairs">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,6"
+                                       Text="The pairs least likely to have a suitable kitten, worst first, and what holds them back." />
+                            <DataGrid x:Name="WorstGrid" ItemsSource="{Binding WorstPairs}" SelectedItem="{Binding SelectedPair}" AutoGenerateColumns="False" IsReadOnly="True"
+                                      HeadersVisibility="Column" GridLinesVisibility="None" SelectionMode="Single" MouseDoubleClick="OnPairDoubleClick" MaxHeight="420">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="40" />
+                                    <DataGridTextColumn Header="Pair" Binding="{Binding Pair}" Width="Auto" MinWidth="200" />
+                                    <DataGridTextColumn Header="Suitable kitten" Binding="{Binding Chance}" Width="Auto" />
+                                    <DataGridTextColumn Header="What holds it back" Binding="{Binding Why}" Width="Auto" MinWidth="220" />
+                                    <DataGridTextColumn Header="Reaches score" Binding="{Binding StatChance}" Width="Auto" />
+                                    <DataGridTextColumn Header="Expected" Binding="{Binding Expected}" Width="Auto" />
+                                    <DataGridTextColumn Header="Possible" Binding="{Binding Range}" Width="Auto" />
+                                    <DataGridTextColumn Header="Disorder" Binding="{Binding Disorder}" Width="Auto" />
+                                    <DataGridTextColumn Header="Inbreeding" Binding="{Binding Inbreeding}" Width="Auto" />
+                                    <DataGridTextColumn Header="Stimulation" Binding="{Binding Stimulation}" Width="*" MinWidth="140" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </TabItem>
+                </TabControl>
                 <Border Style="{StaticResource Card}" Margin="0,10,0,0" Visibility="{Binding SelectedPair, Converter={StaticResource NullToVis}}">
                     <StackPanel>
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Open in Breeding Planner" Command="{Binding OpenInPlannerCommand}" CommandParameter="{Binding SelectedPair}" />
-                            <TextBlock Text="{Binding SelectedPair.Pair}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap">
+                                <Run Text="{Binding SelectedPair.Pair, Mode=OneWay}" /><Run Text=": why it is a good or a bad pair" FontWeight="Normal" />
+                            </TextBlock>
                         </DockPanel>
-                        <TextBlock Text="{Binding SelectedPair.Explanation}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <ItemsControl ItemsSource="{Binding SelectedPair.Reasons}" Margin="0,8,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <TextBlock x:Name="Mark" DockPanel.Dock="Left" Width="22" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="0,2,0,0"
+                                                   Text="&#xE73E;" Foreground="#4CC26A" AutomationProperties.Name="Good" />
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Mixed">
+                                            <Setter TargetName="Mark" Property="Text" Value="&#xE9CE;" />
+                                            <Setter TargetName="Mark" Property="Foreground" Value="#E09A3E" />
+                                            <Setter TargetName="Mark" Property="AutomationProperties.Name" Value="Depends on luck" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="Bad">
+                                            <Setter TargetName="Mark" Property="Text" Value="&#xE711;" />
+                                            <Setter TargetName="Mark" Property="Foreground" Value="#E05555" />
+                                            <Setter TargetName="Mark" Property="AutomationProperties.Name" Value="Bad" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding SelectedPair.Explanation}" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
+                        <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="Green helps, amber depends on luck, red holds the pair back. A stat counts as high when it reaches the kitten class score you entered; that rule is this app's reading of the numbers, not a game rule." />
                     </StackPanel>
                 </Border>
                 <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" MaxWidth="940" HorizontalAlignment="Left" Margin="0,10,0,0"

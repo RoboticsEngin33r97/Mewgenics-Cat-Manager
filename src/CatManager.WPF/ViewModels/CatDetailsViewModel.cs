@@ -307,14 +307,14 @@ public sealed partial class CatDetailsViewModel : ObservableObject
         LiveAppearance = cat.Whereabouts.Status is CatStatus.Dead ? null : CatManager.WPF.Portraits.CatColours.Of(r);
         NextQuote();
         LoadMetadata(catId);
-        _ = LoadPictureAsync(catId, CatManager.WPF.Portraits.CatColours.Of(r));
+        _ = LoadPictureAsync(catId, cat);
     }
 
-    private async Task LoadPictureAsync(CatId id, CatAppearance appearance)
+    private async Task LoadPictureAsync(CatId id, CatOverview cat)
     {
         Picture = null;
         PictureStatus = "Drawing…";
-        var image = await _portraits.GetAsync(appearance, wholeBody: true);
+        var image = await _portraits.GetAsync(cat, wholeBody: true);
         if (CurrentId != id)
         {
             return;

@@ -84,3 +84,21 @@ public class CollarAndSexIconTests
         Assert.Null(library.Draw(GameIconKind.Symbol, "NoSuchSymbol"));
     }
 }
+
+public class DeadCatArtTests
+{
+    [GameInstalledFact]
+    public void The_game_has_a_tombstone_and_a_play_dead_pose()
+    {
+        var gpak = GpakArchive.Open(GameInstall.Package!);
+        var library = GameIconLibrary.Load(gpak);
+        Assert.True(library.Has(GameIconKind.WorldObject, GameIconLibrary.Tombstone));
+        Assert.Null(library.Draw(GameIconKind.WorldObject, "NoSuchObject"));
+
+        var composer = CatArtComposer.Load(gpak);
+        var dead = composer.Animation("deadF");
+        Assert.True(dead is { Frames: > 0 }, "deadF");
+        var look = CatLook.From(ColonyTests.Cat(1).Appearance);
+        Assert.NotNull(composer.Pose(look, "deadF", dead!.Frames - 1));
+    }
+}

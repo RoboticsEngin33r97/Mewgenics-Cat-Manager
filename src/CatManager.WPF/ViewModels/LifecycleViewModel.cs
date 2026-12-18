@@ -10,9 +10,10 @@ using CommunityToolkit.Mvvm.Input;
 namespace CatManager.WPF.ViewModels;
 
 /// <summary>A cat in the life cycle list.</summary>
-public sealed partial class LifeCatChoice(CatId id, string name, string summary) : ObservableObject
+public sealed partial class LifeCatChoice(CatId id, string name, string summary, CatStatus status = CatStatus.Unknown) : ObservableObject
 {
     public CatId Id { get; } = id;
+    public CatStatus Status { get; } = status;
     public string Name { get; } = name;
     public string Summary { get; } = summary;
 
@@ -125,7 +126,7 @@ public sealed partial class LifecycleViewModel : ObservableObject
         var colony = _colony.Colony;
         Today = colony?.Snapshot.CurrentDay;
         Lifelines = colony is null ? [] : Lifecycle.Lifelines(colony);
-        _all = [.. Lifelines.Select(l => new LifeCatChoice(l.Cat, l.Name, ChoiceSummary(colony!, l)))];
+        _all = [.. Lifelines.Select(l => new LifeCatChoice(l.Cat, l.Name, ChoiceSummary(colony!, l), l.Status))];
         ColonySummary = colony is null ? "" : ColonyText(Lifelines, Today);
         Filter();
         var keep = SelectedId;
@@ -155,7 +156,7 @@ public sealed partial class LifecycleViewModel : ObservableObject
         {
             if (colony.Cats.TryGetValue(c.Id, out var cat))
             {
-                c.Portrait = await _portraits.GetAsync(CatColours.Of(cat.Record), wholeBody: false);
+                c.Portrait = await _portraits.GetAsync(cat, wholeBody: false);
             }
         }
     }
@@ -187,7 +188,7 @@ public sealed partial class LifecycleViewModel : ObservableObject
             Events.Add(new LifeEventRow(e.Kind, e.Day is { } d ? $"Day {d}" : "", e.Title, e.Detail, Glyph(e.Kind), cats, i == life.Events.Count - 1));
         }
 
-        Picture = await _portraits.GetAsync(Appearance, wholeBody: true);
+        Picture = await _portraits.GetAsync(cat, wholeBody: true);
         foreach (var link in links)
         {
             if (generation != _generation)
@@ -197,7 +198,7 @@ public sealed partial class LifecycleViewModel : ObservableObject
 
             if (colony.Cats.TryGetValue(link.Id, out var other))
             {
-                link.Portrait = await _portraits.GetAsync(CatColours.Of(other.Record), wholeBody: false);
+                link.Portrait = await _portraits.GetAsync(other, wholeBody: false);
             }
         }
     }

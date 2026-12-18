@@ -35,7 +35,7 @@
 
                         <StackPanel Visibility="{Binding IsPortrait, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
                             <TextBlock Text="Cat" Style="{StaticResource FilterLabel}" />
-                            <ComboBox ItemsSource="{Binding AllCats}" SelectedItem="{Binding PortraitCat}" DisplayMemberPath="Label" IsEditable="True"
+                            <ComboBox ItemsSource="{Binding AllCats}" SelectedItem="{Binding PortraitCat}" Style="{StaticResource CatComboBox}" IsEditable="True"
                                       IsTextSearchEnabled="True" TextSearch.TextPath="Label" AutomationProperties.Name="Cat for the portrait" />
                         </StackPanel>
 

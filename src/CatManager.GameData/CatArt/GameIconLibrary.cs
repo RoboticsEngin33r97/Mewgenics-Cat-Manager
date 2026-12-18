@@ -19,6 +19,9 @@ public enum GameIconKind
 
     /// <summary>A named symbol of swfs/ui.swf drawn as it is (e.g. FontIcon_male, the game's sex icons).</summary>
     Symbol,
+
+    /// <summary>A named object of swfs/interactive_objects.swf at its first frame (e.g. Tombstone, the game's grave).</summary>
+    WorldObject,
 }
 
 /// <summary>The frame the game draws around an icon in its menus (swfs/ui.swf AbilityChooser).</summary>
@@ -47,17 +50,21 @@ public sealed class GameIconLibrary
     public const string PassiveClip = "PassiveIcon";
     public const string StatusClip = "StatusIcon";
     public const string CollarClip = "ClassCollar";
+    public const string ObjectsFile = "swfs/interactive_objects.swf";
+    public const string Tombstone = "Tombstone";
 
     private readonly SwfDocument? _icons;
     private readonly SwfDocument? _ui;
+    private readonly SwfDocument? _objects;
     private readonly Dictionary<string, int> _ability = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _passive = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _status = new(StringComparer.OrdinalIgnoreCase);
 
-    public GameIconLibrary(SwfDocument? abilityIcons, SwfDocument? ui, GonObject? keywordTooltips)
+    public GameIconLibrary(SwfDocument? abilityIcons, SwfDocument? ui, GonObject? keywordTooltips, SwfDocument? objects = null)
     {
         _icons = abilityIcons;
         _ui = ui;
+        _objects = objects;
         Labels(abilityIcons, AbilityClip, _ability);
         Labels(abilityIcons, PassiveClip, _passive);
         foreach (var (key, value) in keywordTooltips?.Entries ?? [])
@@ -74,17 +81,22 @@ public sealed class GameIconLibrary
         ArgumentNullException.ThrowIfNull(gpak);
         SwfDocument? Swf(string name) => gpak.Contains(name) ? SwfDocument.Load(gpak.Read(name)) : null;
         var keywords = gpak.Contains("data/keyword_tooltips.gon") ? GonParser.Parse(gpak.ReadText("data/keyword_tooltips.gon")) : null;
-        return new GameIconLibrary(Swf("swfs/ability_icons.swf"), Swf("swfs/ui.swf"), keywords);
+        return new GameIconLibrary(Swf("swfs/ability_icons.swf"), Swf("swfs/ui.swf"), keywords, Swf(ObjectsFile));
     }
 
     /// <summary>True when the named icon exists in the game's files.</summary>
     public bool Has(GameIconKind kind, string name) =>
-        kind is GameIconKind.Collar or GameIconKind.Symbol ? Draw(kind, name) is not null : Frame(kind, name) is not null;
+        kind is GameIconKind.Collar or GameIconKind.Symbol or GameIconKind.WorldObject ? Draw(kind, name) is not null : Frame(kind, name) is not null;
 
     /// <summary>The icon drawn from the game's art; null when the game has no icon by that name.</summary>
     public ArtNode? Draw(GameIconKind kind, string name)
     {
         ArgumentNullException.ThrowIfNull(name);
+        if (kind == GameIconKind.WorldObject)
+        {
+            return _objects is not null && _objects.Symbols.TryGetValue(name, out var oid) ? CatArtComposer.DrawSymbol(_objects, oid, 0) : null;
+        }
+
         if (kind == GameIconKind.Symbol)
         {
             return _ui is not null && _ui.Symbols.TryGetValue(name, out var sid) ? CatArtComposer.DrawSymbol(_ui, sid, 0) : null;

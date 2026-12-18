@@ -31,6 +31,10 @@ public sealed class AnimatedCat : FrameworkElement
     public static readonly DependencyProperty StillAppearanceProperty = DependencyProperty.Register(
         nameof(StillAppearance), typeof(CatAppearance), typeof(AnimatedCat), new PropertyMetadata(null, (d, _) => ((AnimatedCat)d).Reset()));
 
+    /// <summary>A dead cat: the still picture lies in the game's "play dead" pose.</summary>
+    public static readonly DependencyProperty DeadProperty = DependencyProperty.Register(
+        nameof(Dead), typeof(bool), typeof(AnimatedCat), new PropertyMetadata(false, (d, _) => ((AnimatedCat)d).Reset()));
+
     public static readonly DependencyProperty SoundProperty = DependencyProperty.Register(
         nameof(Sound), typeof(bool), typeof(AnimatedCat), new PropertyMetadata(true, (d, e) => ((AnimatedCat)d)._behaviour?.Sounds = (bool)e.NewValue));
 
@@ -59,6 +63,12 @@ public sealed class AnimatedCat : FrameworkElement
     {
         get => (CatAppearance?)GetValue(StillAppearanceProperty);
         set => SetValue(StillAppearanceProperty, value);
+    }
+
+    public bool Dead
+    {
+        get => (bool)GetValue(DeadProperty);
+        set => SetValue(DeadProperty, value);
     }
 
     public AnimatedCat()
@@ -127,7 +137,7 @@ public sealed class AnimatedCat : FrameworkElement
 
     private async Task LoadStillAsync(PortraitService portraits, CatAppearance appearance, int generation)
     {
-        var image = await portraits.GetAsync(appearance, wholeBody: true);
+        var image = await portraits.GetAsync(appearance, wholeBody: true, CatManager.GameData.CatArt.CatFace.Normal, Dead);
         if (generation == _generation)
         {
             _still = image;

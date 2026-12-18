@@ -52,7 +52,7 @@
             <Border Style="{StaticResource Card}" Margin="0,0,10,10">
                 <DockPanel>
                 <controls:AnimatedCat DockPanel.Dock="Left" Width="150" Height="150" Margin="0,0,14,0" VerticalAlignment="Top" Sound="False"
-                                      Appearance="{Binding LiveAppearance}" StillAppearance="{Binding Appearance}" IdleAnimation="{Binding IdleAnimation}"
+                                      Appearance="{Binding LiveAppearance}" StillAppearance="{Binding Appearance}" Dead="{Binding Dead}" IdleAnimation="{Binding IdleAnimation}"
                                       ToolTip="Animated from the game's art in your installation. Click to pet." />
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -108,13 +108,13 @@
             <WrapPanel Margin="0,10,0,0">
                 <StackPanel Margin="0,0,10,0">
                     <TextBlock Text="Parent A" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
-                    <ComboBox Width="300" ItemsSource="{Binding Choices}" SelectedItem="{Binding ParentA}" IsEditable="True" IsTextSearchEnabled="True" />
+                    <ComboBox Width="300" ItemsSource="{Binding Choices}" SelectedItem="{Binding ParentA}" IsEditable="True" IsTextSearchEnabled="True" Style="{StaticResource CatComboBox}" />
                 </StackPanel>
                 <Button Content="&#xE8AB;" FontFamily="{StaticResource IconFont}" ToolTip="Swap parents" Command="{Binding SwapCommand}"
                         VerticalAlignment="Bottom" Margin="0,0,10,0" />
                 <StackPanel Margin="0,0,16,0">
                     <TextBlock Text="Parent B" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
-                    <ComboBox Width="300" ItemsSource="{Binding Choices}" SelectedItem="{Binding ParentB}" IsEditable="True" IsTextSearchEnabled="True" />
+                    <ComboBox Width="300" ItemsSource="{Binding Choices}" SelectedItem="{Binding ParentB}" IsEditable="True" IsTextSearchEnabled="True" Style="{StaticResource CatComboBox}" />
                 </StackPanel>
                 <StackPanel Margin="0,0,16,0">
                     <TextBlock Text="Breeding room" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />

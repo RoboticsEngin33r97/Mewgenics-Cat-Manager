@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
              xmlns:controls="clr-namespace:CatManager.WPF.Controls"
+             xmlns:p="clr-namespace:CatManager.WPF.Portraits"
              x:Name="Root"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:LifecycleViewModel}">
     <Grid Margin="16,4,16,16">
@@ -35,6 +36,8 @@
                     <DataTemplate DataType="{x:Type vm:LifeCatChoice}">
                         <StackPanel Orientation="Horizontal" Margin="0,2">
                             <Image Source="{Binding Portrait}" Width="30" Height="30" Margin="0,0,8,0" />
+                            <controls:GameIcon Icon="{x:Static p:TraitIcons.Tombstone}" Width="16" Height="18" Margin="0,0,6,0" VerticalAlignment="Center"
+                                               Visibility="{Binding Status, Converter={StaticResource DeadToVis}}" ToolTip="Dead" />
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                                 <TextBlock Text="{Binding Summary}" Style="{StaticResource Muted}" FontSize="11" />

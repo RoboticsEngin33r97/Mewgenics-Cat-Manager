@@ -137,11 +137,75 @@ public sealed record ClassTarget(ClassProfile Profile, double Threshold, bool Re
 
 public sealed record ClassPair(RankedPair Pair, KittenClassOutlook Outlook);
 
-public sealed record ClassPairResult(IReadOnlyList<ClassPair> Pairs, int Evaluated, int SkippedNoStimulation, int SkippedSameSex, bool Cancelled);
+/// <param name="Pairs">The best pairs, best first.</param>
+public sealed record ClassPairResult(IReadOnlyList<ClassPair> Pairs, int Evaluated, int SkippedNoStimulation, int SkippedSameSex, bool Cancelled)
+{
+    /// <summary>The worst pairs, worst first; none of them is also among the best <see cref="Pairs"/>.</summary>
+    public IReadOnlyList<ClassPair> Worst { get; init; } = [];
+}
+
+/// <summary>Whether a reason makes a pair better, worse, or depends on luck.</summary>
+public enum ReasonKind
+{
+    Good,
+    Mixed,
+    Bad,
+}
+
+/// <summary>One reason a pair is good or bad for a class: a few words for a table (Brief), and a sentence that explains it.</summary>
+public sealed record PairReason(ReasonKind Kind, string Brief, string Text);
 
 /// <summary>Finds the cats that fit a class best, and the pairs most likely to have a kitten that does.</summary>
+/// <summary>How well one cat fits one class, and how it compares with the living cats that already wear that collar.</summary>
+/// <param name="Holders">Living cats that have this class now.</param>
+/// <param name="Beaten">How many of them have a lower class score than this cat.</param>
+public sealed record ClassFit(ClassInfo Class, ClassProfile Profile, ClassCandidate Candidate, int Holders, int Beaten)
+{
+    public string Explain() => Candidate.Explain(Profile);
+}
+
 public static class ClassAdvisor
 {
+    /// <summary>
+    /// Whether a class can be chosen for the cat now: only a collarless cat in the house. A cat that already has a class,
+    /// is on an adventure or is retired cannot take a new one. Every living cat can still breed, so all of them stay
+    /// possible parents in <see cref="BestPairs"/>.
+    /// </summary>
+    public static bool CanTakeClass(CatOverview cat)
+    {
+        ArgumentNullException.ThrowIfNull(cat);
+        return cat.Whereabouts.Status == CatStatus.InHouse
+            && !cat.Record.Flags.HasFlag(CatStatusBits.Retired)
+            && IsCollarless(cat.Record.Collar);
+    }
+
+    /// <summary>No class: the game stores "Colorless" (shown as Collarless); empty or "None" are treated the same.</summary>
+    public static bool IsCollarless(string? collar) =>
+        string.IsNullOrEmpty(collar) || collar.Equals("Colorless", StringComparison.OrdinalIgnoreCase) || collar.Equals("None", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Every class for one cat, best fit first, with the game-data weights of each class. The class score is a weighted
+    /// mean of stats in every class, so the scores of different classes can be compared: the best class is the one whose
+    /// main stats are this cat's strongest. "Colorless" (no class) is not a class to choose.
+    /// </summary>
+    public static IReadOnlyList<ClassFit> ClassesFor(CatOverview cat, IEnumerable<ClassInfo> classes, IEnumerable<CatOverview> colony)
+    {
+        ArgumentNullException.ThrowIfNull(cat);
+        ArgumentNullException.ThrowIfNull(classes);
+        ArgumentNullException.ThrowIfNull(colony);
+        var living = colony.Where(c => c.Id != cat.Id && ColonyStatistics.IsLiving(c)).ToList();
+        return [.. classes.Where(c => !IsCollarless(c.Id))
+            .Select(c =>
+            {
+                var profile = ClassProfile.FromGameData(c);
+                var me = RankCats([cat], profile)[0];
+                var holders = RankCats(living.Where(o => string.Equals(o.Record.Collar, c.Id, StringComparison.OrdinalIgnoreCase)), profile);
+                return new ClassFit(c, profile, me, holders.Count, holders.Count(h => h.Score < me.Score - 1e-9));
+            })
+            .Where(f => f.Profile.TotalWeight > 0)
+            .OrderByDescending(f => f.Candidate.Score).ThenByDescending(f => f.Candidate.BaseScore).ThenBy(f => f.Class.Advanced).ThenBy(f => f.Class.Name, StringComparer.Ordinal)];
+    }
+
     /// <summary>All given cats, best first by <see cref="ClassCandidate.Score"/> (ties: base score, then id).</summary>
     public static IReadOnlyList<ClassCandidate> RankCats(IEnumerable<CatOverview> cats, ClassProfile profile)
     {
@@ -177,13 +241,15 @@ public static class ClassAdvisor
         ArgumentNullException.ThrowIfNull(options);
         var r = PairRanker.Rank(colony, kinship, rooms, [new PairObjective(ObjectiveKind.ClassSuitable, 1, Class: target)],
             options with { Keep = int.MaxValue }, progress, cancellation);
-        var pairs = r.Pairs.Select(p => new ClassPair(p, target.Outlook(p.Prediction)))
+        var all = r.Pairs.Select(p => new ClassPair(p, target.Outlook(p.Prediction)))
             .OrderByDescending(p => p.Outlook.ChanceSuitable)
             .ThenByDescending(p => p.Outlook.Expected)
             .ThenBy(p => p.Pair.Prediction.Conditions.Inbreeding)
             .ThenBy(p => p.Pair.A.Id).ThenBy(p => p.Pair.B.Id)
-            .Take(options.Keep)
             .ToList();
-        return new ClassPairResult(pairs, r.Evaluated, r.SkippedNoStimulation, r.SkippedSameSex, r.Cancelled);
+        var keep = Math.Max(0, options.Keep);
+        var pairs = all.Take(keep).ToList();
+        var worst = all.Skip(pairs.Count).Reverse().Take(keep).ToList();
+        return new ClassPairResult(pairs, r.Evaluated, r.SkippedNoStimulation, r.SkippedSameSex, r.Cancelled) { Worst = worst };
     }
 }

@@ -17,9 +17,17 @@ public partial class ClassAdvisorView : UserControl
         }
     }
 
+    private void OnFitDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is ClassAdvisorViewModel vm && FitGrid.SelectedItem is ClassFitRow row)
+        {
+            vm.PickClassCommand.Execute(row);
+        }
+    }
+
     private void OnPairDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (DataContext is ClassAdvisorViewModel vm && PairGrid.SelectedItem is ClassPairRow row)
+        if (DataContext is ClassAdvisorViewModel vm && sender is DataGrid { SelectedItem: ClassPairRow row })
         {
             vm.OpenInPlannerCommand.Execute(row);
         }

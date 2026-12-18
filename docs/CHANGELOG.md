@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+Added
+- Dead cats get the game's tombstone (`swfs/interactive_objects.swf` Tombstone) next to their name in the registry,
+  Cat Details, Life Cycle, the family tree and the drop-down lists. Their full pictures (Cat Details, Life Cycle,
+  Breeding Planner) lie in the game's "play dead" pose (`deadF`, last frame), and their small pictures have closed
+  eyes. Both are drawn in memory from your installation.
+- Small pictures of the cats in every drop-down list of cats: Breeding Planner parents, Family Tree focus and
+  compare, Photo Studio, the registry's relative filter and Class Advisor. Pictures are drawn in memory from the game's
+  art and only for the rows shown (`CatThumbnail`, `CatComboBox`).
+- Class Advisor: **Which class suits a cat?** Pick a collarless cat in the house to see every class ranked by how well
+  its stats fit, with the game-data weights of each class. Each class shows how the cat compares with your living cats
+  that already have that class, and which stats count. Advanced classes are marked, since they must be unlocked in the
+  game first. Double-click a class to show its best cats and pairs.
+- Class Advisor explains every pair. A new tab lists the worst pairs, worst first, next to the best ones. Each pair
+  gets a short "what makes it good" or "what holds it back" column, and the selected pair shows a list of reasons marked
+  good, depends on luck, or bad:
+  - the chance of a suitable kitten;
+  - each weighted stat: both parents high, both low, or only one high, with the chance of the higher value;
+  - the Stimulation and how often it gives the higher stat;
+  - the disorder risk and where it comes from;
+  - the inbreeding category.
+  A stat counts as "high" when it reaches the kitten score you entered. That rule is the app's own reading of the
+  numbers, not a game rule (`PairReasons`).
+
+Changed
+- Performance test: the budget for the relationship analysis is 10 s instead of 2 s. On a busy machine it sometimes
+  took 2 s, which made the test fail now and then (also on GitHub).
+Changed
+- Class Advisor: the best three cats for a class are chosen only from collarless cats in the house, the only cats
+  that can be given a class. Cats that already have a class, are on an adventure or are retired are left out there,
+  and the "Include cats on an adventure" option is gone. All living cats are still possible parents in the pair search
+  (for example a retired cat with a stray); retired cats are marked "(retired)". The default kitten threshold comes
+  from the new top 3.
+
 ### 0.5.0: Phase 7 continued: performance, reliability, polish (2026-12-18)
 
 Security

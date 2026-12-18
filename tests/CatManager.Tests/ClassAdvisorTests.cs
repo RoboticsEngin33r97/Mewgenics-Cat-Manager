@@ -4,6 +4,7 @@ using CatManager.Breeding.Inheritance;
 using CatManager.Core.Colony;
 using CatManager.Core.GameData;
 using CatManager.Core.Models;
+using CatManager.Core.Save;
 using CatManager.GameData;
 
 namespace CatManager.Tests;
@@ -185,5 +186,104 @@ public sealed class ClassAdvisorTests
         var r = ClassAdvisor.BestPairs(colony, kin, null, target, new PairRankingOptions(LivingOnly: false));
         Assert.Empty(r.Pairs);
         Assert.True(r.SkippedNoStimulation > 0);
+    }
+
+    [Fact]
+    public void Only_collarless_cats_in_the_house_can_take_a_class_but_all_living_cats_are_parents()
+    {
+        const ulong Owned = (ulong)CatStatusBits.Owned;
+        var records = new[]
+        {
+            ColonyTests.Cat(1, b => { b.Sex = 0; b.Collar = "Hunter"; b.Flags = Owned | (ulong)CatStatusBits.Retired; }),
+            ColonyTests.Cat(2, b => { b.Sex = 1; b.Collar = "Colorless"; b.Flags = Owned; }),
+            ColonyTests.Cat(3, b => { b.Sex = 1; b.Collar = "Tank"; b.Flags = Owned; }),
+            ColonyTests.Cat(4, b => { b.Sex = 1; b.Collar = "Colorless"; b.Flags = Owned | (ulong)CatStatusBits.OnAdventure; }),
+        };
+        var pedigree = records.Select(r => new PedigreeEntry(r.Id, null, null, 0)).ToList();
+        var house = records.Take(3).Select(r => new HouseAssignment(r.Id, "Floor1_Large", 0, 0, 0));
+        var snapshot = ColonyTests.Snapshot(records, pedigree, house);
+        var colony = ColonyModel.Build(snapshot, new EmptyGameCatalog("test"));
+        var kin = new KinshipCalculator(snapshot.Pedigree);
+
+        Assert.Equal([2], colony.Cats.Values.Where(ClassAdvisor.CanTakeClass).Select(c => c.Id.Value));
+        Assert.Equal(CatStatus.OnAdventure, colony.Cats[new CatId(4)].Whereabouts.Status);
+
+        var target = new ClassTarget(Only(StatKind.Strength), 0, RequireNoDisorder: false);
+        var r = ClassAdvisor.BestPairs(colony, kin, null, target, new PairRankingOptions(FallbackStimulation: 50, LivingOnly: true, CompatibleSexOnly: true, Keep: 5));
+        // The retired Hunter (1) pairs with every living female: the collarless one, the Tank and the adventurer.
+        Assert.Equal(3, r.Pairs.Count);
+        Assert.All(r.Pairs, p => Assert.Contains(new CatId(1), new[] { p.Pair.A.Id, p.Pair.B.Id }));
+    }
+
+    [Fact]
+    public void Best_and_worst_pairs_come_with_reasons()
+    {
+        const ulong Owned = (ulong)CatStatusBits.Owned;
+        int[] Str(int v) => [v, 3, 3, 3, 3, 3, 3];
+        var records = new[]
+        {
+            ColonyTests.Cat(1, b => { b.Sex = 0; b.Flags = Owned; b.Heritable = Str(7); }),
+            ColonyTests.Cat(2, b => { b.Sex = 1; b.Flags = Owned; b.Heritable = Str(7); }),
+            ColonyTests.Cat(3, b => { b.Sex = 1; b.Flags = Owned; b.Heritable = Str(3); }),
+            ColonyTests.Cat(4, b => { b.Sex = 0; b.Flags = Owned; b.Heritable = Str(3); }),
+        };
+        var pedigree = records.Select(r => new PedigreeEntry(r.Id, null, null, 0)).ToList();
+        var house = records.Select(r => new HouseAssignment(r.Id, "Floor1_Large", 0, 0, 0));
+        var snapshot = ColonyTests.Snapshot(records, pedigree, house);
+        var colony = ColonyModel.Build(snapshot, new EmptyGameCatalog("test"));
+        var target = new ClassTarget(Only(StatKind.Strength), 7, RequireNoDisorder: false);
+
+        var r = ClassAdvisor.BestPairs(colony, new KinshipCalculator(snapshot.Pedigree), null, target,
+            new PairRankingOptions(FallbackStimulation: 50, LivingOnly: true, CompatibleSexOnly: true, Keep: 2));
+
+        Assert.Equal(2, r.Pairs.Count);
+        var best = r.Pairs[0];
+        Assert.Equal([1, 2], new[] { best.Pair.A.Id.Value, best.Pair.B.Id.Value }.Order());
+        var good = PairReasons.Of(best, target);
+        Assert.Equal(ReasonKind.Good, good[0].Kind);
+        Assert.Contains(good, x => x.Kind == ReasonKind.Good && x.Brief == "STR 7 sure");
+        Assert.Contains(good, x => x.Brief == "unrelated");
+
+        // 4 pairs, 2 best: the worst list holds the other 2, starting with the two STR 3 cats.
+        Assert.Equal(2, r.Worst.Count);
+        Assert.Empty(r.Worst.Intersect(r.Pairs));
+        var worst = r.Worst[0];
+        Assert.Equal([3, 4], new[] { worst.Pair.A.Id.Value, worst.Pair.B.Id.Value }.Order());
+        var bad = PairReasons.Of(worst, target);
+        Assert.Equal((ReasonKind.Bad, "cannot reach 7"), (bad[0].Kind, bad[0].Brief));
+        Assert.Contains(bad, x => x.Kind == ReasonKind.Bad && x.Brief == "STR only 3");
+        Assert.StartsWith("STR only 3", PairReasons.Summary(bad, ReasonKind.Bad), StringComparison.Ordinal);
+
+        // A pair where only one parent is strong depends on luck.
+        var mixed = PairReasons.Of(r.Worst[1], target);
+        Assert.Contains(mixed, x => x.Kind == ReasonKind.Mixed && x.Brief.StartsWith("STR 7:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_cat_gets_the_classes_ranked_by_how_well_its_stats_fit()
+    {
+        const ulong Owned = (ulong)CatStatusBits.Owned;
+        var strong = new ClassInfo("Fighter", "Fighter", new Dictionary<StatKind, int> { [StatKind.Strength] = 2 }, [StatKind.Strength], false);
+        var smart = new ClassInfo("Mage", "Mage", new Dictionary<StatKind, int> { [StatKind.Intelligence] = 2 }, [StatKind.Intelligence], false);
+        var none = new ClassInfo("Colorless", "Collarless", new Dictionary<StatKind, int>(), [], false);
+        var records = new[]
+        {
+            // The cat to place: INT 7, STR 3.
+            ColonyTests.Cat(1, b => { b.Sex = 0; b.Flags = Owned; b.Collar = "Colorless"; b.Heritable = [3, 3, 3, 7, 3, 3, 3]; }),
+            // Two living Mages, one weaker and one stronger; a dead Mage does not count.
+            ColonyTests.Cat(2, b => { b.Sex = 1; b.Flags = Owned; b.Collar = "Mage"; b.Heritable = [3, 3, 3, 5, 3, 3, 3]; }),
+            ColonyTests.Cat(3, b => { b.Sex = 1; b.Flags = Owned; b.Collar = "Mage"; b.Heritable = [3, 3, 3, 9, 3, 3, 3]; }),
+            ColonyTests.Cat(4, b => { b.Sex = 1; b.Flags = Owned | (ulong)CatStatusBits.Dead; b.Collar = "Mage"; b.Heritable = [3, 3, 3, 1, 3, 3, 3]; }),
+        };
+        var pedigree = records.Select(r => new PedigreeEntry(r.Id, null, null, 0)).ToList();
+        var house = records.Take(3).Select(r => new HouseAssignment(r.Id, "Floor1_Large", 0, 0, 0));
+        var colony = ColonyModel.Build(ColonyTests.Snapshot(records, pedigree, house), new EmptyGameCatalog("test"));
+
+        var fits = ClassAdvisor.ClassesFor(colony.Cats[new CatId(1)], [strong, none, smart], colony.Cats.Values);
+
+        Assert.Equal(["Mage", "Fighter"], fits.Select(f => f.Class.Id)); // Collarless is not offered
+        Assert.Equal(7, fits[0].Candidate.Score, 12);
+        Assert.Equal((2, 1), (fits[0].Holders, fits[0].Beaten));
+        Assert.Equal((0, 0), (fits[1].Holders, fits[1].Beaten));
     }
 }

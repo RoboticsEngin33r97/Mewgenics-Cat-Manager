@@ -137,6 +137,9 @@ public static class TraitIcons
     public static IconRef Collar(CatManager.Core.GameData.IGameCatalog? catalog, string classId) =>
         new(GameIconKind.Collar, classId, Title: (catalog?.ClassName(classId) ?? classId) + " collar");
 
+    /// <summary>The game's grave (interactive_objects.swf Tombstone), shown next to a dead cat.</summary>
+    public static IconRef Tombstone { get; } = new(GameIconKind.WorldObject, GameIconLibrary.Tombstone, Title: "Dead");
+
     /// <summary>The game's own sex icon (ui.swf FontIcon_male, FontIcon_female, FontIcon_neutral).</summary>
     public static IconRef Sex(CatManager.Core.Models.Sex sex) => sex switch
     {

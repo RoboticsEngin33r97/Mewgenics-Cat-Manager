@@ -18,6 +18,7 @@ on your PC: no accounts, no cloud services, no telemetry and no network calls.
 - **Dashboard**: cats at home, on adventures, dead and departed, generations, highest inbreeding, disorders.
 - **Cat Registry**: a sortable, filterable table of every cat with its stats, class, status, mutations, abilities and
   inbreeding. Saved filter presets and configurable columns.
+  Dead cats carry the game's tombstone and lie in its "play dead" pose.
 - **Cat Details**: everything the save knows about a cat: base and current stats, abilities, passives, disorders,
   mutations, injuries, equipment, parents, children, siblings and relationships. You can add private notes, tags and
   favourites, which are stored by the app and never in the save.
@@ -37,8 +38,9 @@ on your PC: no accounts, no cloud services, no telemetry and no network calls.
   checks the calculated chances.
 - **Pair Ranking**: every eligible pair, ranked by weighted objectives you set, such as maximising Constitution,
   keeping a mutation or avoiding inbreeding. Each score is explained.
-- **Class Advisor**: pick a class to see the three cats best suited to it, and the pairs most likely to produce a
-  suitable kitten.
+- **Class Advisor**: pick a collarless cat to see which class suits it best, or pick a class to see the three collarless cats in the house best suited to it (only they can
+  be given a class), and the pairs of living cats, retired ones included, most likely to produce a suitable kitten.
+  The best and the worst pairs each come with reasons: which stats, Stimulation, disorders and inbreeding help or hurt.
 - **Genetic Analysis** and **Colony Statistics**: diversity, mutation and disorder distributions, generations and
   history, with charts and filters.
 - **Life Cycle**: follow a cat from birth (or its arrival as a stray) through its litters, class, expeditions and

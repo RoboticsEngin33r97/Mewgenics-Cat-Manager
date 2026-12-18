@@ -39,9 +39,18 @@ public sealed partial class ClassCatRow(int rank, CatId id, string name, string 
     [ObservableProperty] public partial System.Windows.Media.ImageSource? Portrait { get; set; }
 }
 
+/// <summary>A cat that a class can be chosen for (collarless, in the house).</summary>
+public sealed record ClassCatChoice(CatId Id, string Label)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>How well the chosen cat fits one class.</summary>
+public sealed record ClassFitRow(int Rank, string ClassId, string ClassName, string Score, string BaseScore, string Versus, string Explanation);
+
 /// <summary>A pair and its chance of a kitten suitable for the class.</summary>
 public sealed record ClassPairRow(int Rank, CatId A, CatId B, string Pair, string Chance, string StatChance, string Expected, string Range,
-    string Disorder, string Inbreeding, string Stimulation, string Explanation);
+    string Disorder, string Inbreeding, string Stimulation, string Explanation, string Why, IReadOnlyList<PairReason> Reasons, bool IsWorst);
 
 /// <summary>
 /// Class Advisor: pick a collar class; the page lists the three cats that fit it best and the pairs most likely to have
@@ -75,10 +84,76 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
     public ObservableCollection<StatWeightRow> Weights { get; } = [];
     public ObservableCollection<ClassCatRow> BestCats { get; } = [];
     public ObservableCollection<ClassPairRow> BestPairs { get; } = [];
+    public ObservableCollection<ClassPairRow> WorstPairs { get; } = [];
+    public ObservableCollection<ClassCatChoice> FitCats { get; } = [];
+    public ObservableCollection<ClassFitRow> FitRows { get; } = [];
+
+    /// <summary>The collarless cat whose best class is shown.</summary>
+    [ObservableProperty] public partial ClassCatChoice? FitCat { get; set; }
+    [ObservableProperty] public partial string FitSummary { get; private set; } = "";
+
+    partial void OnFitCatChanged(ClassCatChoice? value) => ComputeFit();
+
+    /// <summary>Shows the clicked class in the rest of the page (best cats and pairs).</summary>
+    [RelayCommand]
+    private void PickClass(ClassFitRow? row)
+    {
+        if (row is not null && Classes.FirstOrDefault(c => c.Id == row.ClassId) is { } c)
+        {
+            SelectedClass = c;
+        }
+    }
+
+    private void LoadFitCats(ColonyModel colony)
+    {
+        var keep = FitCat?.Id;
+        FitCats.Clear();
+        foreach (var c in colony.Cats.Values.Where(ClassAdvisor.CanTakeClass).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            FitCats.Add(new ClassCatChoice(c.Id, $"{c.Name} {Formatting.SexGlyph(c.Record.Sex)}"));
+        }
+
+        FitCat = FitCats.FirstOrDefault(c => c.Id == keep) ?? FitCats.FirstOrDefault();
+        ComputeFit();
+    }
+
+    private void ComputeFit()
+    {
+        FitRows.Clear();
+        if (_colony.Colony is not { } colony)
+        {
+            FitSummary = "";
+            return;
+        }
+
+        if (FitCat is null || !colony.Cats.TryGetValue(FitCat.Id, out var cat))
+        {
+            FitSummary = FitCats.Count == 0
+                ? "No collarless cats in the house: a class can only be chosen for a collarless cat in the house."
+                : "";
+            return;
+        }
+
+        var rank = 0;
+        foreach (var f in ClassAdvisor.ClassesFor(cat, colony.Catalog.Classes, colony.Cats.Values))
+        {
+            var versus = f.Holders == 0 ? "none of your living cats has this class"
+                : f.Holders == 1 ? (f.Beaten == 1 ? $"better than your only living {f.Class.Name}" : $"not better than your only living {f.Class.Name}")
+                : f.Beaten == f.Holders ? $"better than all {f.Holders} of your living {f.Class.Name}s"
+                : f.Beaten == 0 ? $"below all {f.Holders} of your living {f.Class.Name}s"
+                : $"better than {f.Beaten} of your {f.Holders} living {f.Class.Name}s";
+            FitRows.Add(new ClassFitRow(++rank, f.Class.Id, f.Class.Name + (f.Class.Advanced ? " (advanced)" : ""),
+                f.Candidate.Score.ToString("0.00", CultureInfo.InvariantCulture), f.Candidate.BaseScore.ToString("0.00", CultureInfo.InvariantCulture),
+                versus, f.Explain()));
+        }
+
+        FitSummary = FitRows.Count == 0 ? "No class data: set the game folder in Settings."
+            : $"Best fit for {cat.Name}: {FitRows[0].ClassName}. Each class uses the weights from the game's class data (the sliders on the left change only the class shown below). "
+              + "The score is the weighted mean of the cat's stats with its mutations, so the scores of different classes can be compared. Advanced classes must be unlocked in the game first; the save does not tell this app which are. Double-click a class to see the best cats and pairs for it below.";
+    }
 
     [ObservableProperty] public partial ClassInfo? SelectedClass { get; set; }
     [ObservableProperty] public partial string ClassSource { get; private set; } = "";
-    [ObservableProperty] public partial bool IncludeAdventurers { get; set; } = true;
     [ObservableProperty] public partial bool SkipCatsWithDisorders { get; set; }
     [ObservableProperty] public partial string CatsSummary { get; private set; } = "";
     [ObservableProperty] public partial string ThresholdText { get; set; } = "";
@@ -124,7 +199,6 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
         }
     }
 
-    partial void OnIncludeAdventurersChanged(bool value) => Recompute(resetThreshold: true);
     partial void OnSkipCatsWithDisordersChanged(bool value) => Recompute(resetThreshold: true);
     partial void OnThresholdTextChanged(string value) => MarkPairsStale();
     partial void OnRequireNoDisorderChanged(bool value) => MarkPairsStale();
@@ -135,6 +209,8 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
         if (!IsSearching && BestPairs.Count > 0)
         {
             BestPairs.Clear();
+            WorstPairs.Clear();
+            SelectedPair = null;
             PairsSummary = "Settings changed: press Find pairs.";
         }
     }
@@ -179,6 +255,9 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
         Classes.Clear();
         BestCats.Clear();
         BestPairs.Clear();
+        WorstPairs.Clear();
+        FitCats.Clear();
+        FitRows.Clear();
         if (_colony.Colony is not { } colony)
         {
             Unavailable = "Open a save first.";
@@ -189,6 +268,8 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
         {
             Classes.Add(c);
         }
+
+        LoadFitCats(colony);
 
         Unavailable = Classes.Count == 0
             ? "The class data comes from the game installation (data/classes). Set the game folder in Settings to use this page."
@@ -203,7 +284,7 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
             return [];
         }
 
-        return [.. colony.Cats.Values.Where(c => c.Whereabouts.Status == CatStatus.InHouse || (IncludeAdventurers && ColonyStatistics.IsLiving(c)))
+        return [.. colony.Cats.Values.Where(ClassAdvisor.CanTakeClass)
             .Where(c => !SkipCatsWithDisorders || c.Disorders.Count == 0)];
     }
 
@@ -232,8 +313,8 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
         }
 
         CatsSummary = cats.Count == 0
-            ? "No cats match."
-            : $"Compared {cats.Count} living cats. The class score is the weighted mean of the cat's stats including the stat changes of its mutations; base score = base stats only, which is what a kitten inherits. The collar's own stat changes are the same for every cat and are left out.";
+            ? "No collarless cats in the house. A class can only be chosen for a collarless cat in the house; the pairs below can still give you one."
+            : $"Compared {cats.Count} collarless {(cats.Count == 1 ? "cat" : "cats")} in the house: only they can be given a class. Cats with a class, on an adventure or retired are left out here, but can still be parents below. The class score is the weighted mean of the cat's stats including the stat changes of its mutations; base score = base stats only, which is what a kitten inherits. The collar's own stat changes are the same for every cat and are left out.";
 
         if (resetThreshold && ClassAdvisor.DefaultThreshold(_ranked) is { } t)
         {
@@ -249,7 +330,7 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
         try
         {
             row.LiveAppearance = cat.Whereabouts.Status == CatManager.Core.Models.CatStatus.Dead ? null : CatManager.WPF.Portraits.CatColours.Of(cat.Record);
-            row.Portrait = await _portraits.GetAsync(CatManager.WPF.Portraits.CatColours.Of(cat.Record), wholeBody: false);
+            row.Portrait = await _portraits.GetAsync(cat, wholeBody: false);
         }
         catch (InvalidOperationException)
         {
@@ -261,6 +342,7 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
     private async Task SearchPairsAsync(CancellationToken ct = default)
     {
         BestPairs.Clear();
+        WorstPairs.Clear();
         if (_colony.Colony is not { } colony || _colony.Kinship is not { } kin || Profile is not { } profile)
         {
             PairsSummary = "";
@@ -298,16 +380,13 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
             var rank = 0;
             foreach (var p in result.Pairs)
             {
-                var o = p.Outlook;
-                var pair = p.Pair;
-                BestPairs.Add(new ClassPairRow(++rank, pair.A.Id, pair.B.Id,
-                    $"{pair.A.Name} {Formatting.SexGlyph(pair.A.Record.Sex)} × {pair.B.Name} {Formatting.SexGlyph(pair.B.Record.Sex)}",
-                    Formatting.Percent(o.ChanceSuitable), Formatting.Percent(o.ChanceAtLeast),
-                    o.Expected.ToString("0.00", CultureInfo.InvariantCulture),
-                    string.Create(CultureInfo.InvariantCulture, $"{o.Min:0.00}–{o.Max:0.00}"),
-                    Formatting.Percent(o.DisorderChance), Formatting.Percent(pair.Prediction.Conditions.Inbreeding),
-                    $"{pair.Stimulation} ({pair.StimulationSource})",
-                    Explain(pair, o, target)));
+                BestPairs.Add(Row(++rank, p, target, worst: false));
+            }
+
+            rank = 0;
+            foreach (var p in result.Worst)
+            {
+                WorstPairs.Add(Row(++rank, p, target, worst: true));
             }
 
             SelectedPair = BestPairs.FirstOrDefault();
@@ -323,7 +402,7 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
             }
 
             PairsSummary = (result.Cancelled ? "Cancelled. " : "")
-                + $"{result.Evaluated:N0} pairs of living cats evaluated; showing the best {result.Pairs.Count}."
+                + $"{result.Evaluated:N0} pairs of living cats evaluated; showing the best {result.Pairs.Count}" + (result.Worst.Count > 0 ? $" and the worst {result.Worst.Count}." : ".")
                 + (skipped.Count > 0 ? " Skipped: " + string.Join("; ", skipped) + "." : "")
                 + (result.Pairs.Count > 0 && result.Pairs[0].Outlook.ChanceSuitable == 0 ? " No pair can reach the threshold: lower it, or change the weights." : "");
         }
@@ -332,6 +411,27 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
             IsSearching = false;
         }
     }
+
+    private static ClassPairRow Row(int rank, ClassPair p, ClassTarget target, bool worst)
+    {
+        var o = p.Outlook;
+        var pair = p.Pair;
+        var reasons = PairReasons.Of(p, target);
+        return new ClassPairRow(rank, pair.A.Id, pair.B.Id,
+            $"{Parent(pair.A)} × {Parent(pair.B)}",
+            Formatting.Percent(o.ChanceSuitable), Formatting.Percent(o.ChanceAtLeast),
+            o.Expected.ToString("0.00", CultureInfo.InvariantCulture),
+            string.Create(CultureInfo.InvariantCulture, $"{o.Min:0.00}–{o.Max:0.00}"),
+            Formatting.Percent(o.DisorderChance), Formatting.Percent(pair.Prediction.Conditions.Inbreeding),
+            $"{pair.Stimulation} ({pair.StimulationSource})",
+            Explain(pair, o, target),
+            PairReasons.Summary(reasons, worst ? ReasonKind.Bad : ReasonKind.Good),
+            reasons, worst);
+    }
+
+    /// <summary>Name and sex, marked when the cat is retired.</summary>
+    private static string Parent(CatOverview cat) =>
+        $"{cat.Name} {Formatting.SexGlyph(cat.Record.Sex)}" + (cat.Record.Flags.HasFlag(CatStatusBits.Retired) ? " (retired)" : "");
 
     private static string Explain(Analytics.RankedPair pair, KittenClassOutlook o, ClassTarget target)
     {

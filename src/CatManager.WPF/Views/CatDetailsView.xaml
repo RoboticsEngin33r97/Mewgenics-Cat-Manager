@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
              xmlns:controls="clr-namespace:CatManager.WPF.Controls"
+             xmlns:p="clr-namespace:CatManager.WPF.Portraits"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:CatDetailsViewModel}">
     <UserControl.Resources>
         <DataTemplate x:Key="TraitTemplate" DataType="{x:Type vm:TraitRow}">
@@ -85,6 +86,8 @@
                         <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" />
                         <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                             <controls:GameIcon Icon="{Binding SexIcon}" Fallback="{Binding SexGlyph}" Width="26" Height="26" HoverSize="90" Margin="0,0,4,0" VerticalAlignment="Center" />
+                            <controls:GameIcon Icon="{x:Static p:TraitIcons.Tombstone}" Width="24" Height="28" HoverSize="90" Margin="0,0,4,0" VerticalAlignment="Center"
+                                               Visibility="{Binding StatusKind, Converter={StaticResource DeadToVis}}" ToolTip="Dead" />
                             <controls:ClassSwatch Class="{Binding CollarClass}" Width="34" Height="34" Margin="2,0,6,0" />
                             <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" />
                         </StackPanel>
