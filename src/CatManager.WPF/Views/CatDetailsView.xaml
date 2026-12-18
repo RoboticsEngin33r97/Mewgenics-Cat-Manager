@@ -57,6 +57,12 @@
                             <controls:AnimatedCat Fallback="{Binding Picture}" Appearance="{Binding LiveAppearance}" IdleAnimation="{Binding IdleAnimation}" />
                         </Grid>
                     </Border>
+                    <Button DockPanel.Dock="Right" Command="{Binding ShowLifeCommand}" VerticalAlignment="Top" Margin="8,0,0,0" ToolTip="Follow this cat's life from birth to now or its end (Ctrl+L)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE823;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="Life cycle" />
+                        </StackPanel>
+                    </Button>
                     <Button DockPanel.Dock="Right" Command="{Binding TakePhotoCommand}" VerticalAlignment="Top" Margin="8,0,0,0" ToolTip="Take a portrait of this cat in the Photo Studio">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE722;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0" />

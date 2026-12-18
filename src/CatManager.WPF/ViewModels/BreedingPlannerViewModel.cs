@@ -602,8 +602,8 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
             [.. g.Actives.Select(a => new TraitChip(a.Name + (a.IsCollarless ? " (Collarless)" : ""), Portraits.TraitIcons.Ability(catalog, a.Id)))],
             [.. g.Passives.Select(p => new TraitChip(p.Name + (p.Level >= 2 ? "+" : ""), Portraits.TraitIcons.Passive(catalog, p.Id, p.Level)))],
             [.. g.Disorders.Select(d => new TraitChip(d.Name, Portraits.TraitIcons.Passive(catalog, d.Id, d.Level), IsNegative: true))],
-            r.Appearance,
-            c.Whereabouts.Status is CatStatus.Dead ? null : r.Appearance,
+            CatManager.WPF.Portraits.CatColours.Of(r),
+            c.Whereabouts.Status is CatStatus.Dead ? null : CatManager.WPF.Portraits.CatColours.Of(r),
             catalog.Classes.FirstOrDefault(k => k.Id == r.Collar)?.IdleAnimation);
     }
 

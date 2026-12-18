@@ -59,6 +59,9 @@ public sealed record AppSettings
 
     /// <summary>Animate the cats (idle animations, blinking).</summary>
     public bool AnimateCats { get; init; } = true;
+
+    /// <summary>Draw cats in their class's colours instead of their own fur colours.</summary>
+    public bool ClassColours { get; init; }
 }
 
 /// <summary>Loads and saves <see cref="AppSettings"/>. A broken file is kept aside and defaults are used.</summary>

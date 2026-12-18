@@ -332,7 +332,7 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
         var pose = cat.Whereabouts.Status == CatStatus.Dead
             ? Poses.FirstOrDefault(p => p.Label == "deadF")
             : IsGroup ? PoseForAll : Poses.FirstOrDefault(p => p.Label == PhotoPoses.ClassStance);
-        return new PhotoSubject(cat.Record.Id, cat.Record.Name, cat.Record.Appearance, idle)
+        return new PhotoSubject(cat.Record.Id, cat.Record.Name, CatManager.WPF.Portraits.CatColours.Of(cat.Record), idle)
         {
             Pose = pose ?? Poses.FirstOrDefault(),
             Face = Faces[0],

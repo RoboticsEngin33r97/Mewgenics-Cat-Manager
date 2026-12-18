@@ -1,0 +1,72 @@
+# Builds and tests on every push. A tag vX.Y.Z also publishes a GitHub release with the installer and the
+# self-contained single-file exe (neither needs .NET installed). Game files are never part of the build.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build MewgenicsCatManager.slnx -c Release
+
+      - name: Test
+        run: dotnet test MewgenicsCatManager.slnx -c Release --no-build
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content src/CatManager.WPF/CatManager.WPF.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME.TrimStart('v')
+            if ($tag -ne $v) { throw "Tag v$tag does not match the project version $v" }
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Publish single-file exe
+        run: >
+          dotnet publish src/CatManager.WPF/CatManager.WPF.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -p:DebugType=none -o artifacts/publish
+
+      - name: Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /DAppVersion=${{ steps.version.outputs.version }} installer/MewgenicsCatManager.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          Copy-Item artifacts/publish/MewgenicsCatManager.exe "artifacts/MewgenicsCatManager-${{ steps.version.outputs.version }}-win-x64.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MewgenicsCatManager-${{ steps.version.outputs.version }}
+          path: artifacts/*.exe
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.exe
+          generate_release_notes: true
+          body: |
+            **Download** `MewgenicsCatManager-Setup-${{ steps.version.outputs.version }}.exe` and run it, or take the single
+            `MewgenicsCatManager-${{ steps.version.outputs.version }}-win-x64.exe` and start it directly. Neither needs .NET.
+            Windows 10 (1809) or newer, 64-bit. Mewgenics must be installed for cat pictures, icons and sounds.
+            The files are not code-signed, so Windows SmartScreen may warn: choose "More info" → "Run anyway".

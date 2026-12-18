@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### 0.4.0: Life Cycle, class colours, app icon and installer (2026-12-18)
+
+Added
+- **Life Cycle** page (Ctrl+L, and a button in Cat Details): a cat's life from birth or its arrival as a stray,
+  through its litters (dated by the kittens' birthdays, with the partner and kittens), class, expeditions and
+  injuries, to today or its end (death day and cause, or who it was given to). Facts the save keeps without a date are
+  marked undated; nothing is dated by guess. Below it, the colony's lifelines: one bar per cat from birthday to its
+  last day, litters as dots, and a dotted stub where the save does not date the end. `Lifecycle`, `LifelinesChart`.
+- **Class colours** button in the top bar: cats drawn in their class's palette row (classes.gon graphics.palette)
+  instead of their own; saved in the settings. A class with several palettes (the Jester) gets one chosen by the cat's
+  id (ESTIMATED: the game's own pick is not in its data).
+- A random cat from the colony in the top-left corner, blinking; click it for another.
+- An original app icon in the style of the game's cats (drawn by `tools/IconGen`; no game art).
+
+Phase 7
+- Self-contained single-file exe and an Inno Setup installer (per-user, no administrator rights, Start menu entry,
+  optional desktop shortcut). Neither needs .NET installed. Checked locally: the published exe starts, loads a save and
+  uses only its built-in runtime.
+- GitHub Actions workflow: builds and tests every push in Release; a version tag publishes the installer and the exe as
+  a GitHub release. See docs/RELEASING.md.
+- Version 0.4.0.
+
 ### Hover previews, class collars and the game's sex icons (2026-12-17)
 
 Added

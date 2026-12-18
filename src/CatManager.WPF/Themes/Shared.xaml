@@ -74,6 +74,7 @@
     <DataTemplate DataType="{x:Type vm:CatDetailsViewModel}"><v:CatDetailsView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:PhotoStudioViewModel}"><v:PhotoStudioView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:LifecycleViewModel}"><v:LifecycleView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:FamilyTreeViewModel}"><v:FamilyTreeView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:GeneticAnalysisViewModel}"><v:GeneticAnalysisView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:BreedingPlannerViewModel}"><v:BreedingPlannerView /></DataTemplate>

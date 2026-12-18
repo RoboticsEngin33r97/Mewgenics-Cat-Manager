@@ -248,8 +248,8 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
     {
         try
         {
-            row.LiveAppearance = cat.Whereabouts.Status == CatManager.Core.Models.CatStatus.Dead ? null : cat.Record.Appearance;
-            row.Portrait = await _portraits.GetAsync(cat.Record.Appearance, wholeBody: false);
+            row.LiveAppearance = cat.Whereabouts.Status == CatManager.Core.Models.CatStatus.Dead ? null : CatManager.WPF.Portraits.CatColours.Of(cat.Record);
+            row.Portrait = await _portraits.GetAsync(CatManager.WPF.Portraits.CatColours.Of(cat.Record), wholeBody: false);
         }
         catch (InvalidOperationException)
         {

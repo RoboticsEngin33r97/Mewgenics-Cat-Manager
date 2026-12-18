@@ -37,6 +37,7 @@ public partial class App
         services.AddSingleton<Portraits.GameIconService>();
         services.AddSingleton<Portraits.CatPhotoService>();
         services.AddSingleton<PhotoStudioViewModel>();
+        services.AddSingleton<LifecycleViewModel>();
         services.AddSingleton<ColonyService>();
         services.AddSingleton<DialogService>();
         services.AddSingleton<SaveWatcher>();

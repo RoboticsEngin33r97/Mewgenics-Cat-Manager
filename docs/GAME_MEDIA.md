@@ -164,3 +164,10 @@ combat rig's idle body. That fit is ESTIMATED.
 Collars are the frames of `ClassCollar` in ui.swf, labelled by class id. The sex icons are the symbols
 `FontIcon_male`, `FontIcon_female` and `FontIcon_neutral` in ui.swf, drawn as they are. Both are read from the
 installation when shown and kept only in memory.
+
+## Class colours for cats
+
+With **Class colours** on, a cat is drawn with the palette row its class names in `classes.gon` (`graphics.palette`)
+instead of its own fur palette (`PaletteIndex`); both index the rows of `textures/palette.png`. For a class that lists
+several palettes (the Jester) the app picks one by the cat's id, so the cat keeps its colour (ESTIMATED). The app icon
+is not game art: it is drawn by `tools/IconGen`.

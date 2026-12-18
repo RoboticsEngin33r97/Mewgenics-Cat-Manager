@@ -441,8 +441,8 @@ public sealed partial class FamilyTreeViewModel : ObservableObject
 
             if (colony.Cats.TryGetValue(node.Cat, out var cat))
             {
-                node.LiveAppearance = cat.Whereabouts.Status == CatStatus.Dead ? null : cat.Record.Appearance;
-                node.Portrait = await _portraits.GetAsync(cat.Record.Appearance, wholeBody: false);
+                node.LiveAppearance = cat.Whereabouts.Status == CatStatus.Dead ? null : CatManager.WPF.Portraits.CatColours.Of(cat.Record);
+                node.Portrait = await _portraits.GetAsync(CatManager.WPF.Portraits.CatColours.Of(cat.Record), wholeBody: false);
             }
         }
     }

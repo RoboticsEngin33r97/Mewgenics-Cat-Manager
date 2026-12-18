@@ -41,6 +41,9 @@ on your PC: no accounts, no cloud services, no telemetry and no network calls.
   suitable kitten.
 - **Genetic Analysis** and **Colony Statistics**: diversity, mutation and disorder distributions, generations and
   history, with charts and filters.
+- **Life Cycle**: follow a cat from birth (or its arrival as a stray) through its litters, class, expeditions and
+  injuries to today or its end, with the lifelines of the whole colony on one chart. Facts the save keeps without a date
+  are shown without one.
 
 **Your cats, alive**
 - Pictures of *your* cats, drawn from the game's own art in your installation.
@@ -52,19 +55,34 @@ on your PC: no accounts, no cloud services, no telemetry and no network calls.
 - A Photo Studio: portraits and group photos of expedition cats in the game's poses, saved as PNG.
 - Class colours and collars from the game, the game's own frames around ability, passive and disorder icons, and an
   enlarged preview with the description when you hover an icon.
+- A **Class colours** button: show cats in their class's colours, as the game does, or in their own colours.
+- A random cat from your colony in the top-left corner; click it for another.
 - A little Mewgenics humour: cats say their class's lines from the game, Tink gives breeding tips, and the app adds
   a few jokes of its own.
 
 Animation, sound, sound effects, humour and the radio can each be switched off in **Settings**. The app has dark and light themes.
 
+## Install
+
+Download the latest release from the [Releases page](https://github.com/RoboticsEngin33r97/Mewgenics-Cat-Manager/releases):
+
+- **`MewgenicsCatManager-Setup-<version>.exe`**: an installer. It installs for your user (no administrator rights
+  needed), adds a Start menu entry and, if you want, a desktop shortcut. Uninstall it from Windows Settings → Apps.
+- **`MewgenicsCatManager-<version>-win-x64.exe`**: the whole app in one file. Put it anywhere and start it.
+
+Neither needs .NET installed: the runtime is built in. The files are not code-signed, so Windows SmartScreen may warn
+the first time; choose **More info** → **Run anyway**.
+
 ## Requirements
 
-- Windows 10 or 11.
-- The [.NET 10 SDK](https://dotnet.microsoft.com/download) (to build and run from source).
+- Windows 10 (1809) or 11, 64-bit.
+- To build from source: the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 - Mewgenics installed through Steam, for names, descriptions, pictures, icons and sounds. Without it the app still
   reads the save, but shows game ids instead of names and no pictures.
 
 ## Getting started
+
+To run from source:
 
 ```powershell
 git clone https://github.com/RoboticsEngin33r97/Mewgenics-Cat-Manager.git
@@ -117,6 +135,9 @@ dotnet test MewgenicsCatManager.slnx
 
 Some tests read a real save from `saves/` and the installed game. Saves are never committed, so these tests are
 skipped when either is missing.
+
+Every push is built and tested on GitHub Actions; a version tag also publishes the installer and the single-file exe.
+See [docs/RELEASING.md](docs/RELEASING.md).
 
 Diagnostic tool examples:
 

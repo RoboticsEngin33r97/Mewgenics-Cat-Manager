@@ -5,9 +5,10 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
         xmlns:v="clr-namespace:CatManager.WPF.Views"
+        xmlns:controls="clr-namespace:CatManager.WPF.Controls"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:MainViewModel}"
         Title="{Binding WindowTitle}" Width="1440" Height="880" MinWidth="960" MinHeight="600"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen" Icon="pack://application:,,,/Assets/app.ico">
     <Window.InputBindings>
         <KeyBinding Gesture="Ctrl+O" Command="{Binding OpenFileCommand}" />
         <KeyBinding Gesture="F5" Command="{Binding ReloadCommand}" />
@@ -21,7 +22,8 @@
         <KeyBinding Gesture="Ctrl+7" Command="{Binding NavigateCommand}" CommandParameter="7" />
         <KeyBinding Gesture="Ctrl+8" Command="{Binding NavigateCommand}" CommandParameter="8" />
         <KeyBinding Gesture="Ctrl+9" Command="{Binding NavigateCommand}" CommandParameter="9" />
-        <KeyBinding Gesture="Ctrl+0" Command="{Binding NavigateCommand}" CommandParameter="11" />
+        <KeyBinding Gesture="Ctrl+0" Command="{Binding NavigateCommand}" CommandParameter="12" />
+        <KeyBinding Gesture="Ctrl+L" Command="{Binding NavigateCommand}" CommandParameter="11" />
         <KeyBinding Gesture="Ctrl+P" Command="{Binding NavigateCommand}" CommandParameter="10" />
         <KeyBinding Gesture="Ctrl+Space" Command="{Binding Radio.PlayPauseCommand}" />
     </Window.InputBindings>
@@ -40,8 +42,28 @@
 
         <!-- Side navigation -->
         <DockPanel Grid.RowSpan="3" Background="{DynamicResource LayerFillColorDefaultBrush}">
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,18,12,18">
-                <Path Data="{StaticResource CatGlyph}" Fill="{DynamicResource AccentFillColorDefaultBrush}" Width="22" Height="22" Stretch="Uniform" />
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,10,12,12">
+                <Button Command="{Binding NewMascotCommand}" Background="Transparent" BorderThickness="0" Padding="0" Width="46" Height="46" MinWidth="0" MinHeight="0"
+                        AutomationProperties.Name="Colony mascot" ToolTipService.InitialShowDelay="300">
+                    <Button.ToolTip>
+                        <TextBlock><Run Text="{Binding MascotName, Mode=OneWay}" /><Run Text=" – a random cat from your colony. Click for another." /></TextBlock>
+                    </Button.ToolTip>
+                    <Grid>
+                        <Path Data="{StaticResource CatGlyph}" Fill="{DynamicResource AccentFillColorDefaultBrush}" Width="22" Height="22" Stretch="Uniform">
+                            <Path.Style>
+                                <Style TargetType="Path">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Mascot}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Path.Style>
+                        </Path>
+                        <controls:CatPortrait Source="{Binding Mascot}" Appearance="{Binding MascotAppearance}" Width="42" Height="42" />
+                    </Grid>
+                </Button>
                 <TextBlock Text="Cat Manager" FontSize="17" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock DockPanel.Dock="Bottom" Margin="16,8,16,14" FontSize="11" Style="{StaticResource Muted}"
@@ -62,6 +84,13 @@
         <!-- Top bar -->
         <DockPanel Grid.Column="1" Margin="16,10,16,6" LastChildFill="True">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <ToggleButton IsChecked="{Binding ClassColours}" Margin="0,0,8,0" AutomationProperties.Name="Class colours"
+                              ToolTip="Show cats in their class colours (on) or in their own standard colours (off)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE790;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="Class colours" />
+                    </StackPanel>
+                </ToggleButton>
                 <ComboBox x:Name="SavePicker" Width="300" ItemsSource="{Binding DiscoveredSaves}" DisplayMemberPath="Label"
                           ToolTip="Saves found in your Steam installation" Margin="0,0,8,0" SelectionChanged="OnSavePicked"
                           Visibility="{Binding DiscoveredSaves.Count, Converter={x:Static vm:Ui.CountToVisibility}}" />

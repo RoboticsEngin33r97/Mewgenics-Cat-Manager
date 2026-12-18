@@ -80,6 +80,9 @@ public sealed partial class ColonyService(
 
     public Task<bool> ReloadAsync() => SavePath is null ? Task.FromResult(false) : LoadAsync(SavePath);
 
+    /// <summary>Tells every page to rebuild from the loaded colony (e.g. after the cat colours were switched); the save is not reread.</summary>
+    public void Refresh() => OnPropertyChanged(nameof(Colony));
+
     public CatUserMetadata MetadataOf(CatId id) => _metadata.TryGetValue(id, out var m) ? m : CatUserMetadata.Empty(id);
 
     public bool IsFavorite(CatId id) => MetadataOf(id).IsFavorite;

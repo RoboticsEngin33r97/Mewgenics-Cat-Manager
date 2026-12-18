@@ -78,6 +78,18 @@ public sealed partial class CatDetailsViewModel : ObservableObject
     /// <summary>The user wants this cat's family tree.</summary>
     public event EventHandler<CatId>? ShowTreeRequested;
 
+    /// <summary>The user wants this cat's life cycle.</summary>
+    public event EventHandler<CatId>? LifeRequested;
+
+    [RelayCommand]
+    private void ShowLife()
+    {
+        if (CurrentId is { } id)
+        {
+            LifeRequested?.Invoke(this, id);
+        }
+    }
+
     public event EventHandler<CatId>? PhotoRequested;
 
     [RelayCommand]
@@ -292,10 +304,10 @@ public sealed partial class CatDetailsViewModel : ObservableObject
         }
 
         IdleAnimation = catalog.Classes.FirstOrDefault(c => c.Id == r.Collar)?.IdleAnimation;
-        LiveAppearance = cat.Whereabouts.Status is CatStatus.Dead ? null : r.Appearance;
+        LiveAppearance = cat.Whereabouts.Status is CatStatus.Dead ? null : CatManager.WPF.Portraits.CatColours.Of(r);
         NextQuote();
         LoadMetadata(catId);
-        _ = LoadPictureAsync(catId, r.Appearance);
+        _ = LoadPictureAsync(catId, CatManager.WPF.Portraits.CatColours.Of(r));
     }
 
     private async Task LoadPictureAsync(CatId id, CatAppearance appearance)

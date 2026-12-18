@@ -16,17 +16,27 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly DialogService _dialogs;
     private readonly SaveWatcher _watcher;
     private readonly Dictionary<string, object> _pages;
+    private readonly Portraits.PortraitService _pictures;
+    private readonly Random _rng = new();
 
     public MainViewModel(ColonyService colony, SettingsService settings, DialogService dialogs, SaveWatcher watcher,
         Portraits.PortraitService portraits, DashboardViewModel dashboard, CatDetailsViewModel details, FamilyTreeViewModel tree,
         GeneticAnalysisViewModel genetics, BreedingPlannerViewModel breeding, PairRankingViewModel ranking,
         ClassAdvisorViewModel classAdvisor, ColonyStatisticsViewModel statistics, SettingsViewModel settingsPage, RadioViewModel radio,
-        PhotoStudioViewModel photos)
+        PhotoStudioViewModel photos, LifecycleViewModel lifecycle)
     {
         _colony = colony;
         _settings = settings;
         _dialogs = dialogs;
         _watcher = watcher;
+        _pictures = portraits;
+        ClassColours = settings.Current.ClassColours;
+        lifecycle.DetailsRequested += (_, id) => OpenDetails(id);
+        details.LifeRequested += (_, id) =>
+        {
+            lifecycle.ShowCat(id);
+            SelectedNav = NavItems!.First(n => n.Key == "life");
+        };
         Details = details;
         Radio = radio;
         Registry = new RegistryViewModel(colony, settings, dialogs, portraits, OpenDetails);
@@ -58,6 +68,7 @@ public sealed partial class MainViewModel : ObservableObject
             ["genetics"] = genetics,
             ["stats"] = statistics,
             ["photo"] = photos,
+            ["life"] = lifecycle,
             ["settings"] = settingsPage,
         };
 
@@ -73,6 +84,7 @@ public sealed partial class MainViewModel : ObservableObject
             new("genetics", "Genetic Analysis", "\uE9D9", "Ctrl+8"),
             new("stats", "Colony Statistics", "\uE9D2", "Ctrl+9"),
             new("photo", "Photo Studio", "\uE722", "Ctrl+P"),
+            new("life", "Life Cycle", "\uE823", "Ctrl+L"),
             new("settings", "Settings", "\uE713", "Ctrl+0"),
         ];
         SelectedNav = NavItems[0];
@@ -81,6 +93,11 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (e.PropertyName is nameof(ColonyService.SavePath) or nameof(ColonyService.Colony) or nameof(ColonyService.IsLoading) or nameof(ColonyService.LoadError))
             {
+                if (e.PropertyName == nameof(ColonyService.Colony))
+                {
+                    _ = NewMascotAsync();
+                }
+
                 OnPropertyChanged(nameof(IsLoading));
                 OnPropertyChanged(nameof(LoadError));
                 UpdateTitle();
@@ -112,6 +129,43 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] public partial bool HasSave { get; private set; }
 
     partial void OnSelectedNavChanged(NavItem value) => CurrentPage = _pages[value.Key];
+
+    /// <summary>True: cats are drawn in their class colours; false: in their own (standard) colours.</summary>
+    [ObservableProperty] public partial bool ClassColours { get; set; }
+
+    /// <summary>The cat in the corner of the side bar: a random cat of the colony, picked anew on every load.</summary>
+    [ObservableProperty] public partial CatAppearance? MascotAppearance { get; private set; }
+    [ObservableProperty] public partial System.Windows.Media.ImageSource? Mascot { get; private set; }
+    [ObservableProperty] public partial string MascotName { get; private set; } = "";
+
+    partial void OnClassColoursChanged(bool value)
+    {
+        if (_settings.Current.ClassColours != value)
+        {
+            _settings.Update(s => s with { ClassColours = value });
+            _colony.Refresh();
+        }
+    }
+
+    /// <summary>Picks another random cat for the corner.</summary>
+    [RelayCommand]
+    private async Task NewMascotAsync()
+    {
+        var colony = _colony.Colony;
+        if (colony is null || colony.Cats.Count == 0)
+        {
+            Mascot = null;
+            MascotAppearance = null;
+            MascotName = "";
+            return;
+        }
+
+        var cats = colony.Cats.Values.ToList();
+        var cat = cats[_rng.Next(cats.Count)];
+        MascotName = cat.Name;
+        MascotAppearance = Portraits.CatColours.Of(cat.Record);
+        Mascot = await _pictures.GetAsync(MascotAppearance, wholeBody: false);
+    }
 
     /// <summary>On start: discover saves and reopen the last one (or the newest found).</summary>
     public async Task InitializeAsync()
