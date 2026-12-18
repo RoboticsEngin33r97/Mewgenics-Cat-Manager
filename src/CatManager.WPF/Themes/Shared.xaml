@@ -29,6 +29,11 @@
         </StackPanel>
     </DataTemplate>
 
+    <!-- Every row of a drop-down list takes a click across its whole width (Controls/DropDownFixes.cs). -->
+    <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+        <Setter Property="ctl:DropDownFixes.ClickableRow" Value="True" />
+    </Style>
+
     <!-- Drop-down list of cats: pictures, type-to-search on the label, and only the visible rows are drawn. -->
     <Style x:Key="CatComboBox" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
         <Setter Property="ItemTemplate" Value="{StaticResource CatChoiceTemplate}" />

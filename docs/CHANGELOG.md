@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.6.1: Drop-down lists take every click (2026-12-18)
+
+Fixed
+- Drop-down lists sometimes ignored a click on a row. The theme draws a row without a background, so only its text and
+  icon took the click; a click beside them did nothing. Every row now takes a click across its whole width. In the
+  Class Advisor class list, the larger collar picture also opened at the mouse over the rows below and caught their
+  clicks; no tooltip opens while a drop-down list is open (`DropDownFixes`).
+
 ### 0.6.0: Class Advisor reasons, cat thumbnails, dead cats (2026-12-18)
 
 Added

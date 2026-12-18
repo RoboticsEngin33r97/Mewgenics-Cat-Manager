@@ -22,6 +22,7 @@ public partial class App
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        Controls.DropDownFixes.Register();
         DispatcherUnhandledException += OnUnhandled;
         TaskScheduler.UnobservedTaskException += OnUnobservedTask;
         AppDomain.CurrentDomain.UnhandledException += OnFatal;
