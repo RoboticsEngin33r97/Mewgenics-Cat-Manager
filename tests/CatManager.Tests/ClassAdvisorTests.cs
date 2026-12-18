@@ -244,6 +244,12 @@ public sealed class ClassAdvisorTests
         Assert.Contains(good, x => x.Kind == ReasonKind.Good && x.Brief == "STR 7 sure");
         Assert.Contains(good, x => x.Brief == "unrelated");
 
+        // The strongest pro is the sure main stat; the outcome is not repeated among the pros.
+        var pros = PairReasons.Pros(good);
+        Assert.Equal("STR 7 sure", pros[0].Brief);
+        Assert.InRange(pros.Count, 1, 3);
+        Assert.DoesNotContain(good[0], pros);
+
         // 4 pairs, 2 best: the worst list holds the other 2, starting with the two STR 3 cats.
         Assert.Equal(2, r.Worst.Count);
         Assert.Empty(r.Worst.Intersect(r.Pairs));
@@ -252,11 +258,37 @@ public sealed class ClassAdvisorTests
         var bad = PairReasons.Of(worst, target);
         Assert.Equal((ReasonKind.Bad, "cannot reach 7"), (bad[0].Kind, bad[0].Brief));
         Assert.Contains(bad, x => x.Kind == ReasonKind.Bad && x.Brief == "STR only 3");
-        Assert.StartsWith("STR only 3", PairReasons.Summary(bad, ReasonKind.Bad), StringComparison.Ordinal);
+        Assert.StartsWith("STR only 3", PairReasons.Brief(PairReasons.Cons(bad)), StringComparison.Ordinal);
 
         // A pair where only one parent is strong depends on luck.
         var mixed = PairReasons.Of(r.Worst[1], target);
         Assert.Contains(mixed, x => x.Kind == ReasonKind.Mixed && x.Brief.StartsWith("STR 7:", StringComparison.Ordinal));
+
+        // ... and that gamble on the only weighted stat is its strongest con.
+        Assert.StartsWith("STR 7:", PairReasons.Cons(mixed)[0].Brief, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Pros_and_cons_are_the_three_strongest_of_each_kind_strongest_first()
+    {
+        PairReason R(ReasonKind kind, string brief, double strength) => new(kind, brief, brief, strength);
+        var reasons = new[]
+        {
+            R(ReasonKind.Good, "outcome", 1),
+            R(ReasonKind.Good, "small pro", 0.1),
+            R(ReasonKind.Bad, "big con", 0.9),
+            R(ReasonKind.Good, "big pro", 0.8),
+            R(ReasonKind.Mixed, "luck", 0.4),
+            R(ReasonKind.Good, "mid pro", 0.5),
+            R(ReasonKind.Good, "tiny pro", 0.05),
+            R(ReasonKind.Bad, "small con", 0.2),
+            R(ReasonKind.Bad, "tiny con", 0.01),
+        };
+
+        Assert.Equal(["big pro", "mid pro", "small pro"], PairReasons.Pros(reasons).Select(r => r.Brief));
+        Assert.Equal(["big con", "luck", "small con"], PairReasons.Cons(reasons).Select(r => r.Brief));
+        Assert.Equal("big pro · mid pro · small pro", PairReasons.Brief(PairReasons.Pros(reasons)));
+        Assert.Equal("–", PairReasons.Brief(PairReasons.Cons([reasons[0]])));
     }
 
     [Fact]

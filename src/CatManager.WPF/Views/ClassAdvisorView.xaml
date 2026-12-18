@@ -6,6 +6,19 @@
              xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
              xmlns:controls="clr-namespace:CatManager.WPF.Controls"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:ClassAdvisorViewModel}">
+    <UserControl.Resources>
+        <!-- Pros in green and cons in amber, the colours of the reasons panel below. -->
+        <Style x:Key="ProsCell" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#4CC26A" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+        </Style>
+        <Style x:Key="ConsCell" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#E09A3E" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+        </Style>
+    </UserControl.Resources>
     <DockPanel Margin="16,8,16,16">
         <TextBlock DockPanel.Dock="Top" Text="Class Advisor" Style="{StaticResource PageTitle}" />
         <TextBlock DockPanel.Dock="Top" Margin="0,6,0,10" Style="{StaticResource Muted}" MaxWidth="1000" HorizontalAlignment="Left"
@@ -168,7 +181,16 @@
                                 <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="40" />
                                 <DataGridTextColumn Header="Pair" Binding="{Binding Pair}" Width="Auto" MinWidth="200" />
                                 <DataGridTextColumn Header="Suitable kitten" Binding="{Binding Chance}" Width="Auto" />
-                                <DataGridTextColumn Header="What makes it good" Binding="{Binding Why}" Width="Auto" MinWidth="220" />
+                                <DataGridTextColumn Binding="{Binding Pros}" Width="Auto" MinWidth="200" ElementStyle="{StaticResource ProsCell}">
+                                    <DataGridTextColumn.Header>
+                                        <TextBlock Text="Strongest pros" ToolTip="The three strongest reasons for this pair, strongest first. How strong a reason is, is this app's own weighting (the stat weights of the class, chances and risks), not a game rule." />
+                                    </DataGridTextColumn.Header>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Cons}" Width="Auto" MinWidth="200" ElementStyle="{StaticResource ConsCell}">
+                                    <DataGridTextColumn.Header>
+                                        <TextBlock Text="Strongest cons" ToolTip="The three strongest reasons against this pair or left to luck: the trade-offs you accept with it, strongest first. The weighting is this app's own, not a game rule." />
+                                    </DataGridTextColumn.Header>
+                                </DataGridTextColumn>
                                 <DataGridTextColumn Header="Reaches score" Binding="{Binding StatChance}" Width="Auto" />
                                 <DataGridTextColumn Header="Expected" Binding="{Binding Expected}" Width="Auto" />
                                 <DataGridTextColumn Header="Possible" Binding="{Binding Range}" Width="Auto" />
@@ -181,14 +203,23 @@
                     <TabItem Header="Worst pairs">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,6"
-                                       Text="The pairs least likely to have a suitable kitten, worst first, and what holds them back." />
+                                       Text="The pairs least likely to have a suitable kitten, worst first, with their strongest pros and cons." />
                             <DataGrid x:Name="WorstGrid" ItemsSource="{Binding WorstPairs}" SelectedItem="{Binding SelectedPair}" AutoGenerateColumns="False" IsReadOnly="True"
                                       HeadersVisibility="Column" GridLinesVisibility="None" SelectionMode="Single" MouseDoubleClick="OnPairDoubleClick" MaxHeight="420">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="40" />
                                     <DataGridTextColumn Header="Pair" Binding="{Binding Pair}" Width="Auto" MinWidth="200" />
                                     <DataGridTextColumn Header="Suitable kitten" Binding="{Binding Chance}" Width="Auto" />
-                                    <DataGridTextColumn Header="What holds it back" Binding="{Binding Why}" Width="Auto" MinWidth="220" />
+                                    <DataGridTextColumn Binding="{Binding Pros}" Width="Auto" MinWidth="200" ElementStyle="{StaticResource ProsCell}">
+                                        <DataGridTextColumn.Header>
+                                            <TextBlock Text="Strongest pros" ToolTip="The three strongest reasons for this pair, strongest first. How strong a reason is, is this app's own weighting (the stat weights of the class, chances and risks), not a game rule." />
+                                        </DataGridTextColumn.Header>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Binding="{Binding Cons}" Width="Auto" MinWidth="200" ElementStyle="{StaticResource ConsCell}">
+                                        <DataGridTextColumn.Header>
+                                            <TextBlock Text="Strongest cons" ToolTip="The three strongest reasons against this pair or left to luck: the trade-offs you accept with it, strongest first. The weighting is this app's own, not a game rule." />
+                                        </DataGridTextColumn.Header>
+                                    </DataGridTextColumn>
                                     <DataGridTextColumn Header="Reaches score" Binding="{Binding StatChance}" Width="Auto" />
                                     <DataGridTextColumn Header="Expected" Binding="{Binding Expected}" Width="Auto" />
                                     <DataGridTextColumn Header="Possible" Binding="{Binding Range}" Width="Auto" />
@@ -205,7 +236,7 @@
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Open in Breeding Planner" Command="{Binding OpenInPlannerCommand}" CommandParameter="{Binding SelectedPair}" />
                             <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap">
-                                <Run Text="{Binding SelectedPair.Pair, Mode=OneWay}" /><Run Text=": why it is a good or a bad pair" FontWeight="Normal" />
+                                <Run Text="{Binding SelectedPair.Pair, Mode=OneWay}" /><Run Text=": why it is a good or a bad pair, strongest reasons first" FontWeight="Normal" />
                             </TextBlock>
                         </DockPanel>
                         <ItemsControl ItemsSource="{Binding SelectedPair.Reasons}" Margin="0,8,0,0">

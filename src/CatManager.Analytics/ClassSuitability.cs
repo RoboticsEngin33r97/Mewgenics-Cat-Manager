@@ -153,7 +153,11 @@ public enum ReasonKind
 }
 
 /// <summary>One reason a pair is good or bad for a class: a few words for a table (Brief), and a sentence that explains it.</summary>
-public sealed record PairReason(ReasonKind Kind, string Brief, string Text);
+/// <param name="Strength">
+/// How much the reason weighs, from 0 to 1, to rank the strongest pros and cons. This weighting is this app's own
+/// judgement (see <see cref="PairReasons"/>), not a game rule.
+/// </param>
+public sealed record PairReason(ReasonKind Kind, string Brief, string Text, double Strength = 0);
 
 /// <summary>Finds the cats that fit a class best, and the pairs most likely to have a kitten that does.</summary>
 /// <summary>How well one cat fits one class, and how it compares with the living cats that already wear that collar.</summary>

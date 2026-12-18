@@ -50,7 +50,7 @@ public sealed record ClassFitRow(int Rank, string ClassId, string ClassName, str
 
 /// <summary>A pair and its chance of a kitten suitable for the class.</summary>
 public sealed record ClassPairRow(int Rank, CatId A, CatId B, string Pair, string Chance, string StatChance, string Expected, string Range,
-    string Disorder, string Inbreeding, string Stimulation, string Explanation, string Why, IReadOnlyList<PairReason> Reasons, bool IsWorst);
+    string Disorder, string Inbreeding, string Stimulation, string Explanation, string Pros, string Cons, IReadOnlyList<PairReason> Reasons, bool IsWorst);
 
 /// <summary>
 /// Class Advisor: pick a collar class; the page lists the three cats that fit it best and the pairs most likely to have
@@ -416,7 +416,12 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
     {
         var o = p.Outlook;
         var pair = p.Pair;
-        var reasons = PairReasons.Of(p, target);
+        var all = PairReasons.Of(p, target);
+        var pros = PairReasons.Pros(all);
+        var cons = PairReasons.Cons(all);
+
+        // The panel lists the outcome, then every pro and every con, strongest first.
+        IReadOnlyList<PairReason> reasons = [all[0], .. PairReasons.Pros(all, int.MaxValue), .. PairReasons.Cons(all, int.MaxValue)];
         return new ClassPairRow(rank, pair.A.Id, pair.B.Id,
             $"{Parent(pair.A)} × {Parent(pair.B)}",
             Formatting.Percent(o.ChanceSuitable), Formatting.Percent(o.ChanceAtLeast),
@@ -425,7 +430,7 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
             Formatting.Percent(o.DisorderChance), Formatting.Percent(pair.Prediction.Conditions.Inbreeding),
             $"{pair.Stimulation} ({pair.StimulationSource})",
             Explain(pair, o, target),
-            PairReasons.Summary(reasons, worst ? ReasonKind.Bad : ReasonKind.Good),
+            PairReasons.Brief(pros), PairReasons.Brief(cons),
             reasons, worst);
     }
 

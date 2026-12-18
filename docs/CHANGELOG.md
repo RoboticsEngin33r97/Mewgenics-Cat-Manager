@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 0.6.2: Strongest pros and cons for every pair (2026-12-18)
+
+Added
+- Class Advisor: every pair, best and worst, shows its three strongest pros and its three strongest cons side by side,
+  so you see at a glance what you trade off when you pick it. The reasons panel lists the outcome, then the pros and
+  the cons, strongest first. How strong a reason is, is this app's own weighting (ESTIMATED): a stat by its share of
+  the class weights, a gamble or a risk by how likely it goes wrong, Stimulation, disorders and inbreeding by their
+  effect. It is documented in `PairReasons`.
+
 ### 0.6.1: Drop-down lists take every click (2026-12-18)
 
 Fixed

@@ -40,7 +40,8 @@ on your PC: no accounts, no cloud services, no telemetry and no network calls.
   keeping a mutation or avoiding inbreeding. Each score is explained.
 - **Class Advisor**: pick a collarless cat to see which class suits it best, or pick a class to see the three collarless cats in the house best suited to it (only they can
   be given a class), and the pairs of living cats, retired ones included, most likely to produce a suitable kitten.
-  The best and the worst pairs each come with reasons: which stats, Stimulation, disorders and inbreeding help or hurt.
+  Every pair, best and worst, shows its three strongest pros and cons: which stats, Stimulation, disorders and
+  inbreeding help or hurt, and what you trade off by picking it.
 - **Genetic Analysis** and **Colony Statistics**: diversity, mutation and disorder distributions, generations and
   history, with charts and filters.
 - **Life Cycle**: follow a cat from birth (or its arrival as a stray) through its litters, class, expeditions and
