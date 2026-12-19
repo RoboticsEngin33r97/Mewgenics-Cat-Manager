@@ -23,6 +23,7 @@ public static class CatStatusResolver
         (CatStatusBits.DonatedToBabyJack, DepartureRecipient.BabyJack),
     ];
 
+    /// <summary>Where the cat is: dead first, then given away, then in the house or on an adventure; otherwise Unknown, never guessed.</summary>
     public static CatWhereabouts Resolve(CatRecord cat, string? houseRoom, bool inAdventureParty)
     {
         ArgumentNullException.ThrowIfNull(cat);

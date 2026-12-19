@@ -22,11 +22,20 @@ public sealed partial class SaveFileReader : ISaveReader
 
     private readonly ILogger<SaveFileReader> _logger;
 
+    /// <summary>Creates a reader; without a logger nothing is logged.</summary>
     public SaveFileReader(ILogger<SaveFileReader>? logger = null)
     {
         _logger = logger ?? NullLogger<SaveFileReader>.Instance;
     }
 
+    /// <summary>
+    /// Copies the save to a private temporary folder, reads the copy on a worker thread and deletes the copy.
+    /// </summary>
+    /// <param name="savePath">Path of the game's <c>.sav</c> file; it is only ever opened for shared reading.</param>
+    /// <param name="cancellationToken">Stops the copy or the read.</param>
+    /// <returns>Everything parsed, with each damaged record listed in <see cref="SaveSnapshot.Issues"/>.</returns>
+    /// <exception cref="SaveUnstableException">The game kept writing the file while it was being copied.</exception>
+    /// <exception cref="SaveFormatException">The file is not a healthy SQLite database.</exception>
     public async Task<SaveSnapshot> ReadAsync(string savePath, CancellationToken cancellationToken = default)
     {
         using var copy = await SaveWorkingCopy.CreateAsync(savePath, ct: cancellationToken).ConfigureAwait(false);
@@ -36,6 +45,7 @@ public sealed partial class SaveFileReader : ISaveReader
         return snapshot;
     }
 
+    /// <summary>Reads every table the app understands from the private copy. Runs on a worker thread.</summary>
     private static SaveSnapshot ReadCopy(SaveWorkingCopy copy, CancellationToken ct)
     {
         var issues = new List<ParseIssue>();
@@ -43,6 +53,11 @@ public sealed partial class SaveFileReader : ISaveReader
         var cs = new SqliteConnectionStringBuilder { DataSource = copy.DatabasePath, Mode = mode, Pooling = false }.ToString();
         using var db = new SqliteConnection(cs);
         db.Open();
+
+        // The save is untrusted input. Refuse every write, and do not let functions named in the file's own schema
+        // (views, triggers, generated columns, defaults) run with full rights.
+        Scalar(db, "PRAGMA query_only = ON");
+        Scalar(db, "PRAGMA trusted_schema = OFF");
 
         var check = Scalar(db, "PRAGMA quick_check") as string;
         if (!string.Equals(check, "ok", StringComparison.OrdinalIgnoreCase))
@@ -53,7 +68,10 @@ public sealed partial class SaveFileReader : ISaveReader
         var tables = new HashSet<string>(StringComparer.Ordinal);
         foreach (var row in Rows(db, "SELECT name FROM sqlite_master WHERE type='table'"))
         {
-            tables.Add((string)row[0]);
+            if (row[0] is string name)
+            {
+                tables.Add(name);
+            }
         }
 
         foreach (var t in new[] { "cats", "files", "properties" })
@@ -65,7 +83,7 @@ public sealed partial class SaveFileReader : ISaveReader
         }
 
         // An empty slot (no cats yet) legitimately lacks pedigree and house_state.
-        var catRows = tables.Contains("cats") ? (long)(Scalar(db, "SELECT count(*) FROM cats") ?? 0L) : 0L;
+        var catRows = tables.Contains("cats") && Scalar(db, "SELECT count(*) FROM cats") is long n ? n : 0L;
         var missingSeverity = catRows > 0 ? ParseSeverity.Error : ParseSeverity.Warning;
 
         ct.ThrowIfCancellationRequested();
@@ -75,9 +93,13 @@ public sealed partial class SaveFileReader : ISaveReader
         {
             foreach (var row in Rows(db, "SELECT key, data FROM files"))
             {
-                if (row[1] is byte[] b)
+                if (row[0] is string key && row[1] is byte[] b)
                 {
-                    files[(string)row[0]] = b;
+                    files[key] = b;
+                }
+                else
+                {
+                    issues.Add(new ParseIssue(ParseSeverity.Warning, "files", row[0]?.ToString(), "row with an unexpected key or data type skipped"));
                 }
             }
         }
@@ -129,10 +151,16 @@ public sealed partial class SaveFileReader : ISaveReader
             foreach (var row in Rows(db, "SELECT key, data FROM cats ORDER BY key"))
             {
                 ct.ThrowIfCancellationRequested();
-                var id = new CatId((long)row[0]);
+                if (row[0] is not long key || row[1] is not byte[] blob)
+                {
+                    issues.Add(new ParseIssue(ParseSeverity.Error, "cat", row[0]?.ToString(), "row with an unexpected key or data type skipped"));
+                    continue;
+                }
+
+                var id = new CatId(key);
                 var cat = Try(issues, "cat", id.ToString(), () =>
                 {
-                    var (data, framing) = CatBlobDecoder.Decode((byte[])row[1]);
+                    var (data, framing) = CatBlobDecoder.Decode(blob);
                     if (data.Length >= 4)
                     {
                         versions.Add(BitConverter.ToUInt32(data, 0));
@@ -152,8 +180,13 @@ public sealed partial class SaveFileReader : ISaveReader
         {
             foreach (var row in Rows(db, "SELECT key, data FROM furniture ORDER BY key"))
             {
-                var key = (long)row[0];
-                var f = Try(issues, "furniture", key.ToString(System.Globalization.CultureInfo.InvariantCulture), () => FurnitureReader.Read(key, (byte[])row[1]));
+                if (row[0] is not long key || row[1] is not byte[] blob)
+                {
+                    issues.Add(new ParseIssue(ParseSeverity.Warning, "furniture", row[0]?.ToString(), "row with an unexpected key or data type skipped"));
+                    continue;
+                }
+
+                var f = Try(issues, "furniture", key.ToString(System.Globalization.CultureInfo.InvariantCulture), () => FurnitureReader.Read(key, blob));
                 if (f is not null)
                 {
                     furniture.Add(f);
@@ -196,6 +229,10 @@ public sealed partial class SaveFileReader : ISaveReader
         };
     }
 
+    /// <summary>
+    /// Checks the parsed parts against each other (cat records against the pedigree, house and adventure lists) and
+    /// adds a warning for every disagreement. Nothing is corrected silently.
+    /// </summary>
     private static void CrossCheck(Dictionary<CatId, CatRecord> cats, PedigreeData? pedigree, IReadOnlyList<HouseAssignment> house, AdventureParty? adventure, List<ParseIssue> issues)
     {
         foreach (var cat in cats.Values)
@@ -224,6 +261,10 @@ public sealed partial class SaveFileReader : ISaveReader
         }
     }
 
+    /// <summary>
+    /// Runs one record's reader. A format error becomes a <see cref="ParseIssue"/> and <c>default</c>, so one damaged
+    /// record never stops the rest of the save from loading. Other exceptions (bugs) still propagate.
+    /// </summary>
     private static T? Try<T>(List<ParseIssue> issues, string scope, string? key, Func<T> read)
     {
         try
@@ -237,12 +278,17 @@ public sealed partial class SaveFileReader : ISaveReader
         }
     }
 
+    /// <summary>Reads the <c>properties</c> table (key → typed value) as stored, without interpreting the values.</summary>
     private static Dictionary<string, SaveProperty> ReadProperties(SqliteConnection db)
     {
         var result = new Dictionary<string, SaveProperty>(StringComparer.Ordinal);
         foreach (var row in Rows(db, "SELECT key, data FROM properties"))
         {
-            var key = (string)row[0];
+            if (row[0] is not string key)
+            {
+                continue; // a property without a text key can never be looked up by name
+            }
+
             result[key] = row[1] switch
             {
                 long l => new SaveProperty(key, l, null, null, null),
@@ -256,6 +302,7 @@ public sealed partial class SaveFileReader : ISaveReader
         return result;
     }
 
+    /// <summary>Runs a constant SQL statement (never built from save data) and returns the first column of the first row.</summary>
     private static object? Scalar(SqliteConnection db, string sql)
     {
         using var cmd = db.CreateCommand();
@@ -263,6 +310,7 @@ public sealed partial class SaveFileReader : ISaveReader
         return cmd.ExecuteScalar();
     }
 
+    /// <summary>Runs a constant SQL query (never built from save data) and returns every row as raw column values.</summary>
     private static List<object[]> Rows(SqliteConnection db, string sql)
     {
         using var cmd = db.CreateCommand();

@@ -92,6 +92,8 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
         Faces = [new(CatFace.Normal, "Normal"), new(CatFace.EyesClosed, "Eyes closed"), new(CatFace.MouthOpen, "Meowing"), new(CatFace.EyesClosed | CatFace.MouthOpen, "Yawning")];
         Sizes = [new(512, "Small (cats 512 px)"), new(1024, "Large (cats 1024 px)"), new(2048, "Huge (cats 2048 px)")];
         ExportSize = Sizes[1];
+        GifSizes = [new(200, "Small (cats 200 px)"), new(320, "Medium (cats 320 px)"), new(480, "Large (cats 480 px)")];
+        GifSize = GifSizes[1];
         Background = PhotoBackground.Studio;
         _colony.PropertyChanged += (_, e) =>
         {
@@ -109,6 +111,9 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
     public ObservableCollection<PhotoPose> Poses { get; } = [];
     public IReadOnlyList<FaceChoice> Faces { get; }
     public IReadOnlyList<SizeChoice> Sizes { get; }
+
+    /// <summary>Sizes offered for an animated GIF: smaller than photos, since every frame is a whole picture.</summary>
+    public IReadOnlyList<SizeChoice> GifSizes { get; }
     public IReadOnlyList<PhotoBackground> Backgrounds { get; } = Enum.GetValues<PhotoBackground>();
 
     /// <summary>True: group photo; false: portrait of one cat.</summary>
@@ -120,6 +125,16 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
     [ObservableProperty] public partial bool ShowNames { get; set; } = true;
     [ObservableProperty] public partial string Caption { get; set; } = "";
     [ObservableProperty] public partial SizeChoice ExportSize { get; set; }
+    [ObservableProperty] public partial SizeChoice GifSize { get; set; }
+
+    /// <summary>Show the animation live in the preview instead of the still photo: the frames the GIF is written from.</summary>
+    [ObservableProperty] public partial bool PreviewGif { get; set; }
+
+    /// <summary>The animation the preview plays when <see cref="PreviewGif"/> is on.</summary>
+    [ObservableProperty] public partial PhotoAnimation? AnimatedPreview { get; private set; }
+
+    /// <summary>True while a GIF is being made (the button is disabled).</summary>
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveGifCommand))] public partial bool IsMakingGif { get; private set; }
     [ObservableProperty] public partial PhotoPose? PoseForAll { get; set; }
     [ObservableProperty] public partial ImageSource? Preview { get; private set; }
     [ObservableProperty] public partial string Message { get; private set; } = "";
@@ -223,6 +238,16 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
     partial void OnShowNamesChanged(bool value) => QueueRefresh();
 
     partial void OnCaptionChanged(string value) => QueueRefresh();
+
+    partial void OnPreviewGifChanged(bool value) => QueueRefresh();
+
+    partial void OnGifSizeChanged(SizeChoice value)
+    {
+        if (PreviewGif)
+        {
+            QueueRefresh();
+        }
+    }
 
     private void OnCandidateChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -377,10 +402,26 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
     {
         var generation = ++_generation;
         var cats = Cats();
-        var image = cats.Count == 0 ? null : await _photos.RenderAsync(cats, Options(420));
+        ImageSource? image = null;
+        PhotoAnimation? animation = null;
+        if (cats.Count > 0 && PreviewGif)
+        {
+            Message = "Preparing the animation…";
+            animation = await _photos.PrepareAnimationAsync(cats, Options(GifSize.CatHeight));
+            if (generation == _generation && Message == "Preparing the animation…")
+            {
+                Message = animation is null ? "The animation could not be drawn." : "";
+            }
+        }
+        else if (cats.Count > 0)
+        {
+            image = await _photos.RenderAsync(cats, Options(420));
+        }
+
         if (generation == _generation)
         {
             Preview = image;
+            AnimatedPreview = animation;
             if (cats.Count == 0 && Poses.Count > 0)
             {
                 Message = IsGroup ? "Tick the cats for the group photo." : "Pick a cat for the portrait.";
@@ -424,6 +465,46 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
             Message = "Could not save the photo: " + ex.Message;
         }
     }
+
+    /// <summary>
+    /// Saves an animated GIF of the cats playing their chosen poses from the start, looping, at the game's speed. The
+    /// moment slider does not apply: the whole animation plays.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanSaveGif))]
+    private async Task SaveGif()
+    {
+        var cats = Cats();
+        if (cats.Count == 0)
+        {
+            return;
+        }
+
+        var name = IsGroup ? (string.IsNullOrWhiteSpace(Caption) ? "Expedition group" : Caption.Trim()) : $"{cats[0].Name} {Subjects.FirstOrDefault(s => s.Pose is not null)?.Pose?.Name.ToLowerInvariant()}";
+        if (_dialogs.PickGifFile(name.Trim() + ".gif") is not { } path)
+        {
+            return;
+        }
+
+        IsMakingGif = true;
+        try
+        {
+            var progress = new Progress<double>(p => Message = $"Making the GIF… {p:P0}");
+            var result = await _photos.SaveGifAsync(cats, Options(GifSize.CatHeight), path, progress);
+            Message = result is { } r
+                ? $"Saved {r.Width} × {r.Height} GIF, {r.Frames} frames, to {path}."
+                : "The animation could not be drawn.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OutOfMemoryException)
+        {
+            Message = "Could not save the GIF: " + ex.Message;
+        }
+        finally
+        {
+            IsMakingGif = false;
+        }
+    }
+
+    private bool CanSaveGif() => !IsMakingGif;
 
     [RelayCommand]
     private async Task Copy()

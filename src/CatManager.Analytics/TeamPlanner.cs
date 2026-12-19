@@ -13,6 +13,7 @@ namespace CatManager.Analytics;
 public sealed record TeamMember(CatOverview Cat, ClassInfo Class, ClassProfile Profile, ClassCandidate Candidate, int Rank, int Candidates,
     IReadOnlyList<PairReason> Notes, IReadOnlyList<string> Better)
 {
+    /// <summary>Explanation of the member's class score.</summary>
     public string Explain() => Candidate.Explain(Profile);
 }
 
@@ -49,6 +50,7 @@ public static class TeamPlanner
     /// <summary>Classes beyond this count are not considered (the search keeps a bit per class).</summary>
     public const int MaxClasses = 30;
 
+    /// <summary>The best team of at most four cats with one class each, and the next best alternatives, found exactly by dynamic programming (BREEDING_FORMULAS.md §23).</summary>
     public static TeamResult Suggest(ColonyModel colony, TeamOptions options)
     {
         ArgumentNullException.ThrowIfNull(colony);

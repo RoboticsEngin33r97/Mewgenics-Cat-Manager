@@ -36,5 +36,20 @@ public sealed class DialogService
         return dlg.ShowDialog() == true ? dlg.FileName : null;
     }
 
+    /// <summary>Where to save an animated GIF.</summary>
+    public string? PickGifFile(string suggestedName)
+    {
+        var dlg = new SaveFileDialog
+        {
+            Title = "Save the animation",
+            Filter = "Animated GIF (*.gif)|*.gif",
+            DefaultExt = ".gif",
+            AddExtension = true,
+            FileName = string.Concat(suggestedName.Split(Path.GetInvalidFileNameChars())),
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
+        };
+        return dlg.ShowDialog() == true ? dlg.FileName : null;
+    }
+
     public string? AskText(string title, string prompt) => Views.TextPromptWindow.Ask(title, prompt);
 }

@@ -114,6 +114,7 @@ public static class KeepOrGiveAdvisor
 
     private static readonly StatKind[] Stats = Enum.GetValues<StatKind>();
 
+    /// <summary>Keep, consider or give-away verdict for every living cat, with its breeding value, the reasons and the characters who would take it (BREEDING_FORMULAS.md §22, ESTIMATED weights).</summary>
     public static KeepOrGiveResult Advise(ColonyModel colony, KinshipCalculator? kinship, Func<CatId, bool>? isFavourite = null)
     {
         ArgumentNullException.ThrowIfNull(colony);

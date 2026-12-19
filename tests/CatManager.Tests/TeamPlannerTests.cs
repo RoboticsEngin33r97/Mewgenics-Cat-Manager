@@ -18,16 +18,18 @@ public class TeamPlannerTests
     private static readonly ClassInfo Mage = new("Mage", "Mage", new Dictionary<StatKind, int> { [StatKind.Intelligence] = 2 }, [], false);
     private static readonly ClassInfo Tank = new("Tank", "Tank", new Dictionary<StatKind, int> { [StatKind.Constitution] = 2 }, [], false);
     private static readonly ClassInfo Monk = new("Monk", "Monk", new Dictionary<StatKind, int> { [StatKind.Speed] = 2 }, [], true);
+    private static readonly ClassInfo Medic = new("Medic", "Cleric", new Dictionary<StatKind, int>(), [], false);
+    private static readonly ClassInfo Hunter = new("Hunter", "Hunter", new Dictionary<StatKind, int>(), [], false);
     private static readonly ClassInfo None = new("Colorless", "Collarless", new Dictionary<StatKind, int>(), [], false);
 
-    private sealed class ClassCatalog(params ClassInfo[] classes) : IGameCatalog
+    private sealed class ClassCatalog(ClassInfo[] classes, IReadOnlyDictionary<string, AbilityInfo>? abilities = null) : IGameCatalog
     {
         public bool IsAvailable => true;
         public string? UnavailableReason => null;
         public string? Language => "en";
         public IReadOnlyList<ClassInfo> Classes => classes;
         public string? ClassName(string classId) => null;
-        public AbilityInfo? Ability(string id) => null;
+        public AbilityInfo? Ability(string id) => abilities?.GetValueOrDefault(id);
         public PassiveInfo? Passive(string id) => null;
         public ItemInfo? Item(string id) => null;
         public MutationInfo? Mutation(MutationGroup group, int index) => null;
@@ -36,7 +38,8 @@ public class TeamPlannerTests
     }
 
     // Stats: STR, DEX, CON, INT, SPD, CHA, LCK.
-    private static CatRecord Cat(long id, int[] stats, string collar = "Colorless", ulong extra = 0) =>
+    private static CatRecord Cat(long id, int[] stats, string collar = "Colorless", ulong extra = 0, int[]? levelling = null, int level = 1, int[]? injuryStats = null,
+        string[]? abilities = null, (string, int)[]? passives = null, (string, int)[]? disorders = null) =>
         ColonyTests.Cat(id, b =>
         {
             b.Name = $"Cat{id}";
@@ -44,16 +47,27 @@ public class TeamPlannerTests
             b.Collar = collar;
             b.Heritable = stats;
             b.Modifiers = [];
-            b.InjuryStats = new int[7];
+            b.Levelling = levelling ?? new int[7];
+            b.Level = level;
+            b.InjuryStats = injuryStats ?? new int[7];
+            if (abilities is not null)
+            {
+                b.Accessible = [.. abilities, .. Enumerable.Repeat("None", Math.Max(0, 4 - abilities.Length))];
+                b.Passives = [.. passives ?? [], .. Enumerable.Repeat(("None", 1), Math.Max(0, 2 - (passives?.Length ?? 0)))];
+                b.Disorders = [.. disorders ?? [], .. Enumerable.Repeat(("None", 1), Math.Max(0, 2 - (disorders?.Length ?? 0)))];
+            }
+
             b.Injuries = new int[16];
             b.PartIndices = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
         });
 
-    private static ColonyModel Colony(params CatRecord[] records)
+    private static ColonyModel Colony(params CatRecord[] records) => Colony(null, records);
+
+    private static ColonyModel Colony(IReadOnlyDictionary<string, AbilityInfo>? abilities, params CatRecord[] records)
     {
         var pedigree = records.Select(r => new PedigreeEntry(r.Id, null, null, 0)).ToList();
         var house = records.Select(r => new HouseAssignment(r.Id, "Floor1_Large", 0, 0, 0));
-        return ColonyModel.Build(ColonyTests.Snapshot(records, pedigree, house), new ClassCatalog(Fighter, Mage, Tank, Monk, None));
+        return ColonyModel.Build(ColonyTests.Snapshot(records, pedigree, house), new ClassCatalog([Fighter, Mage, Tank, Monk, None, Medic, Hunter], abilities));
     }
 
     private static HashSet<string> Basic => ["Fighter", "Mage", "Tank"];
@@ -130,6 +144,112 @@ public class TeamPlannerTests
         Assert.Empty(TeamPlanner.Suggest(Colony(Cat(1, [7, 3, 3, 3, 3, 3, 3])), new TeamOptions(new HashSet<string>())).Teams);
     }
 
+    private const ulong Retired = (ulong)CatStatusBits.Retired;
+
+    [Fact]
+    public void House_boss_picks_the_four_retired_cats_with_the_highest_fight_score()
+    {
+        // Cat 6 is the strongest but not retired; cat 7 is retired but dead.
+        var colony = Colony(
+            Cat(1, [5, 5, 5, 5, 5, 5, 5], "Fighter", Retired),          // 35 + collar STR 2 = 37
+            Cat(2, [4, 4, 4, 4, 4, 4, 4], "Colorless", Retired, levelling: [3, 3, 0, 0, 0, 0, 0]), // 28 + 6 = 34
+            Cat(3, [6, 6, 6, 6, 6, 6, 6], "Mage", Retired, injuryStats: [0, 0, -4, 0, 0, 0, 0]), // 42 - 4 + 2 = 40
+            Cat(4, [3, 3, 3, 3, 3, 3, 3], "Tank", Retired, level: 2),   // 21 + 2 = 23
+            Cat(5, [3, 3, 3, 3, 3, 3, 3], "Tank", Retired, level: 5),   // 23, higher level
+            Cat(6, [9, 9, 9, 9, 9, 9, 9]),
+            Cat(7, [9, 9, 9, 9, 9, 9, 9], "Fighter", Retired | (ulong)CatStatusBits.Dead));
+
+        var result = HouseDefence.Suggest(colony, weights: new HouseDefenceWeights(WeighAbilities: false));
+
+        Assert.Equal(5, result.Candidates);
+        Assert.Equal([3, 1, 2, 5], result.Defenders.Select(d => d.Cat.Id.Value));
+        Assert.Equal([40, 37, 34, 23], result.Defenders.Select(d => d.StatScore));
+        Assert.Equal(4, Assert.Single(result.Reserves).Cat.Id.Value);
+        Assert.Equal(134.0, result.Score);
+        Assert.Equal(2, result.Defenders[0].Stats[StatKind.Constitution]);
+        Assert.Equal("Mage", result.Defenders[0].Class?.Id);
+        Assert.Null(result.Defenders[2].Class);
+    }
+
+    [Fact]
+    public void House_boss_warns_about_breeders_and_handles_no_retired_cats()
+    {
+        var colony = Colony(Cat(1, [5, 5, 5, 5, 5, 5, 5], "Fighter", Retired), Cat(2, [5, 5, 5, 5, 5, 5, 5]));
+
+        var result = HouseDefence.Suggest(colony, new HashSet<CatId> { new(1) });
+
+        Assert.Contains(Assert.Single(result.Defenders).Notes, n => n.Brief == "Good breeder");
+        Assert.Empty(HouseDefence.Suggest(Colony(Cat(1, [5, 5, 5, 5, 5, 5, 5]))).Defenders);
+    }
+
+    [Fact]
+    public void House_boss_counts_abilities_upgrades_passives_and_disorders()
+    {
+        var abilities = new Dictionary<string, AbilityInfo>
+        {
+            ["Hit"] = new("Hit", "Hit", null, "Fighter", null, Functions: AbilityFunction.Damage),
+            ["Hit2"] = new("Hit2", "Hit+", null, "Fighter", "Hit", Functions: AbilityFunction.Damage),
+        };
+        var colony = Colony(abilities, Cat(1, [5, 5, 5, 5, 5, 5, 5], "Colorless", Retired,
+            abilities: ["Hit", "Hit2", "Unknown"], passives: [("A", 1), ("B", 2)], disorders: [("Paranoia", 1)]));
+
+        var d = Assert.Single(HouseDefence.Suggest(colony).Defenders);
+
+        // 3 actives × 1.5 + 1 upgraded × 1.5 + 2 passives × 2 + 1 passive level × 1 − 1 disorder × 2 = 9.
+        Assert.Equal(9.0, d.AbilityScore, 9);
+        Assert.Equal(35 + 9.0, d.Score, 9);
+        Assert.Equal(TeamRole.None, d.Roles);
+    }
+
+    [Fact]
+    public void House_boss_prefers_a_team_with_front_line_healer_and_ranged_damage()
+    {
+        // Four Fighters have the highest own scores (40, 39, 38, 37); a Cleric (35) and a Hunter (34) cover the other roles.
+        var colony = Colony((IReadOnlyDictionary<string, AbilityInfo>?)null,
+            Cat(1, [6, 6, 6, 6, 6, 6, 2], "Fighter", Retired, abilities: []),
+            Cat(2, [6, 6, 6, 6, 6, 6, 1], "Fighter", Retired, abilities: []),
+            Cat(3, [6, 6, 6, 6, 6, 6, 0], "Fighter", Retired, abilities: []),
+            Cat(4, [5, 6, 6, 6, 6, 6, 0], "Fighter", Retired, abilities: []),
+            Cat(5, [5, 5, 5, 5, 5, 5, 5], "Medic", Retired, abilities: []),
+            Cat(6, [5, 5, 5, 5, 5, 5, 4], "Hunter", Retired, abilities: []));
+
+        var mixed = HouseDefence.Suggest(colony);
+        var plain = HouseDefence.Suggest(colony, weights: new HouseDefenceWeights(WeighAbilities: false));
+
+        // 40 + 39 + 35 + 34 + 3 roles × 5 = 163 beats 40 + 39 + 38 + 37 + 5 = 159 and 40 + 39 + 38 + 35 + 10 = 162.
+        Assert.Equal([1, 2, 5, 6], mixed.Defenders.Select(d => d.Cat.Id.Value).Order());
+        Assert.Equal(163.0, mixed.Score, 9);
+        Assert.Equal(159.0, mixed.StrongestFourScore, 9);
+        Assert.Equal(HouseDefence.AllRoles, mixed.Covered);
+        Assert.Equal(TeamRole.None, mixed.Missing);
+        Assert.Contains(mixed.Defenders.Single(d => d.Cat.Id.Value == 5).Notes, n => n.Brief == "Role" && n.Text.StartsWith("The team's only healer", StringComparison.Ordinal));
+        Assert.Equal([1, 2, 3, 4], plain.Defenders.Select(d => d.Cat.Id.Value));
+    }
+
+    [Fact]
+    public void House_boss_takes_a_role_from_an_ability_not_only_from_the_class()
+    {
+        var abilities = new Dictionary<string, AbilityInfo> { ["Mend"] = new("Mend", "Mend", null, "Medic", null, Functions: AbilityFunction.Heal) };
+        var colony = Colony(abilities, Cat(1, [5, 5, 5, 5, 5, 5, 5], "Fighter", Retired, abilities: ["Mend"]));
+
+        var d = Assert.Single(HouseDefence.Suggest(colony).Defenders);
+
+        Assert.Equal(TeamRole.FrontLine | TeamRole.Healer, d.Roles);
+        Assert.Contains("Mend: healer", d.RoleReasons);
+    }
+
+    [GameInstalledFact]
+    public void Ability_functions_are_read_from_the_game_data()
+    {
+        var catalog = GameCatalog.Load(GpakArchive.Open(GameInstall.Package!));
+
+        Assert.True(catalog.Ability("RangedHeal")!.Functions.HasFlag(AbilityFunction.Heal));
+        Assert.True(catalog.Ability("RangedHeal2")!.Functions.HasFlag(AbilityFunction.Heal));
+        Assert.True(catalog.Ability("RangedHeal2")!.IsUpgraded);
+        Assert.True(catalog.Ability("Dash")!.Functions.HasFlag(AbilityFunction.Damage));
+        Assert.False(catalog.Ability("Dash")!.IsUpgraded);
+    }
+
     [GameInstalledFact]
     public async Task The_saves_team_uses_each_collarless_cat_at_home_once()
     {
@@ -144,5 +264,10 @@ public class TeamPlannerTests
         Assert.Equal(best.Members.Count, best.Members.Select(m => m.Cat.Id).Distinct().Count());
         Assert.All(best.Members, m => Assert.True(ClassAdvisor.CanTakeClass(m.Cat)));
         Assert.All(best.Members, m => Assert.False(m.Class.Advanced));
+
+        var house = HouseDefence.Suggest(colony);
+        Assert.Equal(Math.Min(HouseDefence.PartySize, house.Candidates), house.Defenders.Count);
+        Assert.All(house.Defenders.Concat(house.Reserves), d => Assert.True(HouseDefence.CanDefend(d.Cat)));
+        Assert.True(house.Defenders.Zip(house.Defenders.Skip(1)).All(p => p.First.Score >= p.Second.Score));
     }
 }

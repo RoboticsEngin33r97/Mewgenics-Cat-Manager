@@ -2,6 +2,62 @@
 
 ## Unreleased
 
+### 0.9.0: House Boss fighters, animated GIFs and a security review (2026-12-19)
+
+#### Animated GIFs in Photo Studio (2026-12-19)
+
+Added
+- **Save as GIF…** in Photo Studio: the chosen poses play from the start at the game's speed and loop, with the
+  background, caption and names of the photo, in three sizes (cats 200, 320 or 480 px). Each cat plays its own
+  animation; the GIF lasts as long as the longest (at most 300 frames), with one fixed layout so a jumping cat moves.
+  Written by a small built-in GIF89a encoder (`GifEncoder`: median-cut palette, LZW, looping, transparency), no new
+  dependency. Only the user's own picture is written, never the game's files.
+- **Preview GIF** check box: the preview plays the animation live, drawn from the game's art on every screen refresh
+  like the cat in Cat Details (no GIF is made or decoded). It plays the very frames, layout and timing the GIF is
+  written from, at the chosen GIF size, so what you see is what is saved.
+- Fixed faint light dots that floated beside some cats (plain on dark backgrounds): a few of the game's fur masks are,
+  or carry, a sliver far smaller than a pixel, which the smoothed mask let the fur show through. Mask pieces under one
+  square pixel are now left out. Checked on 59 cats in every pose: 1,135 of 13,393 frames had such dots, now none.
+
+#### Photo Studio claws (2026-12-19)
+
+Fixed
+- **Showing claws** (and the other claw animations: dash attack, falling claws) drew a green placeholder paw. The
+  game names that paw `arm1_claws`/`arm2_claws`; it is now the cat's own paw with its claws out, the claws being the
+  paw's `aux` clip in catparts.swf, which stays hidden in every other pose.
+
+#### House Boss fighters (2026-12-19)
+
+Added
+- **Team Builder** suggests the four strongest retired cats in the house to send against a House Boss, with the next
+  four as reserves. Strength is the sum of the stats each cat fights with now (levelling, injuries, mutations and collar
+  included; ESTIMATED). Breeders suggested by Keep or Give Away are flagged, since a lost fight kills every cat in it.
+  See BREEDING_FORMULAS.md §24.
+- The House Boss team now weighs **abilities and the class mix**: active abilities, upgraded (+) abilities, passives and
+  their levels count, disorders count against, and a team covering front line, healer and ranged damage scores more.
+  Roles come from the wiki's class descriptions and from what each ability does in the game data (its `type_icon`,
+  `heal` and `damage`, now read into the catalogue). Every combination of the most promising cats is tried. The
+  weights are ESTIMATED; a check box shows the stats-only pick for comparison.
+
+#### Security review and wiki check (2026-12-19)
+
+Fixed
+- **Skill Share+ inheritance** now follows the wiki: the guaranteed passive is the Skill Share+ bearer's own other
+  passive (it was taken from the other parent), and a passive from the normal attempt replaces it instead of being kept
+  alongside it. Both the analytical engine and the Monte Carlo simulator are corrected; see BREEDING_FORMULAS.md §9.
+
+Security
+- Saves are opened with `PRAGMA query_only` and `trusted_schema = OFF`; rows with unexpected types become parser
+  messages instead of stopping the load; saves over 512 MB are refused before they are read into memory.
+- Game data: zlib data in SWF files, SWF bitmaps and `palette.png` is inflated with a size ceiling (no decompression
+  bombs); damaged PNG chunks, sizes and palette indices and SWF tag lengths that would overflow are reported as damaged
+  data instead of crashing; GON files nested deeper than 256 levels are refused instead of overflowing the stack;
+  archive entries over 1 GB are refused.
+
+Documentation
+- Every section of BREEDING_FORMULAS.md now carries a confidence label, and a table records the wiki check of every
+  breeding rule. The twin chance is now DOCUMENTED (the wiki states the product rule).
+
 ### 0.8.0: Team Builder and Keep or Give Away (2026-12-19)
 
 Added

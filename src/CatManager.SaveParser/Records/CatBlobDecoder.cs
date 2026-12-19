@@ -14,6 +14,7 @@ public static class CatBlobDecoder
     /// <summary>Generous cap; real records are ~1 KB.</summary>
     public const int MaxUncompressedSize = 1 << 20;
 
+    /// <summary>Decompresses one cat blob. Sizes are checked before anything is allocated.</summary>
     public static (byte[] Data, string Framing) Decode(byte[] blob)
     {
         ArgumentNullException.ThrowIfNull(blob);

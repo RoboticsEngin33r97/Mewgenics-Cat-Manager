@@ -23,6 +23,7 @@ public static partial class SaveLocator
 {
     private static readonly string GameSubdir = System.IO.Path.Combine("Glaiel Games", "Mewgenics");
 
+    /// <summary>Looks for Steam, the user's saves and the game package in every known place and reports where it looked.</summary>
     public static DiscoveryReport Discover()
     {
         var roots = SteamRoots();
@@ -31,6 +32,7 @@ public static partial class SaveLocator
         return new DiscoveryReport(roots, libs, saveRoots, FindSaves(saveRoots, PersonaNames(roots)), FindGamePackage(libs));
     }
 
+    /// <summary>Steam installation folders: the STEAM_DIR override, the registry and the usual install paths. Only existing folders are returned.</summary>
     public static IReadOnlyList<string> SteamRoots()
     {
         var c = new List<string?> { Environment.GetEnvironmentVariable("STEAM_DIR") };
@@ -52,6 +54,7 @@ public static partial class SaveLocator
         return Unique(c);
     }
 
+    /// <summary>Steam library folders listed in each root's libraryfolders.vdf, plus the roots themselves.</summary>
     public static IReadOnlyList<string> SteamLibraries(IReadOnlyList<string> roots)
     {
         ArgumentNullException.ThrowIfNull(roots);
@@ -73,6 +76,7 @@ public static partial class SaveLocator
         return Unique(libs);
     }
 
+    /// <summary>SteamID64 → persona name, read from loginusers.vdf (for labelling save folders only).</summary>
     public static IReadOnlyDictionary<string, string> PersonaNames(IReadOnlyList<string> roots)
     {
         ArgumentNullException.ThrowIfNull(roots);
@@ -98,6 +102,7 @@ public static partial class SaveLocator
         return names;
     }
 
+    /// <summary>Folders that can hold Mewgenics saves: the MEWGENICS_SAVES override and %APPDATA%\Glaiel Games\Mewgenics.</summary>
     public static IReadOnlyList<string> SaveRoots()
     {
         var c = new List<string?> { Environment.GetEnvironmentVariable("MEWGENICS_SAVES") };
@@ -135,6 +140,7 @@ public static partial class SaveLocator
         return list.OrderBy(s => s.IsTest).ThenByDescending(s => s.LastWriteUtc).ToList();
     }
 
+    /// <summary>Path of the game's resources.gpak (the MEWGENICS_GPAK override or a Steam library), or null.</summary>
     public static string? FindGamePackage(IReadOnlyList<string> libraries)
     {
         ArgumentNullException.ThrowIfNull(libraries);

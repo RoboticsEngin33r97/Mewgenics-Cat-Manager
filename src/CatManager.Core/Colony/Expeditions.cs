@@ -9,6 +9,7 @@ namespace CatManager.Core.Colony;
 /// </summary>
 public static class Expeditions
 {
+    /// <summary>True when the save shows that the cat has been on at least one expedition.</summary>
     public static bool HasBeenOnExpedition(CatOverview cat)
     {
         ArgumentNullException.ThrowIfNull(cat);

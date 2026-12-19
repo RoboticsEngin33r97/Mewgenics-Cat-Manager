@@ -97,6 +97,7 @@ public sealed record RankedPair(
     IReadOnlyList<ObjectiveResult> Results,
     BreedingPrediction Prediction)
 {
+    /// <summary>One line per weighted objective: raw value, scaled value and weight.</summary>
     public string Explain() => string.Join("; ", Results.Where(r => r.Objective.Weight > 0)
         .Select(r => $"{r.Objective.Title}: {r.RawText} ({r.Normalised * 100:0} % of the best–worst range, weight {r.Objective.Weight:0.#})"));
 }
@@ -124,6 +125,7 @@ public static class PairRanker
         return lowerIsBetter ? 1 - n : n;
     }
 
+    /// <summary>Predicts every eligible pair and orders them by the weighted, normalised objectives (BREEDING_FORMULAS.md §20). Pairs without a known Stimulation are skipped and counted, never given a default.</summary>
     public static PairRankingResult Rank(ColonyModel colony, KinshipCalculator kinship, HouseRooms? rooms, IReadOnlyList<PairObjective> objectives,
         PairRankingOptions options, IProgress<double>? progress = null, CancellationToken cancellation = default)
     {

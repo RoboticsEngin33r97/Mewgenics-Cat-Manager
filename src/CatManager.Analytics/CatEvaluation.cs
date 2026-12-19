@@ -47,6 +47,7 @@ public sealed record ScoreComponent(string Name, double Weight, double Value, st
 
 public sealed record RoleScore(RoleProfile Role, double Score, IReadOnlyList<ScoreComponent> Components)
 {
+    /// <summary>One line per weighted component: its value, its weight and its share of the score.</summary>
     public string Explain() => string.Join("; ", Components.Where(c => c.Weight > 0)
         .OrderByDescending(c => c.Points).Select(c => $"{c.Name} {c.Value * 100:0}% × {c.Weight:0.#} ({c.Explanation})"));
 }
@@ -60,6 +61,7 @@ public sealed class CatEvaluator
 {
     private readonly Dictionary<StatKind, (int Min, int Max)> _range;
 
+    /// <summary>Prepares the stat ranges of the compared cats; every stat component is scaled between their minimum and maximum (BREEDING_FORMULAS.md §19).</summary>
     public CatEvaluator(IEnumerable<CatOverview> comparedCats)
     {
         ArgumentNullException.ThrowIfNull(comparedCats);
@@ -76,6 +78,7 @@ public sealed class CatEvaluator
         return cat.Record.Stats.Heritable[k] + cat.Mutations.Sum(m => m.Info?.StatModifiers.GetValueOrDefault(k) ?? 0);
     }
 
+    /// <summary>Score 0–100 of one cat for one role: the weighted mean of its components. Relative to the compared cats, not a game value.</summary>
     public RoleScore Score(CatOverview cat, RoleProfile role)
     {
         ArgumentNullException.ThrowIfNull(cat);
@@ -98,5 +101,6 @@ public sealed class CatEvaluator
         return new RoleScore(role, total <= 0 ? 0 : 100 * parts.Sum(p => p.Points) / total, parts);
     }
 
+    /// <summary>Scores the cat for every role.</summary>
     public IReadOnlyList<RoleScore> ScoreAll(CatOverview cat, IEnumerable<RoleProfile> roles) => roles.Select(r => Score(cat, r)).ToList();
 }

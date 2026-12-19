@@ -52,6 +52,7 @@ public sealed record Lifeline(CatId Cat, string Name, long Born, long? End, CatS
 /// </summary>
 public static class Lifecycle
 {
+    /// <summary>Reconstructs one cat's life from the save; facts without a date stay undated.</summary>
     public static CatLife Of(ColonyModel colony, CatId id)
     {
         ArgumentNullException.ThrowIfNull(colony);

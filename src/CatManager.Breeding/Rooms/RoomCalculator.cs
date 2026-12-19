@@ -10,6 +10,7 @@ namespace CatManager.Breeding.Rooms;
 public sealed record PlacedFurniture(FurniturePlacement Placement, FurnitureInfo? Info)
 {
     public string Name => Info?.Name ?? Placement.FurnitureId;
+    /// <summary>The piece's value for one room stat; 0 when the piece is unknown (such pieces are listed in <see cref="RoomStats.UnknownFurniture"/>, never silently counted).</summary>
     public int Effect(RoomStat stat) => Info?.Effects.GetValueOrDefault(stat) ?? 0;
 }
 
@@ -44,6 +45,7 @@ public sealed record RoomStats(
 /// <summary>All rooms of the house.</summary>
 public sealed record HouseRooms(IReadOnlyList<RoomStats> Rooms, int HouseAppeal, int StoredFurniture, bool CatalogAvailable)
 {
+    /// <summary>The room with this save id, or null.</summary>
     public RoomStats? Find(string? room) => room is null ? null : Rooms.FirstOrDefault(r => r.Room == room);
 
     /// <summary>The room a cat is in, or null when the house state does not place it.</summary>
@@ -60,6 +62,7 @@ public static class RoomCalculator
 {
     public const int CrowdingFreeCats = 4;
 
+    /// <summary>Sums the furniture effects per room and for the house, adds the crowding penalty and lists unknown pieces (BREEDING_FORMULAS.md §15, ESTIMATED).</summary>
     public static HouseRooms Compute(SaveSnapshot snapshot, IGameCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(snapshot);

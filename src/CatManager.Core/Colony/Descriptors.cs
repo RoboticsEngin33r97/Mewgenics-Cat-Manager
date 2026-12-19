@@ -23,6 +23,7 @@ public enum Orientation
 /// </summary>
 public static class Descriptors
 {
+    /// <summary>The descriptive inbreeding band of a COI given as a fraction (BREEDING_FORMULAS.md §5).</summary>
     public static InbreedingCategory Inbreeding(double coi) => coi switch
     {
         < 0.10 => InbreedingCategory.NotInbred,
@@ -32,6 +33,7 @@ public static class Descriptors
         _ => InbreedingCategory.ExtremelyInbred,
     };
 
+    /// <summary>Display text of an inbreeding band.</summary>
     public static string Label(InbreedingCategory c) => c switch
     {
         InbreedingCategory.NotInbred => "Not inbred",

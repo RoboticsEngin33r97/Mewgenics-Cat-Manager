@@ -68,12 +68,24 @@ public sealed class ArtDrawingBuilder
                 var mask = new GeometryGroup { FillRule = FillRule.Nonzero };
                 foreach (var m in c.Mask)
                 {
+                    var matrix = ToMatrix(m.Matrix);
                     for (var i = 0; i < m.Shape.Fills.Count; i++)
                     {
+                        if (m.IsSpeck(i))
+                        {
+                            continue;
+                        }
+
                         var geo = Geometry(m.Shape, i, closed: true).Clone();
-                        geo.Transform = new MatrixTransform(ToMatrix(m.Matrix));
+                        geo.Transform = new MatrixTransform(matrix);
                         mask.Children.Add(geo);
                     }
+                }
+
+                // A mask that is nothing but specks (see ArtMask.IsSpeck) hides what it clips, as in the game.
+                if (mask.Children.Count == 0)
+                {
+                    return null;
                 }
 
                 group.ClipGeometry = mask;

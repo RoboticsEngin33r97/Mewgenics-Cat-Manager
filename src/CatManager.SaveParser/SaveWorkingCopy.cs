@@ -23,6 +23,7 @@ public sealed class SaveWorkingCopy : IDisposable
     public bool HasWal { get; }
     public SaveFileInfo Info { get; }
 
+    /// <summary>Makes a private copy of the save that is consistent (the game was not writing it). Retries up to <paramref name="attempts"/> times, <paramref name="retryDelay"/> apart (default 0.5 s).</summary>
     public static async Task<SaveWorkingCopy> CreateAsync(string savePath, int attempts = 5, TimeSpan? retryDelay = null, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(savePath);
@@ -61,6 +62,7 @@ public sealed class SaveWorkingCopy : IDisposable
     /// <summary>What a file looked like at one moment: whether it existed, its length and its last write time.</summary>
     internal readonly record struct FileState(bool Exists, long Length, DateTime LastWriteUtc)
     {
+        /// <summary>The file's state now; all default values when it does not exist.</summary>
         public static FileState Of(string path)
         {
             var info = new FileInfo(path);
@@ -72,6 +74,7 @@ public sealed class SaveWorkingCopy : IDisposable
     /// <summary>The database, its write-ahead log and its rollback journal at one moment.</summary>
     internal readonly record struct SaveState(FileState Main, FileState Wal, FileState Journal)
     {
+        /// <summary>The state of the database, its -wal file and its -journal file now.</summary>
         public static SaveState Of(string full) => new(FileState.Of(full), FileState.Of(full + "-wal"), FileState.Of(full + "-journal"));
     }
 
@@ -92,12 +95,29 @@ public sealed class SaveWorkingCopy : IDisposable
     /// <summary>Test hook, per async flow: runs between reading the files and checking them again.</summary>
     internal static Func<string, Task>? AfterReadForTests { get => AfterRead.Value; set => AfterRead.Value = value; }
 
+    /// <summary>
+    /// Largest save (database or -wal file) that is copied. Real saves are a few megabytes; the cap stops a wrongly
+    /// chosen or hostile file from being read into memory whole.
+    /// </summary>
+    public const long MaxFileBytes = 512L << 20;
+
+    /// <summary>
+    /// One attempt at a consistent copy: reads the database and its -wal file into memory, checks that nothing changed
+    /// meanwhile (<see cref="IsStable"/>) and writes them to a new private folder under the user's temp folder.
+    /// </summary>
+    /// <returns>The copy, or <c>null</c> when the save changed while it was read (the caller retries).</returns>
+    /// <exception cref="InvalidDataException">The database or its -wal file is larger than <see cref="MaxFileBytes"/>.</exception>
     private static async Task<SaveWorkingCopy?> TryCreateAsync(string full, CancellationToken ct)
     {
         var before = SaveState.Of(full);
         if (before.Journal.Exists)
         {
             return null;
+        }
+
+        if (before.Main.Length > MaxFileBytes || before.Wal.Length > MaxFileBytes)
+        {
+            throw new InvalidDataException($"{full} is larger than {MaxFileBytes >> 20} MB; this is not a Mewgenics save.");
         }
 
         var main = await ReadSharedAsync(full, ct).ConfigureAwait(false);
@@ -147,6 +167,7 @@ public sealed class SaveWorkingCopy : IDisposable
         return ms.ToArray();
     }
 
+    /// <summary>Deletes the private copy. Failures are ignored: the OS cleans the temp folder later.</summary>
     public void Dispose()
     {
         try

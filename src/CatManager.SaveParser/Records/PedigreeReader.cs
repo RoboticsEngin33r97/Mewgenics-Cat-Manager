@@ -16,6 +16,7 @@ public static class PedigreeReader
     public const ulong SupportedMapVersion = 0xFFFFFFFFFFFFFFF5;
     private const int MaxCapacity = 1 << 24;
 
+    /// <summary>Reads the three pedigree maps (child → parents and COI, parent pair → COI, accessible cats); inconsistencies are added to <paramref name="issues"/>.</summary>
     public static PedigreeData Read(byte[] data, ICollection<ParseIssue> issues)
     {
         ArgumentNullException.ThrowIfNull(issues);

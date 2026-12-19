@@ -51,6 +51,7 @@ public sealed class ColonyModel
     public IReadOnlyDictionary<CatId, CatOverview> Cats { get; }
     public IGameCatalog Catalog { get; }
 
+    /// <summary>Builds the colony from a parsed save: one overview per cat with resolved status, generation, relatives and game names.</summary>
     public static ColonyModel Build(SaveSnapshot snapshot, IGameCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(snapshot);

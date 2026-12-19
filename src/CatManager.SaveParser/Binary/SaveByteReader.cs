@@ -14,6 +14,7 @@ public sealed class SaveByteReader
 
     private readonly byte[] _buffer;
 
+    /// <summary>Starts reading <paramref name="buffer"/> at <paramref name="start"/>. The buffer is not copied.</summary>
     public SaveByteReader(byte[] buffer, int start = 0)
     {
         ArgumentNullException.ThrowIfNull(buffer);
@@ -38,6 +39,7 @@ public sealed class SaveByteReader
         return span;
     }
 
+    /// <summary>Reads one byte.</summary>
     public byte ReadByte(string field) => Take(1, field)[0];
 
     /// <summary>A C++ bool: one byte, 0 or 1. Other values are a format error.</summary>
@@ -53,12 +55,18 @@ public sealed class SaveByteReader
         };
     }
 
+    /// <summary>Reads a little-endian signed 32-bit integer.</summary>
     public int ReadInt32(string field) => BinaryPrimitives.ReadInt32LittleEndian(Take(4, field));
+    /// <summary>Reads a little-endian unsigned 32-bit integer.</summary>
     public uint ReadUInt32(string field) => BinaryPrimitives.ReadUInt32LittleEndian(Take(4, field));
+    /// <summary>Reads a little-endian signed 64-bit integer.</summary>
     public long ReadInt64(string field) => BinaryPrimitives.ReadInt64LittleEndian(Take(8, field));
+    /// <summary>Reads a little-endian unsigned 64-bit integer.</summary>
     public ulong ReadUInt64(string field) => BinaryPrimitives.ReadUInt64LittleEndian(Take(8, field));
+    /// <summary>Reads a little-endian IEEE 754 double.</summary>
     public double ReadDouble(string field) => BinaryPrimitives.ReadDoubleLittleEndian(Take(8, field));
 
+    /// <summary>Fills <paramref name="destination"/> with consecutive 32-bit integers.</summary>
     public void ReadInt32s(string field, Span<int> destination)
     {
         for (var i = 0; i < destination.Length; i++)
@@ -106,10 +114,13 @@ public sealed class SaveByteReader
         return Encoding.Unicode.GetString(Take((int)n * 2, field));
     }
 
+    /// <summary>Skips bytes that are known to exist but are not interpreted.</summary>
     public void Skip(int count, string field) => Take(count, field);
 
+    /// <summary>Copies the next <paramref name="count"/> bytes.</summary>
     public byte[] ReadBytes(int count, string field) => Take(count, field).ToArray();
 
+    /// <summary>Moves to an absolute position inside the buffer.</summary>
     public void Seek(int position)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(position);
@@ -117,6 +128,7 @@ public sealed class SaveByteReader
         Position = position;
     }
 
+    /// <summary>Fails when bytes are left over, so an unknown extension of a record is reported instead of ignored.</summary>
     public void ExpectEnd(string structure)
     {
         if (!AtEnd)

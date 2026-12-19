@@ -176,7 +176,83 @@ public sealed partial class GameCatalog : IGameCatalog
 
         icon ??= root;
 
-        return new AbilityInfo(id, name ?? Humanize(id), _text.Get(meta?.Str("desc")), meta?.Str("class"), variantOf, icon);
+        // What it does: this block and every block up its variant_of chain (a variant inherits its base).
+        var functions = AbilityFunction.None;
+        GonObject? at2 = block;
+        for (var hops = 0; at2 is not null && hops < 8; hops++)
+        {
+            functions |= Functions(at2, 0);
+            var parent = at2.Str("variant_of") ?? at2.Obj("meta")?.Str("variant_of");
+            at2 = parent is not null ? all.GetValueOrDefault(parent) : null;
+        }
+
+        return new AbilityInfo(id, name ?? Humanize(id), _text.Get(meta?.Str("desc")), meta?.Str("class"), variantOf, icon, functions);
+    }
+
+    /// <summary>
+    /// What one ability block does: its <c>meta.type_icon</c> (the game's own category), plus a positive <c>heal</c> or a
+    /// non-zero <c>damage</c> anywhere in it. Nesting is bounded (blocks are already depth-limited by the parser).
+    /// </summary>
+    private static AbilityFunction Functions(GonObject o, int depth)
+    {
+        var f = AbilityFunction.None;
+        if (depth > 16)
+        {
+            return f;
+        }
+
+        foreach (var (key, value) in o.Entries)
+        {
+            switch (value)
+            {
+                case GonObject child:
+                    f |= Functions(child, depth + 1);
+                    break;
+                case GonScalar s when key == "type_icon":
+                    f |= s.Value.Trim().ToLowerInvariant() switch
+                    {
+                        "attack" or "melee" => AbilityFunction.Damage,
+                        "ranged" or "magic" => AbilityFunction.Damage | AbilityFunction.RangedDamage,
+                        "heal" => AbilityFunction.Heal,
+                        "defense" => AbilityFunction.Defense,
+                        "buff" => AbilityFunction.Buff,
+                        "debuff" => AbilityFunction.Debuff,
+                        "movement" or "move" => AbilityFunction.Movement,
+                        "spawn" => AbilityFunction.Spawn,
+                        _ => AbilityFunction.None,
+                    };
+                    break;
+                case GonScalar s when key == "heal":
+                    if (LeadingNumber(s.Value) is null or > 0)
+                    {
+                        f |= AbilityFunction.Heal;
+                    }
+
+                    break;
+                case GonScalar s when key == "damage":
+                    if (LeadingNumber(s.Value) is not 0)
+                    {
+                        f |= AbilityFunction.Damage;
+                    }
+
+                    break;
+            }
+        }
+
+        return f;
+    }
+
+    /// <summary>The number an expression such as "3+bonus_melee_ability_damage" starts with; null when it starts with no number (then it is a formula, taken as non-zero).</summary>
+    private static int? LeadingNumber(string s)
+    {
+        var t = s.TrimStart();
+        var n = 0;
+        while (n < t.Length && (char.IsAsciiDigit(t[n]) || (n == 0 && t[n] == '-')))
+        {
+            n++;
+        }
+
+        return int.TryParse(t.AsSpan(0, n), System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
     }
 
     private PassiveInfo BuildPassive(string id, GonObject block)

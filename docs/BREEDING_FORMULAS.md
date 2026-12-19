@@ -58,8 +58,11 @@ Expected F of a planned kitten = φ(A, B) of the two candidate parents (same for
 | 50 – 80 % | Very high |
 | > 80 % | Extreme |
 
-**Source:** project specification (CLAUDE.md §7). **Status: descriptive only** — these bands are not game mechanics.
-How F affects birth defects and disorders is described in §10–§12.
+**Source:** project specification (CLAUDE.md §7). **Status: DOCUMENTED, descriptive only** — these bands are not game
+mechanics. The wiki's Breeding page uses the same boundaries from 10 % up (10–25 % slightly, 25–50 % moderately, 50–80 %
+highly, above 80 % extremely inbred) but calls everything below 10 % "not inbred"; the app keeps the specification's
+"Low" band for 0–10 % because the game's own effects start at 5 % (§12). How F affects birth defects and disorders is
+described in §10–§12.
 
 ## 6. Pedigree confidence
 
@@ -68,6 +71,7 @@ depth (longest recorded line), complete depth (generations in which every ancest
 recorded founder (both parents −1) and lines that end at a cat without a pedigree entry.
 "Complete" = every line ends at a recorded founder; "Partial" = some line ends at an unrecorded cat;
 "No entry" = the cat itself is not in the pedigree map (F is then unknown, not 0).
+**Status: VERIFIED** as counting on the save's own pedigree map (no game mechanic is involved).
 
 ---
 
@@ -86,6 +90,25 @@ the rules as a numbered birth process and cites datamining of game **1.1.21039**
 Confidence **DOCUMENTED** unless noted. The app reads only facts (numbers and rules) from it; no text is copied.
 All formulas live in `CatManager.Breeding/Inheritance/BreedingRules.cs`; the analytical engine
 (`InheritanceCalculator`) and the Monte Carlo simulator (`KittenSimulator`) both use only that class.
+
+### Wiki check of 2026-12-19
+
+Every rule of §7–§16 was compared again with the wiki: Breeding (revision 231183, last edited 13 September 2026),
+Disorders (last edited 16 December 2026), Stats (last edited 11 December 2026; Comfort crowding) and Skill Share
+(last edited 2 October 2026).
+
+| § | Rule | Result |
+|---|---|---|
+| 7 | Stat from one parent, (100 + \|S\|)/(200 + \|S\|) | Matches; the wiki's table (e.g. 54.55 % and 29.75 % at S = 20) is reproduced by the tests |
+| 8 | Actives: 20 % + 2.5 %·S, 2 % + 0.5 %·S, forced class parent 1 %·S, duplicate kept once | Matches |
+| 9 | Skill Share+ and passive attempt 5 % + 1 %·S | **Two errors fixed**: the guaranteed passive comes from the Skill Share+ bearer, and a step-4 passive replaces it (see §9) |
+| 10 | 15 % per parent; max(2 %, 0.4·I − 6 %) when fewer than two | Matches (Breeding and Disorders pages) |
+| 11 | Part contests, 20 % reroll of 1 in 11, 50/50 symmetry | Matches |
+| 12 | Defect above 5 %, chance 1.5·F | Chance matches; placement wording is ambiguous (see §12) |
+| 13 | Twins = product of fertilities − 1 | Matches; now stated explicitly on the wiki, label raised to DOCUMENTED |
+| 15 | Comfort −1 per cat above 4 | Matches (Stats page) |
+| — | Same-sex pairs give no kitten | Matches |
+| 1–2 | Kinship recursion, φ(x, x) = (1 + F)/2, F(kitten) = φ(parents) | Matches the wiki's definition (and is VERIFIED against the game's stored values) |
 
 Notation: S = the breeding room's Stimulation (entered by the user; no default is ever assumed),
 F = the kitten's inbreeding (§2, a fraction), I = 100·F (percent points).
@@ -112,8 +135,9 @@ F = the kitten's inbreeding (§2, a fraction), I = 100·F (percent points).
 
 | | |
 |---|---|
-| **Formula** | Skill Share+ in exactly one parent: one passive of the other parent is guaranteed (both have it: the father's — a game bug noted on the wiki). Then one attempt at 5 % + 1 %·S (certain from 95), same parent choice as §8 with class passives; a Skill Share or an already inherited passive is skipped, not rerolled. P(p) = G(p) + (1 − G(p))·attempt(p). |
-| **Status** | **DOCUMENTED**. **ESTIMATED:** the Skill Share id (`SkillShare`, level 2 = "+"), and that the guaranteed passive is chosen uniformly when the other parent has two. |
+| **Formula** | Step 2: a parent with Skill Share+ is guaranteed to pass its **own other** passive (both parents have it: only the father's — a game bug listed on the wiki). Step 4: one attempt at 5 % + 1 %·S (certain from 95), same parent choice as §8 with class passives; a Skill Share (any level) or the passive already inherited in step 2 is skipped, not rerolled. A step-4 passive that is not skipped **replaces** the step-2 passive (game bug listed on the wiki). With G(p) the step-2 chance, A(p) the step-4 chance of p and A = Σ A: P(p) = A(p) + G(p)·(1 − A); P(any) = 1 − (1 − ΣG)(1 − A). |
+| **Status** | **DOCUMENTED** (Breeding page, birth steps 2 and 4 and Known Bugs). **ESTIMATED:** the Skill Share id (`SkillShare`, level 2 = "+"); that the guaranteed passive is chosen uniformly when the bearer has more than one other passive; and which parent is the father when the sexes do not say. The Skill Share page states that Skill Share itself is never passed on, while the Breeding page says Skill Share+ does pass it when it is the bearer's other passive; the app follows the Breeding page (the more specific rule). |
+| **Correction 2026-12-19** | Until 0.8.0 the app took the guaranteed passive from the parent *without* Skill Share+ and kept a step-4 passive alongside it. Both contradict the wiki and were fixed in the analytical engine and the simulator; tests `Skill_share_is_not_passed_by_the_normal_attempt_and_skill_share_plus_guarantees_the_other_passive`, `Both_parents_with_skill_share_plus_pass_only_the_fathers_other_passive`, `Skill_share_plus_rules_agree_with_monte_carlo`. |
 
 ### 10. Disorders
 
@@ -135,14 +159,18 @@ F = the kitten's inbreeding (§2, a fraction), I = 100·F (percent points).
 | | |
 |---|---|
 | **Formula** | Only above 5 % inbreeding: chance 1.5·F (certain from 66.7 %). It never replaces a defect. |
-| **Status** | Chance **DOCUMENTED**. Where it lands is **ESTIMATED**: up to 90 % inbreeding one of the 10 part groups uniformly; above 90 % two different left/right groups. |
+| **Status** | Chance **DOCUMENTED**. Where it lands is **ESTIMATED**: up to 90 % inbreeding one of the 10 part groups uniformly; above 90 % two different left/right groups. The wiki says "one symmetric body-part group" (≤ 90 %) and "two asymmetric body-parts" (> 90 %), and that this allows up to 12 mutations or defects. It does not say whether "symmetric" limits the first case to body, head, tail, mouth and fur, and above 90 % it may mean single sides (one ear) rather than whole pairs; in that reading a mutation on the other side would survive. Inbreeding above 90 % is rare, so the effect on predictions is small. |
 
 ### 13. Twins
 
-P(twins) = fertility_A · fertility_B − 1, each fertility 1.0–1.25 stored in the save. The product is **inferred**
-from the wiki's stated maximum (56.25 % = 1.25² − 1); **DOCUMENTED/ESTIMATED**.
+P(twins) = fertility_A · fertility_B − 1, each fertility 1.0–1.25 stored in the save. **DOCUMENTED**: the wiki states
+that the combined fertility is the product of both cats' values and that the twin chance is combined − 1 (maximum
+56.25 % = 1.25² − 1).
 
 ### 14. Monte Carlo simulation
+
+**Status:** inherits the label of each rule it draws (§7–§13); the sampling itself is **VERIFIED** as mathematics
+by the agreement test below.
 
 `KittenSimulator` draws whole kittens step by step in the wiki's order with `System.Random` (seeded, one stream per
 worker), in parallel, cancellable. It shares the rule constants but none of the probability arithmetic with the
@@ -165,7 +193,7 @@ at most 0.09 percentage points.
 | | |
 |---|---|
 | **Formula** | After the symmetry step there are 10 part groups (body, head, tail, mouth, fur and five left/right pairs). Each group is a mutation with the chance from §11. The distribution of the count is the convolution of these Bernoulli trials, summed over the 12 reroll outcomes (none, or one of 11 choices) and over the inbreeding-defect outcomes (§12), which replace a mutation in the hit group. Because there are only 10 groups, at most 10 inherited mutations follow from the rules themselves; above 90 % inbreeding two groups can be defects. |
-| **Status** | **ESTIMATED** (derived from the DOCUMENTED steps). Exact enumeration; checked against Monte Carlo (test `Mutated_groups_and_disorders_agree_with_monte_carlo`). |
+| **Status** | **ESTIMATED** (derived from the DOCUMENTED steps). Exact enumeration; checked against Monte Carlo (test `Mutated_groups_and_disorders_agree_with_monte_carlo`). The wiki confirms the cap of 10 inherited mutations (one per group) and up to 12 mutations or defects above 90 % inbreeding (§12). |
 
 ### 17. Checking the Stimulation rule against the save
 
@@ -189,7 +217,7 @@ warning: the wiki states they produce no kitten.
 
 ### Tests
 
-`tests/CatManager.Tests/InheritanceTests.cs` (26 tests): every formula against the wiki's numbers and thresholds, stat
+`tests/CatManager.Tests/InheritanceTests.cs` (28 tests): every formula against the wiki's numbers and thresholds, stat
 expectation and target chance, total-stat convolution, ability parent choice and duplicates, Skill Share rules,
 independent disorders, pair symmetry, outcome sums, analytical vs Monte Carlo agreement, cancellation, and the real-save
 stat check.
@@ -212,6 +240,8 @@ cats: founder contribution p_f = mean over cats of the founder's expected gene s
 paths); effective number of founders f_e = 1 / Σ p_f²; gene diversity = 1 − mean kinship (φ over all ordered pairs,
 self included); the share of genes from unrecorded parents is reported separately. Data the save does not hold (expedition
 history, most causes of death, past room values) is listed as unavailable, never estimated.
+**Status: VERIFIED** as mathematics (standard population-genetics measures computed on save data; tests in
+`AnalyticsTests.cs`). They are not game mechanics.
 
 ### 19. Role scores
 
@@ -219,7 +249,8 @@ score = 100 · Σ wᵢ·cᵢ / Σ wᵢ, with components cᵢ ∈ [0, 1]: each st
 compared cats (effective = base + mutation stat modifiers); class fit 1 if the collar is one of the role's classes, else 0;
 "no disorders" = 0.5ⁿ for n disorders. Starting weights (Tank: CON 35, STR 25, SPD 10, other stats 2.5 each, class 10,
 no disorders 10, and similar for Fighter, Hunter / Archer, Cleric / Healer, Mage, Thief) are **subjective** and editable.
-The score is relative to the compared cats, not a game value.
+The score is relative to the compared cats, not a game value. **Status: ESTIMATED** (subjective weights; the
+arithmetic is tested in `AnalyticsTests.cs`).
 
 ### 20. Pair ranking
 
@@ -230,7 +261,8 @@ passive or ability, expected mutated groups, offspring inbreeding, any-disorder 
 scaled to 0–1 between the worst and best pair of the run (inverted where lower is better; 1 when all pairs are equal).
 score = 100 · Σ wₖ·nₖ / Σ wₖ. "Keep a mutation" combines the part groups that carry it as independent events
 (**ESTIMATED**). The explanation lists every objective's raw value, scaled value and weight. Scores compare pairs within
-one run; they are not an objectively best choice.
+one run; they are not an objectively best choice. **Status: ESTIMATED** (subjective weights on top of the labelled
+predictions of §7–§16).
 
 ### 21. Class Advisor: best cats and best pairs for a class
 
@@ -258,3 +290,13 @@ one run; they are not an objectively best choice.
 | **Game rules used** | 4 cats per adventure (the game asks before embarking with fewer: `POPUP_TRY_EMBARK_LESS_THAN_4`); one collar per class on the collar screen unless a Blank Collar adds one more (`SHOP_BLANKCOLLAR_DESC`); Medic, Thief and the advanced classes are unlocked by completing chapters (`data/adventure_progression_unlocks.gon`). **DOCUMENTED** from the game's own text and data. |
 | **Status** | The class score as a measure of how good a cat is in a class: **ESTIMATED** (§21). Which classes are unlocked is not read from the save (the user ticks them). Not weighed: abilities, passives, items, Blank Collar duplicates, and how classes work together in battle. |
 | **Tests** | `TeamPlannerTests.cs`: the best sum beats giving each cat its best class first, each class once, only collarless cats at home, only ticked classes, alternatives in order, leaving breeders home, no team without cats or classes, and the real save. |
+
+### 24. House Boss: the best team of four retired cats
+
+| | |
+|---|---|
+| **Formula** | Candidates: living retired cats in the house (`Retired` status bit, listed in `house_state`, not dead). **Fight stat** per stat k = current value as stored in the save (inherited + levelling + injuries) + Σ stat change of the cat's mutations + the stat change of its collar (game data). **Own score** = Σ of the seven fight stats + 1.5 × active abilities + 1.5 × upgraded ("+") active abilities + 2 × passives + 1 × passive levels above 1 − 2 × disorders. **Team score** = Σ own scores + 5 × number of roles covered by at least one member. Roles: *front line* (Tank, Fighter, Butcher, Monk, or a cat with a defence ability), *healer* (Cleric, or a healing ability), *ranged damage* (Hunter, Mage, Psychic, Monk, or a ranged or magic attack). The team is the best of every combination of 4 cats from a pool of at most 28 (the 22 highest own scores plus the 2 best not-yet-included cats per role, so a needed specialist is never cut). Ties: the earlier combination in own-score order. Reserves: the 4 highest own scores outside the team. A member that §22 suggests keeping for breeding gets a warning; a member that is the team's only cover for a role says so. The team score of simply the 4 highest own scores is shown for comparison. With "Weigh abilities and class mix" off, own score = fight stats only and no role bonus. |
+| **What an ability does** | Read from the game data (`data/abilities/*.gon`) for the ability and every block up its `variant_of` chain: `meta.type_icon` (the game's own category: attack/melee → damage, ranged/magic → ranged damage, heal, defense, buff, debuff, movement, spawn), a positive `heal` (or a heal formula) → heal, a non-zero `damage` → damage. An upgraded ability is one with `variant_of` (shown with "+" in the game). **VERIFIED** against the game data (test reads RangedHeal, RangedHeal2 and Dash). Many base abilities have no `type_icon`, so a ranged spell without one (e.g. Surf) is only known as damage; the class role still covers it. |
+| **Game rules used** | On the day a House Boss arrives the player picks a group of cats from the house, retired cats included; a lost fight kills every cat in it and destroys their items; the tips speak of four retired cats, high-level ones preferred (wiki: House Boss, last edited 25 Nov 2026; Butch's dialogue). Class roles: the wiki's class descriptions (Classes, last edited 18 Dec 2026): Tank "absorbing damage", Fighter "melee attacks", Cleric "keeping your team alive", Hunter "hitting things from a distance", Mage spells, Psychic "from afar", Monk ranged and melee stances, Butcher melee. Up to 4 active abilities and 2 passives; actives upgrade at level 6, passives at levels 7 and 9 (wiki: Abilities). **DOCUMENTED**. The game does not pick the cats itself. |
+| **Status** | The weights (1.5, 1.5, 2, 1, 2 and 5 per role) and the choice of the three roles: **ESTIMATED**. The wiki gives no party-composition advice, so the role bonus is a judgement, labelled as such in the app. Not weighed: what each ability is worth beyond its category, items, buff/debuff synergies and the boss itself. Super Retired cats (cannot fight again) are not marked in the save and may be listed. |
+| **Tests** | `TeamPlannerTests.cs`: fight stats with levelling, injuries and collar (not-retired and dead cats left out; ties to the higher level); ability points (actives, upgrades, passives, passive levels, disorders, unknown ids); a Cleric and a Hunter beat the 3rd and 4th Fighter (163 vs 159 and 162) while stats-only picks the four Fighters; a role from a healing ability; breeder warning; no retired cats; ability functions from the real game data; the real save. |

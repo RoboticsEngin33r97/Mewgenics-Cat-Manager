@@ -20,6 +20,10 @@ public sealed class GpakArchive
     public string Path { get; }
     public IReadOnlyCollection<string> EntryNames => _entries.Keys;
 
+    /// <summary>Reads the archive's index (names and sizes only, not the data).</summary>
+    /// <param name="path">Path of the game's <c>resources.gpak</c>.</param>
+    /// <exception cref="InvalidDataException">The index is implausible or points past the end of the file.</exception>
+    /// <exception cref="EndOfStreamException">The file ends inside the index.</exception>
     public static GpakArchive Open(string path)
     {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -53,13 +57,26 @@ public sealed class GpakArchive
         return new GpakArchive(path, entries);
     }
 
+    /// <summary>True when the archive has an entry with exactly this name.</summary>
     public bool Contains(string name) => _entries.ContainsKey(name);
 
+    /// <summary>Largest single entry read into memory; the biggest real entry is far smaller.</summary>
+    public const uint MaxEntryBytes = 1u << 30;
+
+    /// <summary>Reads one entry's bytes. The file is reopened for each read, with full sharing, so the game is never blocked.</summary>
+    /// <param name="name">Entry name as stored in the index, e.g. <c>data/classes/classes.gon</c>.</param>
+    /// <exception cref="KeyNotFoundException">The archive has no such entry.</exception>
+    /// <exception cref="InvalidDataException">The entry is larger than <see cref="MaxEntryBytes"/>.</exception>
     public byte[] Read(string name)
     {
         if (!_entries.TryGetValue(name, out var e))
         {
             throw new KeyNotFoundException($"gpak has no entry '{name}'");
+        }
+
+        if (e.Size > MaxEntryBytes)
+        {
+            throw new InvalidDataException($"gpak entry '{name}' declares {e.Size} bytes");
         }
 
         using var fs = new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -69,5 +86,6 @@ public sealed class GpakArchive
         return buffer;
     }
 
+    /// <summary>Reads an entry as UTF-8 text without a leading byte-order mark.</summary>
     public string ReadText(string name) => Encoding.UTF8.GetString(Read(name)).TrimStart('\uFEFF');
 }

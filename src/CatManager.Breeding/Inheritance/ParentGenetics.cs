@@ -43,6 +43,7 @@ public enum PartSide
 /// <summary>A body part version: the mutation table it reads from and its index there.</summary>
 public sealed record PartVersion(MutationGroup Table, int Index, PartKind Kind, string Label)
 {
+    /// <summary>True when both versions are the same entry of the same mutation table (the kind and label are not compared).</summary>
     public bool SameAs(PartVersion other) => Table == other.Table && Index == other.Index;
 }
 
@@ -88,6 +89,7 @@ public sealed record ParentGenetics(
         (PartGroup.Ears, PartSide.Left), (PartGroup.Ears, PartSide.Right),
     ];
 
+    /// <summary>True for the five left/right pairs (legs, arms, eyes, eyebrows, ears).</summary>
     public static bool IsPair(PartGroup g) => g >= PartGroup.Legs;
 
     /// <summary>The game's birth_defects disorder pool (data/passive_pools.gon), or null without game data.</summary>

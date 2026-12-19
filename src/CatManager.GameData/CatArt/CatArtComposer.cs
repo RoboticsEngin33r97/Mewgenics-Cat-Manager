@@ -30,7 +30,49 @@ public sealed record ArtGroup(SwfMatrix Matrix, IReadOnlyList<ArtNode> Children)
 /// <summary>Children clipped by the union of the mask shapes (given in the same space as the children).</summary>
 public sealed record ArtClip(IReadOnlyList<ArtMask> Mask, IReadOnlyList<ArtNode> Children) : ArtNode;
 
-public sealed record ArtMask(SwfShape Shape, SwfMatrix Matrix);
+public sealed record ArtMask(SwfShape Shape, SwfMatrix Matrix)
+{
+    /// <summary>One square pixel of the game's art, in square twips (20 twips to the pixel).</summary>
+    public const double SpeckArea = 20 * 20;
+
+    /// <summary>
+    /// Whether fill <paramref name="index"/> of the mask is a stray speck: some of the game's masks are, or carry beside
+    /// the real shape, a sliver far smaller than a pixel (13 by 6 twips on some fur patterns). The game shows nothing
+    /// there, but a renderer that smooths the mask's edge lets the clipped fur show through as a faint light dot beside
+    /// the cat. Pieces under one square pixel, once placed by <see cref="Matrix"/>, are left out of the mask.
+    /// </summary>
+    public bool IsSpeck(int index) =>
+        Area(Shape.Fills[index].Segments) * Math.Abs((Matrix.A * Matrix.D) - (Matrix.B * Matrix.C)) < SpeckArea;
+
+    /// <summary>
+    /// The area enclosed by a fill's edges, in square twips: the shoelace sum over its loops, each quadratic edge
+    /// counted exactly (⅓(P0×C + C×P2) + ⅙(P0×P2)). Each loop counts by its size, whichever way it winds, so a hole
+    /// adds rather than subtracts: an upper bound, which can never make a real piece of a mask pass for a speck.
+    /// </summary>
+    public static double Area(IReadOnlyList<SwfSegment> segments)
+    {
+        ArgumentNullException.ThrowIfNull(segments);
+        double total = 0, loop = 0;
+        SwfPoint? pos = null;
+        foreach (var s in segments)
+        {
+            if (pos != s.Start)
+            {
+                total += Math.Abs(loop);
+                loop = 0;
+            }
+
+            loop += s.Control is { } c
+                ? ((Cross(s.Start, c) + Cross(c, s.End)) / 3.0) + (Cross(s.Start, s.End) / 6.0)
+                : Cross(s.Start, s.End) / 2.0;
+            pos = s.End;
+        }
+
+        return total + Math.Abs(loop);
+
+        static double Cross(SwfPoint a, SwfPoint b) => ((double)a.X * b.Y) - ((double)a.Y * b.X);
+    }
+}
 
 /// <summary>
 /// A shape to draw. <paramref name="Paletted"/>: grey colours are palette slots (the game's palette shader for cat parts);
@@ -445,6 +487,12 @@ public sealed class CatArtComposer
     /// <summary>The marker the game's weapon animations place the weapon at (catanis.swf).</summary>
     public const string WeaponMarker = "weapon";
 
+    /// <summary>
+    /// Suffix catanis.swf adds to a front paw's name when the claws are out (arm1_claws, arm2_claws). The claws are the
+    /// paw's <c>aux</c> clip in catparts.swf (frame 1: claws, frame 2: none), the same on every paw.
+    /// </summary>
+    public const string ClawsSuffix = "_claws";
+
     public const string WeaponClip = "Weapon";
     public const string TrinketClip = "Trinket";
 
@@ -562,6 +610,13 @@ public sealed class CatArtComposer
                     f |= name.Contains("mouth_open", StringComparison.Ordinal) || name.Contains("shock", StringComparison.Ordinal) ? CatFace.MouthOpen : CatFace.Normal;
                     childOv = anim.Overrides(f);
                     name = "head";
+                }
+                else if (name is "arm1" + ClawsSuffix or "arm2" + ClawsSuffix)
+                {
+                    // Claw animations (showclaws, dash attack, falling claws) name a front paw "arm1_claws"/"arm2_claws".
+                    // It is the cat's own paw with its claws out: the paw's "aux" clip holds the claws, hidden otherwise.
+                    name = name[..^ClawsSuffix.Length];
+                    childOv = new Dictionary<string, Override>(ov, StringComparer.Ordinal) { ["aux"] = new Override(Frame: 0) };
                 }
                 else if (!ov.ContainsKey(name) && doc.KindOf(cid) == SwfCharacterKind.Sprite)
                 {

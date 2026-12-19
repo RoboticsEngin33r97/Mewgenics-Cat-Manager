@@ -9,6 +9,7 @@ namespace CatManager.Breeding.Inheritance;
 /// </summary>
 public static class InheritanceCalculator
 {
+    /// <summary>Exact chances for one kitten of parents <paramref name="a"/> and <paramref name="b"/> in the given room: each stat, the total, every active, passive and disorder, each body part, birth defects, mutated groups and twins (BREEDING_FORMULAS.md §7–§16).</summary>
     public static BreedingPrediction Predict(ParentGenetics a, ParentGenetics b, BreedingConditions conditions)
     {
         ArgumentNullException.ThrowIfNull(a);
@@ -44,6 +45,7 @@ public static class InheritanceCalculator
 
     // ---- Stats -------------------------------------------------------------------------------------------------
 
+    /// <summary>Chance of each parent's value for one stat (§7): equal values pass unchanged; otherwise Stimulation favours the higher (S ≥ 0) or lower (S &lt; 0) value with (100+|S|)/(200+|S|).</summary>
     public static StatPrediction Stat(StatKind kind, int fromA, int fromB, int stimulation)
     {
         if (fromA == fromB)
@@ -118,63 +120,72 @@ public static class InheritanceCalculator
         return (result, any);
     }
 
+    /// <summary>
+    /// Passive abilities (birth steps 2 and 4). Step 2: Skill Share+ guarantees the bearer's other passive
+    /// (<see cref="BreedingRules.SkillSharePlus"/>). Step 4: one attempt; a Skill Share (any level) or the passive
+    /// already inherited in step 2 is skipped, not rerolled. A step-4 passive that is not skipped replaces the
+    /// step-2 passive (game bug listed on the wiki). With G(x) the step-2 chance of x, A(x) the step-4 chance of x
+    /// and A the total step-4 chance, the two steps being independent: P(x) = A(x) + G(x)·(1 − A).
+    /// </summary>
+    /// <param name="a">First parent.</param>
+    /// <param name="b">Second parent.</param>
+    /// <param name="s">Stimulation of the breeding room.</param>
+    /// <param name="notes">Receives the assumptions that apply to this pair.</param>
+    /// <returns>The chance of each passive and the chance of at least one passive.</returns>
     private static (List<TraitChance>, double) Passives(ParentGenetics a, ParentGenetics b, int s, List<string> notes)
     {
-        // Step 2: Skill Share+ guarantees one passive of the other parent.
+        // Step 2: Skill Share+ guarantees the bearer's other passive.
         var guaranteed = new Dictionary<string, double>();
         var guaranteedFrom = new Dictionary<string, Origin>();
-        var aPlus = a.Passives.Any(p => p.IsSkillSharePlus);
-        var bPlus = b.Passives.Any(p => p.IsSkillSharePlus);
-        ParentGenetics? donor = null;
-        if (aPlus && !bPlus)
+        if (BreedingRules.SkillSharePlus(a, b) is { } plus)
         {
-            donor = b;
-        }
-        else if (bPlus && !aPlus)
-        {
-            donor = a;
-        }
-        else if (aPlus && bPlus)
-        {
-            donor = a.Sex == Sex.Male && b.Sex != Sex.Male ? a : b;
-            notes.Add($"Both parents have Skill Share+: the game passes only the father's passive (bug noted on the wiki); {donor.Name} is taken as the father.");
-        }
-
-        if (donor is { Passives.Count: > 0 })
-        {
-            foreach (var p in donor.Passives)
+            if (plus.BothHaveIt)
             {
-                guaranteed[p.Id] = guaranteed.GetValueOrDefault(p.Id) + 1.0 / donor.Passives.Count;
-                guaranteedFrom[p.Id] = ReferenceEquals(donor, a) ? Origin.ParentA : Origin.ParentB;
+                notes.Add($"Both parents have Skill Share+: the game passes only the father's other passive (bug noted on the wiki); {plus.Donor.Name} is taken as the father.");
             }
 
-            if (donor.Passives.Count > 1)
+            foreach (var p in plus.Pool)
             {
-                notes.Add("The Skill Share+ passive is assumed to be one of the donor's passives chosen at random (ESTIMATED).");
+                guaranteed[p.Id] = guaranteed.GetValueOrDefault(p.Id) + 1.0 / plus.Pool.Count;
+                guaranteedFrom[p.Id] = ReferenceEquals(plus.Donor, a) ? Origin.ParentA : Origin.ParentB;
+            }
+
+            if (plus.Pool.Count > 1)
+            {
+                notes.Add("The Skill Share+ parent has more than one other passive; the guaranteed one is assumed to be chosen at random (ESTIMATED).");
+            }
+
+            if (plus.Pool.Count > 0)
+            {
+                notes.Add("A passive from the normal attempt replaces the one passed by Skill Share+ (game bug noted on the wiki).");
             }
         }
 
-        // Step 4: one attempt; a Skill Share or an already guaranteed passive is skipped, not rerolled.
+        // Step 4: one attempt; a Skill Share or the step-2 passive is skipped, not rerolled.
         var pp = BreedingRules.PassiveChance(s);
         var pa = ChooseA(s, a.HasClassPassives, b.HasClassPassives);
         var q = PickChances(a.Passives.Select(x => x.Id).ToList(), b.Passives.Select(x => x.Id).ToList(), pa);
         var all = a.Passives.Concat(b.Passives).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First());
 
+        // A(x) for every passive and A, the chance that the attempt passes any passive at all.
+        var attempt = all.ToDictionary(kv => kv.Key,
+            kv => kv.Value.IsSkillShare ? 0 : pp * (q.TryGetValue(kv.Key, out var qq) ? qq.Chance : 0));
+        var attemptTotal = attempt.Values.Sum();
+
         var result = new List<TraitChance>();
-        double noneFromAttempt = 1;
         foreach (var (id, info) in all)
         {
             var g = guaranteed.GetValueOrDefault(id);
-            var attempt = info.IsSkillShare ? 0 : pp * (q.TryGetValue(id, out var qq) ? qq.Chance : 0);
-            var chance = g + (1 - g) * attempt;
-            var origin = q.TryGetValue(id, out var o) ? o.Origin : guaranteedFrom.GetValueOrDefault(id, Origin.Both);
-            var note = info.IsSkillShare ? "Skill Share is not passed by the normal attempt" : g > 0 ? "Via Skill Share+" : "";
+            var chance = attempt[id] + g * (1 - attemptTotal);
+            var origin = g > 0 && attempt[id] == 0
+                ? guaranteedFrom[id]
+                : q.TryGetValue(id, out var o) ? o.Origin : Origin.Both;
+            var note = g > 0 ? "Via Skill Share+" : info.IsSkillShare ? "Skill Share is not passed by the normal attempt" : "";
             result.Add(new TraitChance(id, info.Name + (info.Level >= 2 ? "+" : ""), origin, chance, note));
-            noneFromAttempt -= attempt;
         }
 
         var gTotal = guaranteed.Values.Sum();
-        var any = 1 - (1 - gTotal) * Math.Max(0, noneFromAttempt);
+        var any = 1 - (1 - gTotal) * Math.Max(0, 1 - attemptTotal);
         return (result.OrderByDescending(t => t.Chance).ThenBy(t => t.Name, StringComparer.Ordinal).ToList(), any);
     }
 
@@ -439,6 +450,7 @@ public static class InheritanceCalculator
         return result.OrderBy(kv => kv.Key).ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
+    /// <summary>Stable text key of a part version (table and index), used to group identical outcomes.</summary>
     public static string Key(PartVersion v)
     {
         ArgumentNullException.ThrowIfNull(v);

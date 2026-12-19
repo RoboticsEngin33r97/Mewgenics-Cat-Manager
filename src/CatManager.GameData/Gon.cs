@@ -47,11 +47,30 @@ public static class GonParser
         ArgumentNullException.ThrowIfNull(text);
         var tokens = Tokenize(text).ToList();
         var pos = 0;
-        return ReadObject(tokens, ref pos, topLevel: true, comment: null, lenient);
+        return ReadObject(tokens, ref pos, topLevel: true, comment: null, lenient, depth: 0);
     }
 
-    private static GonObject ReadObject(List<Token> t, ref int pos, bool topLevel, string? comment, bool lenient)
+    /// <summary>
+    /// Deepest nesting of objects and lists accepted. The game's files nest a handful of levels; the limit turns a
+    /// damaged or hostile file into a <see cref="FormatException"/> instead of a stack overflow, which would end the
+    /// process without a chance to recover.
+    /// </summary>
+    public const int MaxDepth = 256;
+
+    /// <summary>Reads the entries of an object up to its closing brace (or the end of the file at top level).</summary>
+    /// <param name="t">All tokens of the file.</param>
+    /// <param name="pos">Index of the first token after the opening brace; left after the closing brace.</param>
+    /// <param name="topLevel">True for the file itself, which has no braces and tolerates stray closing braces.</param>
+    /// <param name="comment">The comment that followed the opening brace, kept on the object.</param>
+    /// <param name="lenient">See <see cref="Parse(string, bool)"/>.</param>
+    /// <param name="depth">Nesting depth of this object.</param>
+    private static GonObject ReadObject(List<Token> t, ref int pos, bool topLevel, string? comment, bool lenient, int depth)
     {
+        if (depth > MaxDepth)
+        {
+            throw new FormatException($"GON: nested deeper than {MaxDepth} levels");
+        }
+
         var entries = new List<KeyValuePair<string, GonValue>>();
         while (pos < t.Count)
         {
@@ -75,7 +94,7 @@ public static class GonParser
 
             if (tk.Kind != Kind.Text && lenient && tk.Kind is Kind.Open or Kind.ListOpen)
             {
-                _ = ReadValue(t, ref pos, lenient);
+                _ = ReadValue(t, ref pos, lenient, depth);
                 continue;
             }
 
@@ -85,14 +104,21 @@ public static class GonParser
             }
 
             pos++;
-            entries.Add(new(tk.Text, ReadValue(t, ref pos, lenient)));
+            entries.Add(new(tk.Text, ReadValue(t, ref pos, lenient, depth)));
         }
 
         return new GonObject(entries, comment);
     }
 
-    private static GonValue ReadValue(List<Token> t, ref int pos, bool lenient)
+    /// <summary>Reads one value (scalar, list or object) starting at <paramref name="pos"/>, skipping comments.</summary>
+    /// <param name="depth">Nesting depth of the container that holds this value.</param>
+    private static GonValue ReadValue(List<Token> t, ref int pos, bool lenient, int depth)
     {
+        if (depth > MaxDepth)
+        {
+            throw new FormatException($"GON: nested deeper than {MaxDepth} levels");
+        }
+
         while (pos < t.Count && t[pos].Kind == Kind.Comment)
         {
             pos++;
@@ -113,7 +139,7 @@ public static class GonParser
                     comment = t[pos].Text;
                 }
 
-                return ReadObject(t, ref pos, topLevel: false, comment, lenient);
+                return ReadObject(t, ref pos, topLevel: false, comment, lenient, depth + 1);
             case Kind.ListOpen:
                 var items = new List<GonValue>();
                 while (pos < t.Count && t[pos].Kind != Kind.ListClose)
@@ -124,7 +150,7 @@ public static class GonParser
                         continue;
                     }
 
-                    items.Add(ReadValue(t, ref pos, lenient));
+                    items.Add(ReadValue(t, ref pos, lenient, depth + 1));
                 }
 
                 pos++;

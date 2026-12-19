@@ -55,8 +55,38 @@ public sealed record MutationInfo(
     IReadOnlyList<string> Tags,
     IReadOnlyList<string> Passives);
 
+/// <summary>What an ability does in battle, read from its game data (<see cref="AbilityInfo.Functions"/>).</summary>
+[Flags]
+public enum AbilityFunction
+{
+    None = 0,
+    /// <summary>Deals damage (type_icon attack, melee, ranged or magic, or a non-zero <c>damage</c>).</summary>
+    Damage = 1 << 0,
+    /// <summary>Damage from a distance (type_icon ranged or magic).</summary>
+    RangedDamage = 1 << 1,
+    /// <summary>Heals (type_icon heal, or a positive <c>heal</c>).</summary>
+    Heal = 1 << 2,
+    /// <summary>Protects (type_icon defense).</summary>
+    Defense = 1 << 3,
+    /// <summary>Strengthens allies (type_icon buff).</summary>
+    Buff = 1 << 4,
+    /// <summary>Weakens enemies (type_icon debuff).</summary>
+    Debuff = 1 << 5,
+    /// <summary>Moves (type_icon movement or move).</summary>
+    Movement = 1 << 6,
+    /// <summary>Summons (type_icon spawn).</summary>
+    Spawn = 1 << 7,
+}
+
 /// <param name="Icon">Frame label of the AbilityIcon clip (swfs/ability_icons.swf): meta.ability_icon, else the base ability's, else the id.</param>
-public sealed record AbilityInfo(string Id, string Name, string? Description, string? Class, string? VariantOf, string? Icon = null);
+/// <param name="VariantOf">The ability this one upgrades: an upgraded ("+") ability names its base in <c>variant_of</c>.</param>
+/// <param name="Functions">What it does, from <c>meta.type_icon</c>, <c>heal</c> and <c>damage</c> in its block and up its variant_of chain.</param>
+public sealed record AbilityInfo(string Id, string Name, string? Description, string? Class, string? VariantOf, string? Icon = null,
+    AbilityFunction Functions = AbilityFunction.None)
+{
+    /// <summary>An upgraded ("+") ability: it is a variant of a base ability.</summary>
+    public bool IsUpgraded => VariantOf is not null;
+}
 
 /// <param name="IconByLevel">Per-level <c>icon</c> of the passive file (e.g. DejaVu2); levels without one use the id.</param>
 public sealed record PassiveInfo(string Id, string Name, string? Class, bool IsDisorder, IReadOnlyDictionary<int, string> DescriptionByLevel, IReadOnlyDictionary<int, string>? IconByLevel = null)

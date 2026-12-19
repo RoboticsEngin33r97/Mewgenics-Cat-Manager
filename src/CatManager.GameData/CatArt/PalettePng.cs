@@ -1,6 +1,5 @@
 // Port of read_png_rows from MewTree's src/catface.py (MIT, Copyright (c) 2026 MewTree authors).
 using System.Buffers.Binary;
-using System.IO.Compression;
 using CatManager.GameData.Swf;
 
 namespace CatManager.GameData.CatArt;
@@ -8,6 +7,15 @@ namespace CatManager.GameData.CatArt;
 /// <summary>Reads rows of colours from an 8-bit, non-interlaced PNG (the game's textures/palette.png).</summary>
 public static class PalettePng
 {
+    /// <summary>Largest width or height accepted; the real palette is a few hundred pixels.</summary>
+    public const int MaxSide = 8192;
+
+    /// <summary>
+    /// Decodes every row of the PNG into colours. Any damage (a chunk that runs past the end, a size out of range,
+    /// too little pixel data, a palette index outside the palette) is reported as an <see cref="InvalidDataException"/>.
+    /// </summary>
+    /// <param name="data">The PNG file's bytes.</param>
+    /// <returns>The rows, top to bottom, each <c>width</c> colours long.</returns>
     public static IReadOnlyList<IReadOnlyList<SwfColor>> ReadRows(byte[] data)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -22,12 +30,19 @@ public static class PalettePng
         using var idat = new MemoryStream();
         while (pos + 8 <= data.Length)
         {
-            var len = (int)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(pos));
+            var len = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(pos));
+            if (len > (uint)(data.Length - pos - 8))
+            {
+                throw new InvalidDataException("palette.png: a chunk runs past the end of the file");
+            }
+
             var type = System.Text.Encoding.ASCII.GetString(data, pos + 4, 4);
-            var body = data.AsSpan(pos + 8, len);
-            pos += 12 + len;
+            var body = data.AsSpan(pos + 8, (int)len);
+            pos += 12 + (int)len;
             switch (type)
             {
+                case "IHDR" when body.Length < 13:
+                    throw new InvalidDataException("palette.png: IHDR too short");
                 case "IHDR":
                     w = (int)BinaryPrimitives.ReadUInt32BigEndian(body);
                     h = (int)BinaryPrimitives.ReadUInt32BigEndian(body[4..]);
@@ -54,17 +69,26 @@ public static class PalettePng
             throw new InvalidDataException("palette.png: unsupported PNG flavour");
         }
 
-        var bpp = ctype switch { 0 => 1, 2 => 3, 3 => 1, 4 => 2, 6 => 4, _ => throw new InvalidDataException("palette.png: colour type") };
-        idat.Position = 0;
-        byte[] raw;
-        using (var z = new ZLibStream(idat, CompressionMode.Decompress))
-        using (var ms = new MemoryStream())
+        if (w <= 0 || h <= 0 || w > MaxSide || h > MaxSide)
         {
-            z.CopyTo(ms);
-            raw = ms.ToArray();
+            throw new InvalidDataException($"palette.png: size {w}×{h} out of range");
         }
 
+        var bpp = ctype switch { 0 => 1, 2 => 3, 3 => 1, 4 => 2, 6 => 4, _ => throw new InvalidDataException("palette.png: colour type") };
+        if (ctype == 3 && plte is null)
+        {
+            throw new InvalidDataException("palette.png: indexed image without a palette");
+        }
+
+        idat.Position = 0;
         var stride = w * bpp;
+        var expected = (1 + stride) * h; // each row: filter byte + pixels
+        var raw = BoundedInflate.Zlib(idat, expected, "palette.png");
+        if (raw.Length < expected)
+        {
+            throw new InvalidDataException("palette.png: pixel data too short");
+        }
+
         var prev = new byte[stride];
         var rows = new List<IReadOnlyList<SwfColor>>(h);
         var p = 0;
@@ -92,6 +116,8 @@ public static class PalettePng
             {
                 row[x] = ctype switch
                 {
+                    3 when plte is not null && 3 * line[x] + 2 >= plte.Length =>
+                        throw new InvalidDataException("palette.png: pixel refers past the end of the palette"),
                     3 when plte is not null => new SwfColor(plte[3 * line[x]], plte[3 * line[x] + 1], plte[3 * line[x] + 2], 255),
                     2 or 6 => new SwfColor(line[x * bpp], line[x * bpp + 1], line[x * bpp + 2], 255),
                     _ => new SwfColor(line[x * bpp], line[x * bpp], line[x * bpp], 255),

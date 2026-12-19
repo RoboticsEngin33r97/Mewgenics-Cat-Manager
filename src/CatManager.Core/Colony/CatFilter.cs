@@ -52,6 +52,7 @@ public interface ICatMetadataLookup
 
 public static class CatFilter
 {
+    /// <summary>True when the cat passes every criterion that is set (an unset criterion lets every cat through).</summary>
     public static bool Matches(CatOverview cat, CatFilterCriteria f, ColonyModel colony, ICatMetadataLookup? metadata = null)
     {
         ArgumentNullException.ThrowIfNull(cat);

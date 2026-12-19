@@ -14,6 +14,7 @@ public sealed class PedigreeGraph
     private readonly Dictionary<CatId, int> _generation = [];
     private readonly HashSet<CatId> _unknownParentage = [];
 
+    /// <summary>Builds the parent and child links of every cat in <paramref name="cats"/> from the pedigree map. Parentage is never inferred from names or generations.</summary>
     public PedigreeGraph(PedigreeData? pedigree, IEnumerable<CatId> cats)
     {
         ArgumentNullException.ThrowIfNull(cats);
@@ -65,13 +66,16 @@ public sealed class PedigreeGraph
         return list;
     }
 
+    /// <summary>The cat's two recorded parents; null for an unknown parent.</summary>
     public (CatId? A, CatId? B) ParentPair(CatId id) => _parents.TryGetValue(id, out var p) ? p : (null, null);
 
     /// <summary>False when the cat has no pedigree entry at all, so its parentage is unknown (not "founder").</summary>
     public bool HasPedigree(CatId id) => _parents.ContainsKey(id);
 
+    /// <summary>True when the cat is recorded with both parents unknown.</summary>
     public bool IsFounder(CatId id) => _parents.TryGetValue(id, out var p) && p.A is null && p.B is null;
 
+    /// <summary>The cat's recorded children.</summary>
     public IReadOnlyList<CatId> ChildrenOf(CatId id) => _children.TryGetValue(id, out var c) ? c : [];
 
     /// <summary>
@@ -122,8 +126,10 @@ public sealed class PedigreeGraph
         return _generation[id];
     }
 
+    /// <summary>Every recorded ancestor of the cat (each once).</summary>
     public IReadOnlySet<CatId> AncestorsOf(CatId id) => Walk(id, ParentsOf);
 
+    /// <summary>Every recorded descendant of the cat (each once).</summary>
     public IReadOnlySet<CatId> DescendantsOf(CatId id) => Walk(id, ChildrenOf);
 
     /// <summary>Cats sharing at least one recorded parent.</summary>

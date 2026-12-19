@@ -74,6 +74,9 @@ public sealed record AppSettings
 
     /// <summary>Team Builder: leave the cats suggested to keep for breeding at home.</summary>
     public bool TeamLeaveBreeders { get; init; }
+
+    /// <summary>Team Builder, House Boss: weigh abilities and the class mix, not stats alone.</summary>
+    public bool HouseWeighAbilities { get; init; } = true;
 }
 
 /// <summary>Loads and saves <see cref="AppSettings"/>. A broken file is kept aside and defaults are used.</summary>

@@ -4,7 +4,12 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
+             xmlns:c="clr-namespace:CatManager.WPF.Converters"
+             xmlns:controls="clr-namespace:CatManager.WPF.Controls"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:PhotoStudioViewModel}">
+    <UserControl.Resources>
+        <c:BoolToVisibilityConverter x:Key="HideWhenTrue" Invert="True" />
+    </UserControl.Resources>
     <Grid Margin="16,4,16,16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -122,6 +127,16 @@
                             <Button Content="Save as PNG…" Command="{Binding SaveCommand}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0" />
                             <Button Content="Copy" Command="{Binding CopyCommand}" ToolTip="Copy the photo to the clipboard" />
                         </StackPanel>
+
+                        <TextBlock Text="Animated GIF" FontWeight="SemiBold" Margin="0,16,0,0" />
+                        <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"
+                                   Text="The chosen poses play from the start at the game's speed and loop; the moment slider does not apply. Uses the background, caption and names above. A transparent background keeps only fully see-through pixels transparent." />
+                        <TextBlock Text="GIF size" Style="{StaticResource FilterLabel}" />
+                        <ComboBox ItemsSource="{Binding GifSizes}" SelectedItem="{Binding GifSize}" DisplayMemberPath="Name" AutomationProperties.Name="GIF size" />
+                        <CheckBox Content="Preview GIF" IsChecked="{Binding PreviewGif}" Margin="0,10,0,0"
+                                  ToolTip="Play the animation live in the preview, with the same frames, timing and size as the GIF" />
+                        <Button Content="Save as GIF…" Command="{Binding SaveGifCommand}" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                ToolTip="Save the chosen animation as a looping GIF" />
                     </StackPanel>
                 </Border>
             </StackPanel>
@@ -138,7 +153,10 @@
                         </DrawingBrush.Drawing>
                     </DrawingBrush>
                 </Grid.Background>
-                <Image Source="{Binding Preview}" Stretch="Uniform" StretchDirection="DownOnly" RenderOptions.BitmapScalingMode="HighQuality" Margin="8" />
+                <Image Source="{Binding Preview}" Stretch="Uniform" StretchDirection="DownOnly" RenderOptions.BitmapScalingMode="HighQuality" Margin="8"
+                       Visibility="{Binding PreviewGif, Converter={StaticResource HideWhenTrue}}" />
+                <controls:PhotoAnimationView Animation="{Binding AnimatedPreview}" Margin="8" AutomationProperties.Name="Animated preview"
+                                             Visibility="{Binding PreviewGif, Converter={StaticResource BoolToVis}}" />
                 <TextBlock Text="{Binding Message}" Style="{StaticResource Muted}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,8" />
             </Grid>
         </Border>

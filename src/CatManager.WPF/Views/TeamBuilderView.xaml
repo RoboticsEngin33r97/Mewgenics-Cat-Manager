@@ -6,10 +6,57 @@
              xmlns:vm="clr-namespace:CatManager.WPF.ViewModels"
              xmlns:controls="clr-namespace:CatManager.WPF.Controls"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:TeamBuilderViewModel}">
+    <UserControl.Resources>
+        <!-- One cat card: used for the team members and the House Boss defenders (same property names). -->
+        <DataTemplate x:Key="MemberCard">
+            <Border Width="300" Margin="0,0,10,10" Padding="10,8" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
+                <StackPanel>
+                    <DockPanel>
+                        <controls:ClassSwatch DockPanel.Dock="Left" Class="{Binding ClassId}" Width="28" Height="28" Margin="0,0,8,0" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Score}" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip="Class score, or fight score for a House Boss fighter" />
+                        <TextBlock Text="{Binding ClassName}" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel Margin="0,8,0,0">
+                        <Button DockPanel.Dock="Right" Content="Details" Command="{Binding DataContext.OpenDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}" VerticalAlignment="Center" />
+                        <controls:CatThumbnail DockPanel.Dock="Left" Cat="{Binding Id}" Margin="0,0,8,0" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" />
+                            <TextBlock Text="{Binding Rank}" Style="{StaticResource Muted}" FontSize="11" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock Text="{Binding Stats}" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,4" />
+                    <ItemsControl ItemsSource="{Binding Notes}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,1">
+                                    <TextBlock x:Name="Mark" DockPanel.Dock="Left" Width="20" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="0,2,0,0"
+                                               Text="&#xE73E;" Foreground="#4CC26A" AutomationProperties.Name="Good" />
+                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12" />
+                                </DockPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Kind}" Value="Mixed">
+                                        <Setter TargetName="Mark" Property="Text" Value="&#xE9CE;" />
+                                        <Setter TargetName="Mark" Property="Foreground" Value="#E0C23E" />
+                                        <Setter TargetName="Mark" Property="AutomationProperties.Name" Value="Note" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Kind}" Value="Bad">
+                                        <Setter TargetName="Mark" Property="Text" Value="&#xE711;" />
+                                        <Setter TargetName="Mark" Property="Foreground" Value="#E05555" />
+                                        <Setter TargetName="Mark" Property="AutomationProperties.Name" Value="Bad" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
     <DockPanel Margin="16,8,16,16">
         <TextBlock DockPanel.Dock="Top" Text="Team Builder" Style="{StaticResource PageTitle}" />
         <TextBlock DockPanel.Dock="Top" Margin="0,6,0,10" Style="{StaticResource Muted}" MaxWidth="1100" HorizontalAlignment="Left" TextWrapping="Wrap"
-                   Text="A team for the next adventure and the class each cat should take. Only collarless cats in the house that are not retired can take a class, and the collar screen offers each class once. The team with the highest sum of class scores is suggested, with the next two as alternatives." />
+                   Text="A team for the next adventure and the class each cat should take. Only collarless cats in the house that are not retired can take a class, and the collar screen offers each class once. The team with the highest sum of class scores is suggested, with the next two as alternatives. Below: the retired cats to send against a House Boss." />
 
         <Border DockPanel.Dock="Left" Style="{StaticResource Card}" Width="260" Margin="0,0,12,0" VerticalAlignment="Top">
             <StackPanel>
@@ -51,72 +98,58 @@
                    Text="Class score (ESTIMATED): a weighted mean of the cat's stats, mutations included, with the weights of the Class Advisor (from the game's class data). The best team is the highest sum, found exactly. Abilities, passives, items and how the classes work together in battle are not weighed. With a Blank Collar you can take one class twice; the suggestion does not." />
 
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <ItemsControl ItemsSource="{Binding Teams}" AutomationProperties.Name="Suggested teams">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                            <StackPanel>
-                                <TextBlock>
-                                    <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" FontSize="15" /><Run Text="   " /><Run Text="{Binding Summary, Mode=OneWay}" />
-                                </TextBlock>
-                                <ItemsControl ItemsSource="{Binding Members}" Margin="0,8,0,0">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <WrapPanel />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Width="300" Margin="0,0,10,10" Padding="10,8" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
-                                                <StackPanel>
-                                                    <DockPanel>
-                                                        <controls:ClassSwatch DockPanel.Dock="Left" Class="{Binding ClassId}" Width="28" Height="28" Margin="0,0,8,0" />
-                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Score}" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip="Class score" />
-                                                        <TextBlock Text="{Binding ClassName}" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
-                                                    </DockPanel>
-                                                    <DockPanel Margin="0,8,0,0">
-                                                        <Button DockPanel.Dock="Right" Content="Details" Command="{Binding DataContext.OpenDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                                CommandParameter="{Binding}" VerticalAlignment="Center" />
-                                                        <controls:CatThumbnail DockPanel.Dock="Left" Cat="{Binding Id}" Margin="0,0,8,0" />
-                                                        <StackPanel VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Name}" />
-                                                            <TextBlock Text="{Binding Rank}" Style="{StaticResource Muted}" FontSize="11" />
-                                                        </StackPanel>
-                                                    </DockPanel>
-                                                    <TextBlock Text="{Binding Stats}" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,4" />
-                                                    <ItemsControl ItemsSource="{Binding Notes}">
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate>
-                                                                <DockPanel Margin="0,1">
-                                                                    <TextBlock x:Name="Mark" DockPanel.Dock="Left" Width="20" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="0,2,0,0"
-                                                                               Text="&#xE73E;" Foreground="#4CC26A" AutomationProperties.Name="Good" />
-                                                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12" />
-                                                                </DockPanel>
-                                                                <DataTemplate.Triggers>
-                                                                    <DataTrigger Binding="{Binding Kind}" Value="Mixed">
-                                                                        <Setter TargetName="Mark" Property="Text" Value="&#xE9CE;" />
-                                                                        <Setter TargetName="Mark" Property="Foreground" Value="#E0C23E" />
-                                                                        <Setter TargetName="Mark" Property="AutomationProperties.Name" Value="Note" />
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding Kind}" Value="Bad">
-                                                                        <Setter TargetName="Mark" Property="Text" Value="&#xE711;" />
-                                                                        <Setter TargetName="Mark" Property="Foreground" Value="#E05555" />
-                                                                        <Setter TargetName="Mark" Property="AutomationProperties.Name" Value="Bad" />
-                                                                    </DataTrigger>
-                                                                </DataTemplate.Triggers>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <StackPanel>
+                <ItemsControl ItemsSource="{Binding Teams}" AutomationProperties.Name="Suggested teams">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock>
+                                        <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" FontSize="15" /><Run Text="   " /><Run Text="{Binding Summary, Mode=OneWay}" />
+                                    </TextBlock>
+                                    <ItemsControl ItemsSource="{Binding Members}" Margin="0,8,0,0" ItemTemplate="{StaticResource MemberCard}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <DockPanel>
+                            <CheckBox DockPanel.Dock="Right" Content="Weigh abilities and class mix" IsChecked="{Binding WeighAbilities}" VerticalAlignment="Center"
+                                      ToolTip="On: abilities, passives and a team with front line, healer and ranged damage count. Off: the four highest fight stats only." />
+                            <TextBlock Text="House Boss: the best team of four retired cats" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" MaxWidth="1100" HorizontalAlignment="Left"
+                                   Text="When a House Boss reaches the house you pick cats from the house to fight it, retired cats included. If the fight is lost, every cat in it dies and its items are destroyed. Suggested: the four retired cats that make the strongest team together." />
+                        <TextBlock Text="{Binding HouseSummary}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <ItemsControl ItemsSource="{Binding Defenders}" Margin="0,8,0,0" ItemTemplate="{StaticResource MemberCard}" AutomationProperties.Name="Suggested House Boss fighters">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Text="Reserves: the next strongest, if one of the four should stay home" FontWeight="SemiBold" Margin="0,4,0,0" />
+                        <ItemsControl ItemsSource="{Binding Reserves}" Margin="0,8,0,0" ItemTemplate="{StaticResource MemberCard}" AutomationProperties.Name="House Boss reserves">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" MaxWidth="1100" HorizontalAlignment="Left"
+                                   Text="Team score (ESTIMATED). Each cat: the sum of the seven stats it fights with now (inherited, levelling and injuries as stored in the save, plus mutation and collar changes), plus 1.5 per active ability, 1.5 more per upgraded (+) ability, 2 per passive, 1 per passive level above 1, minus 2 per disorder. The team: those scores added up, plus 5 for each role someone covers: front line (Tank, Fighter, Butcher, Monk or a defence ability), healer (Cleric or a healing ability) and ranged damage (Hunter, Mage, Psychic, Monk or a ranged or magic attack). Roles come from the wiki's class descriptions and from what each ability does in the game data. Every combination of the most promising cats is tried. Items and the boss itself are not weighed. Cats the game no longer lets fight (Super Retired) are not marked in the save and may be listed." />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </ScrollViewer>
     </DockPanel>
 </UserControl>

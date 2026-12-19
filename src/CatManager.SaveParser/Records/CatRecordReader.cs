@@ -19,6 +19,7 @@ public static class CatRecordReader
     private const int MaxBossKills = 1024;
     private const int InjurySlots = 16;
 
+    /// <summary>Decodes one decompressed cat record of a supported version. Every field is bounds-checked; a mismatch throws <see cref="SaveFormatException"/> naming the field.</summary>
     public static CatRecord Read(CatId id, byte[] data, string framing)
     {
         var r = new SaveByteReader(data);

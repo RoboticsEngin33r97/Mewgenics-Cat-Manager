@@ -26,6 +26,7 @@ public sealed record SimulationResult(
 /// </summary>
 public static class KittenSimulator
 {
+    /// <summary>Draws <paramref name="samples"/> kittens in parallel (one seeded random stream per worker, so a run is reproducible) and tallies every outcome. Cancellation returns the tally so far, marked as cancelled.</summary>
     public static SimulationResult Run(ParentGenetics a, ParentGenetics b, BreedingConditions c, long samples, int seed,
         IProgress<double>? progress = null, CancellationToken cancellation = default)
     {
@@ -95,12 +96,11 @@ public static class KittenSimulator
 
         // Step 2: Skill Share+.
         var passives = new HashSet<string>(StringComparer.Ordinal);
-        var aPlus = a.Passives.Any(p => p.IsSkillSharePlus);
-        var bPlus = b.Passives.Any(p => p.IsSkillSharePlus);
-        var donor = aPlus && !bPlus ? b : bPlus && !aPlus ? a : aPlus && bPlus ? (a.Sex == Sex.Male && b.Sex != Sex.Male ? a : b) : null;
-        if (donor is { Passives.Count: > 0 })
+        string? sharedPassive = null;
+        if (BreedingRules.SkillSharePlus(a, b) is { Pool.Count: > 0 } plus)
         {
-            passives.Add(donor.Passives[rng.Next(donor.Passives.Count)].Id);
+            sharedPassive = plus.Pool[rng.Next(plus.Pool.Count)].Id;
+            passives.Add(sharedPassive);
         }
 
         // Step 3: two active attempts.
@@ -117,15 +117,17 @@ public static class KittenSimulator
             }
         }
 
-        // Step 4: one passive attempt; Skill Share or a passive already inherited is skipped.
+        // Step 4: one passive attempt; Skill Share or the step-2 passive is skipped, not rerolled.
+        // A passive that is not skipped replaces the step-2 passive (game bug listed on the wiki).
         if (rng.NextDouble() < BreedingRules.PassiveChance(s))
         {
             var parent = PickParent(a, b, s, a.HasClassPassives, b.HasClassPassives, rng);
             if (parent.Passives.Count > 0)
             {
                 var p = parent.Passives[rng.Next(parent.Passives.Count)];
-                if (!p.IsSkillShare)
+                if (!p.IsSkillShare && !string.Equals(p.Id, sharedPassive, StringComparison.Ordinal))
                 {
+                    passives.Clear();
                     passives.Add(p.Id);
                 }
             }
@@ -255,6 +257,7 @@ public static class KittenSimulator
         private readonly Dictionary<string, long> _disorders = new(StringComparer.Ordinal);
         private readonly Dictionary<PartGroup, Dictionary<string, long>> _parts = Enum.GetValues<PartGroup>().ToDictionary(g => g, _ => new Dictionary<string, long>(StringComparer.Ordinal));
 
+        /// <summary>Counts one simulated kitten.</summary>
         public void Add(Kitten k)
         {
             _n++;
@@ -290,6 +293,7 @@ public static class KittenSimulator
             }
         }
 
+        /// <summary>Adds another worker's counts to this one.</summary>
         public void Merge(Tally o)
         {
             _n += o._n;
@@ -313,6 +317,7 @@ public static class KittenSimulator
             }
         }
 
+        /// <summary>Turns the counts into relative frequencies.</summary>
         public SimulationResult ToResult(int seed, bool cancelled)
         {
             double n = Math.Max(1, _n);

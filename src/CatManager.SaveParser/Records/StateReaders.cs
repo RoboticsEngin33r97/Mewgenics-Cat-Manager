@@ -13,6 +13,7 @@ public static class HouseStateReader
     public const uint SupportedVersion = 0;
     private const int MaxCats = 4096;
 
+    /// <summary>Reads which room each cat in the house is in.</summary>
     public static (uint Version, IReadOnlyList<HouseAssignment> Cats) Read(byte[] data)
     {
         var r = new SaveByteReader(data);
@@ -54,6 +55,7 @@ public static class AdventureStateReader
     public const uint SupportedVersion = 5;
     private const int MaxMembers = 16;
 
+    /// <summary>Reads the cats of the current adventure party.</summary>
     public static AdventureParty Read(byte[] data)
     {
         var r = new SaveByteReader(data);
@@ -83,6 +85,7 @@ public static class FurnitureReader
 {
     public const uint SupportedVersion = 1;
 
+    /// <summary>Reads one furniture row: which piece and which room it stands in (empty room = in storage).</summary>
     public static FurniturePlacement Read(long key, byte[] data)
     {
         var r = new SaveByteReader(data);
@@ -121,6 +124,7 @@ public static class NpcProgressReader
     private const int MaxNpcs = 32;
     private const int TrailerBytes = 36;
 
+    /// <summary>Reads each character's favor progress; stops at the first block that does not fit.</summary>
     public static IReadOnlyList<NpcProgress> Read(byte[] data)
     {
         ArgumentNullException.ThrowIfNull(data);

@@ -101,4 +101,82 @@ public class DeadCatArtTests
         var look = CatLook.From(ColonyTests.Cat(1).Appearance);
         Assert.NotNull(composer.Pose(look, "deadF", dead!.Frames - 1));
     }
+
+    [GameInstalledFact]
+    public void Showing_claws_draws_the_cats_own_paw_with_its_claws_not_the_green_placeholder()
+    {
+        var gpak = GpakArchive.Open(GameInstall.Package!);
+        var composer = CatArtComposer.Load(gpak);
+        var look = CatLook.From(ColonyTests.Cat(1).Appearance);
+
+        // The claws: the "aux" clip of a paw (CatLeg) in catparts.swf, at its first frame.
+        var parts = SwfDocument.Load(gpak.Read("swfs/catparts.swf"));
+        var aux = parts.DisplayList(parts.Symbols["CatLeg"], 0).Single(p => p.Name == "aux").CharacterId!.Value;
+        var claws = parts.DisplayList(aux, 0).Select(p => p.CharacterId!.Value).ToHashSet();
+        Assert.NotEmpty(claws);
+
+        var anim = composer.Animation("showclawsF");
+        Assert.True(anim is { Frames: > 0 }, "showclawsF");
+        var frame = PhotoPoses.Frame(PhotoPoses.All.Single(p => p.Label == "showclawsF").Moment, anim!.Frames);
+        var shown = Shapes(composer.Pose(look, "showclawsF", frame)!.Root);
+        var idle = Shapes(composer.Pose(look, "idleF", 0)!.Root);
+
+        var green = new SwfColor(88, 255, 0, 255);
+        Assert.DoesNotContain(shown, s => s.Shape.Fills.Any(f => f.Fill is SwfSolidFill { Color: var c } && c == green));
+        Assert.Contains(shown, s => claws.Contains(s.Shape.Id));
+        Assert.DoesNotContain(idle, s => claws.Contains(s.Shape.Id));
+    }
+
+    private static List<ArtShape> Shapes(ArtNode n) => n switch
+    {
+        ArtShape s => [s],
+        ArtGroup g => g.Children.SelectMany(Shapes).ToList(),
+        ArtClip c => c.Children.SelectMany(Shapes).ToList(),
+        _ => [],
+    };
+}
+
+public class ArtMaskSpeckTests
+{
+    private static SwfSegment Line(int x0, int y0, int x1, int y1) => new(new SwfPoint(x0, y0), null, new SwfPoint(x1, y1));
+
+    [Fact]
+    public void Area_is_exact_for_straight_and_curved_edges_whichever_way_they_wind()
+    {
+        SwfSegment[] square = [Line(0, 0, 100, 0), Line(100, 0, 100, 100), Line(100, 100, 0, 100), Line(0, 100, 0, 0)];
+        Assert.Equal(10_000, ArtMask.Area(square), 6);
+        Assert.Equal(10_000, ArtMask.Area(square.Reverse().Select(s => new SwfSegment(s.End, null, s.Start)).ToList()), 6);
+
+        // A parabola over a chord of 200 with its control 100 up encloses ⅔ · 200 · 50.
+        SwfSegment[] dome = [new(new SwfPoint(0, 0), new SwfPoint(100, 100), new SwfPoint(200, 0)), Line(200, 0, 0, 0)];
+        Assert.Equal(2.0 / 3 * 200 * 50, ArtMask.Area(dome), 6);
+
+        // Two loops of one fill add up.
+        Assert.Equal(20_000, ArtMask.Area([.. square, .. square.Select(s => new SwfSegment(new SwfPoint(s.Start.X + 500, s.Start.Y), null, new SwfPoint(s.End.X + 500, s.End.Y)))]), 6);
+    }
+
+    [Fact]
+    public void A_piece_under_one_square_pixel_once_placed_is_a_speck()
+    {
+        var tiny = new SwfShape(1, new SwfRect(0, 0, 13, 6), [new SwfFillPath(new SwfSolidFill(new SwfColor(0, 0, 0, 255)), [Line(0, 0, 13, 0), Line(13, 0, 13, 6), Line(13, 6, 0, 0)])], []);
+        Assert.True(new ArtMask(tiny, SwfMatrix.Identity).IsSpeck(0));
+        // Scaled up 10 times it covers about two pixels and stays.
+        Assert.False(new ArtMask(tiny, new SwfMatrix(10, 0, 0, 10, 0, 0)).IsSpeck(0));
+    }
+
+    [GameInstalledFact]
+    public void The_stray_fur_mask_of_the_game_is_a_speck_and_the_real_masks_are_not()
+    {
+        var parts = SwfDocument.Load(GpakArchive.Open(GameInstall.Package!).Read("swfs/catparts.swf"));
+        // Mask shape 9141 is nothing but a 13 by 6 twip sliver; it drew faint light dots beside some cats.
+        var stray = new ArtMask(parts.Shape(9141), SwfMatrix.Identity);
+        Assert.InRange(ArtMask.Area(stray.Shape.Fills[0].Segments), 1, ArtMask.SpeckArea / 4);
+        Assert.True(stray.IsSpeck(0));
+
+        // A fur pattern's real mask is hundreds of pixels: WPF measures 279 418 square twips for this one. Holes count
+        // by their size too, so the area is an upper bound: a real piece can never pass for a speck.
+        var real = new ArtMask(parts.Shape(7422), SwfMatrix.Identity);
+        Assert.True(ArtMask.Area(real.Shape.Fills[0].Segments) >= 279_418);
+        Assert.False(real.IsSpeck(0));
+    }
 }

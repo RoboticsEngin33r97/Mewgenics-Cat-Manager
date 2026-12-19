@@ -45,6 +45,20 @@ short is not a valid SQLite database. The app then shows *Could not load the sav
   must exist (or not) in the same way, with the same length and write time, and the bytes read must match. Otherwise
   the copy is dropped and retried, up to 5 times.
 
+## Security review of 2026-12-19
+
+- **Saves** are opened with `PRAGMA query_only = ON` and `trusted_schema = OFF`. Rows whose key or data has an
+  unexpected type become parser messages instead of stopping the load. A save or `-wal` file over 512 MB is refused
+  before it is read into memory. All SQL is constant text; nothing from a save is put into a query.
+- **Game data** (`HardeningTests.cs`): zlib data in SWF files, SWF bitmaps and `palette.png` is inflated with a ceiling
+  (the SWF's declared size, the bitmap's pixel count, the PNG's rows), so a decompression bomb is refused. PNG chunk
+  lengths, image sizes and palette indices and SWF tag lengths are checked without integer overflow. GON nesting is
+  limited to 256 levels, so a hostile file cannot overflow the stack (which would end the process). Archive entries
+  over 1 GB are refused.
+- Checked and found sound: bounds-checked binary reader with size caps before every allocation, the LZ4 size cap,
+  parameterised SQL in the notes database, archive entry names never used as paths outside the target folder, and
+  Explorer opened only on the app's own folders.
+
 ## Errors in the app
 
 - **UI-thread errors:** written to the log and shown in a message; the app keeps running.

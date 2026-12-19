@@ -5,6 +5,7 @@ public sealed record StatBlock(int Strength, int Dexterity, int Constitution, in
 {
     public const int Count = 7;
 
+    /// <summary>Builds a stat block from seven values in the order of <see cref="StatKind"/>.</summary>
     public static StatBlock FromSpan(ReadOnlySpan<int> v)
     {
         if (v.Length != Count)
@@ -29,6 +30,7 @@ public sealed record StatBlock(int Strength, int Dexterity, int Constitution, in
 
     public int Total => Strength + Dexterity + Constitution + Intelligence + Speed + Charisma + Luck;
 
+    /// <summary>Adds two stat blocks stat by stat.</summary>
     public static StatBlock operator +(StatBlock a, StatBlock b)
     {
         ArgumentNullException.ThrowIfNull(a);

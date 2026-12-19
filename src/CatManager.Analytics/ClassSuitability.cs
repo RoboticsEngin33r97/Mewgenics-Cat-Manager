@@ -18,12 +18,14 @@ public sealed record ClassProfile(ClassInfo Class, IReadOnlyDictionary<StatKind,
 {
     public double TotalWeight => Weights.Values.Where(w => w > 0).Sum();
 
+    /// <summary>Profile with the starting weights read from the game's class data (BREEDING_FORMULAS.md §21).</summary>
     public static ClassProfile FromGameData(ClassInfo info)
     {
         ArgumentNullException.ThrowIfNull(info);
         return new ClassProfile(info, Enum.GetValues<StatKind>().ToDictionary(k => k, k => StartingWeight(info, k)));
     }
 
+    /// <summary>Starting weight of a stat for a class: the collar's positive stat bonus plus 1 when the class can raise the stat on level-up (ESTIMATED use of game data).</summary>
     public static double StartingWeight(ClassInfo info, StatKind k)
     {
         ArgumentNullException.ThrowIfNull(info);
@@ -49,6 +51,7 @@ public sealed record ClassProfile(ClassInfo Class, IReadOnlyDictionary<StatKind,
             x.up ? "level-up" : null,
         }.OfType<string>()) + ")"));
 
+    /// <summary>Three-letter abbreviation of a stat, as in the game.</summary>
     public static string Abbreviation(StatKind k) => k switch
     {
         StatKind.Strength => "STR",
@@ -67,6 +70,7 @@ public sealed record ClassProfile(ClassInfo Class, IReadOnlyDictionary<StatKind,
 /// <param name="BaseScore">Class score with base stats only (what a kitten can inherit).</param>
 public sealed record ClassCandidate(CatOverview Cat, double Score, double BaseScore, IReadOnlyDictionary<StatKind, (int Base, int Effective)> Stats)
 {
+    /// <summary>One line per stat: the cat's value, its weight and its contribution to the class score.</summary>
     public string Explain(ClassProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
@@ -123,6 +127,7 @@ public sealed record ClassTarget(ClassProfile Profile, double Threshold, bool Re
         return [.. dist.OrderBy(d => d.Value)];
     }
 
+    /// <summary>Distribution of the kitten's class score and the chance that it reaches the threshold (and, if required, has no disorder; disorders are independent of stats, §10).</summary>
     public KittenClassOutlook Outlook(BreedingPrediction prediction)
     {
         var dist = Distribution(prediction);
@@ -132,6 +137,7 @@ public sealed record ClassTarget(ClassProfile Profile, double Threshold, bool Re
         return new KittenClassOutlook(dist.Sum(d => d.Value * d.Chance), dist[0].Value, dist[^1].Value, atLeast, suitable, prediction.AnyDisorderChance);
     }
 
+    /// <summary>Chance that a kitten of the predicted pair is suitable (see <see cref="Outlook"/>).</summary>
     public double Chance(BreedingPrediction prediction) => Outlook(prediction).ChanceSuitable;
 }
 
@@ -165,6 +171,7 @@ public sealed record PairReason(ReasonKind Kind, string Brief, string Text, doub
 /// <param name="Beaten">How many of them have a lower class score than this cat.</param>
 public sealed record ClassFit(ClassInfo Class, ClassProfile Profile, ClassCandidate Candidate, int Holders, int Beaten)
 {
+    /// <summary>Explanation of the candidate's score for this class.</summary>
     public string Explain() => Candidate.Explain(Profile);
 }
 

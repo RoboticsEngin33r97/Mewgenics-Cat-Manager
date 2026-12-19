@@ -15,6 +15,7 @@ public sealed record StatisticsFilter
 
     public static StatisticsFilter All { get; } = new();
 
+    /// <summary>True when the cat passes every part of the filter; an unset part lets every cat through.</summary>
     public bool Matches(CatOverview c)
     {
         ArgumentNullException.ThrowIfNull(c);
@@ -97,6 +98,7 @@ public sealed record ColonyStatisticsResult(
 /// </summary>
 public static class ColonyStatistics
 {
+    /// <summary>Counts, averages, distributions and genetic diversity of the cats in the filter (BREEDING_FORMULAS.md §18). Data the save does not hold is reported as unavailable.</summary>
     public static ColonyStatisticsResult Compute(ColonyModel colony, KinshipCalculator? kinship, StatisticsFilter? filter = null)
     {
         ArgumentNullException.ThrowIfNull(colony);
@@ -194,6 +196,7 @@ public static class ColonyStatistics
             cats.Count(c => c.Record.Progress.ClearedZonesBits != 0), unavailable);
     }
 
+    /// <summary>True for a cat in the house or on an adventure.</summary>
     public static bool IsLiving(CatOverview c)
     {
         ArgumentNullException.ThrowIfNull(c);
@@ -293,6 +296,7 @@ public static class ColonyStatistics
             .Select(v => new DataPoint(v.ToString(System.Globalization.CultureInfo.InvariantCulture), counts.GetValueOrDefault(v))).ToList();
     }
 
+    /// <summary>Display text of a status.</summary>
     public static string StatusLabel(CatStatus s) => s switch
     {
         CatStatus.InHouse => "In house",

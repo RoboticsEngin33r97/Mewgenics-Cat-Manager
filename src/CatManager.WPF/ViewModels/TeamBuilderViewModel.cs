@@ -24,6 +24,10 @@ public sealed partial class TeamClassChoice(string id, string name, bool advance
 public sealed record TeamMemberRow(CatId Id, string Name, string ClassId, string ClassName, string Score, string Rank, string Stats,
     IReadOnlyList<PairReason> Notes);
 
+/// <summary>One retired cat suggested for (or held back from) a House Boss fight.</summary>
+public sealed record HouseDefenderRow(CatId Id, string Name, string ClassId, string ClassName, string Score, string Rank, string Stats,
+    IReadOnlyList<PairReason> Notes);
+
 /// <summary>A suggested team.</summary>
 public sealed record TeamCard(string Title, string Summary, IReadOnlyList<TeamMemberRow> Members);
 
@@ -44,6 +48,7 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         _settings = settings;
         Size = Math.Clamp(settings.Current.TeamSize, 1, TeamPlanner.MaxTeamSize);
         LeaveBreeders = settings.Current.TeamLeaveBreeders;
+        WeighAbilities = settings.Current.HouseWeighAbilities;
         _colony.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ColonyService.Colony))
@@ -61,12 +66,29 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
     public ObservableCollection<TeamClassChoice> Classes { get; } = [];
     public ObservableCollection<TeamCard> Teams { get; } = [];
 
+    /// <summary>The four strongest retired cats for a House Boss fight.</summary>
+    public ObservableCollection<HouseDefenderRow> Defenders { get; } = [];
+
+    /// <summary>The next strongest retired cats.</summary>
+    public ObservableCollection<HouseDefenderRow> Reserves { get; } = [];
+
     [ObservableProperty] public partial int Size { get; set; }
 
     /// <summary>Leave the cats Keep or Give Away suggests keeping for breeding at home.</summary>
     [ObservableProperty] public partial bool LeaveBreeders { get; set; }
 
     [ObservableProperty] public partial string Summary { get; private set; } = "";
+
+    [ObservableProperty] public partial string HouseSummary { get; private set; } = "";
+
+    /// <summary>House Boss: weigh abilities and the class mix (true) or stats alone.</summary>
+    [ObservableProperty] public partial bool WeighAbilities { get; set; }
+
+    partial void OnWeighAbilitiesChanged(bool value)
+    {
+        _settings.Update(s => s with { HouseWeighAbilities = value });
+        Compute();
+    }
 
     partial void OnSizeChanged(int value)
     {
@@ -81,11 +103,17 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenDetails(TeamMemberRow? row)
+    /// <summary>Opens Cat Details for a team member or a House Boss defender (both cards share one template).</summary>
+    private void OpenDetails(object? row)
     {
-        if (row is not null)
+        switch (row)
         {
-            DetailsRequested?.Invoke(this, row.Id);
+            case TeamMemberRow m:
+                DetailsRequested?.Invoke(this, m.Id);
+                break;
+            case HouseDefenderRow d:
+                DetailsRequested?.Invoke(this, d.Id);
+                break;
         }
     }
 
@@ -150,9 +178,12 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         }
 
         Teams.Clear();
+        Defenders.Clear();
+        Reserves.Clear();
         if (_colony.Colony is not { } colony)
         {
             Summary = "";
+            HouseSummary = "";
             return;
         }
 
@@ -179,7 +210,50 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
                 [.. t.Members.Select(m => new TeamMemberRow(m.Cat.Id, $"{m.Cat.Name} {Formatting.SexGlyph(m.Cat.Record.Sex)}", m.Class.Id, m.Class.Name,
                     m.Candidate.Score.ToString("0.00", CultureInfo.CurrentCulture), Inv($"#{m.Rank} of {m.Candidates} for {m.Class.Name}"), m.Explain(), m.Notes))]));
         }
+
+        ComputeHouseDefence(colony);
     }
+
+    /// <summary>Fills the House Boss suggestion: the strongest retired cats in the house (HouseDefence).</summary>
+    private void ComputeHouseDefence(Core.Colony.ColonyModel colony)
+    {
+        var house = HouseDefence.Suggest(colony, _breeders, HouseDefenceWeights.Default with { WeighAbilities = WeighAbilities });
+        foreach (var d in house.Defenders)
+        {
+            Defenders.Add(DefenderRow(d));
+        }
+
+        foreach (var d in house.Reserves)
+        {
+            Reserves.Add(DefenderRow(d));
+        }
+
+        HouseSummary = house.Candidates switch
+        {
+            0 => "No retired cats in the house. A cat retires when it comes back from an adventure.",
+            < HouseDefence.PartySize => Inv($"Only {house.Candidates} retired cat{(house.Candidates == 1 ? "" : "s")} in the house; the fight is meant for four."),
+            _ => Inv($"{house.Candidates} retired cats in the house. Team score {house.Score:0.#} for the four below."),
+        };
+        if (WeighAbilities && house.Candidates > 0)
+        {
+            HouseSummary += house.Covered == TeamRole.None
+                ? " Nobody covers front line, healer or ranged damage."
+                : Inv($" Covers {HouseDefence.RoleNames(house.Covered)} (+{house.RoleBonus:0.#}).");
+            if (house.Missing != TeamRole.None)
+            {
+                HouseSummary += $" No {HouseDefence.RoleNames(house.Missing)} among the retired cats chosen.";
+            }
+
+            if (house.Score > house.StrongestFourScore + 1e-9)
+            {
+                HouseSummary += Inv($" The class mix beats simply the four highest scores ({house.StrongestFourScore:0.#}).");
+            }
+        }
+    }
+
+    private static HouseDefenderRow DefenderRow(HouseDefender d) =>
+        new(d.Cat.Id, $"{d.Cat.Name} {Formatting.SexGlyph(d.Cat.Record.Sex)}", d.Class?.Id ?? d.Cat.Record.Collar, d.Class?.Name ?? "Collarless",
+            d.Score.ToString("0.#", CultureInfo.CurrentCulture), Inv($"#{d.Rank} of the retired cats, level {d.Cat.Record.Level}"), d.Explain(), d.Notes);
 
     private static string Inv(FormattableString s) => s.ToString(CultureInfo.CurrentCulture);
 }

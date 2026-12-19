@@ -1,6 +1,5 @@
 // Port of the SWF reading parts of MewTree's src/catface.py (MIT, Copyright (c) 2026 MewTree authors).
 using System.Collections.Concurrent;
-using System.IO.Compression;
 
 namespace CatManager.GameData.Swf;
 
@@ -81,13 +80,10 @@ public sealed class SwfDocument
                 body = swf[8..];
                 break;
             case "CWS":
-                using (var z = new ZLibStream(new MemoryStream(swf, 8, swf.Length - 8), CompressionMode.Decompress))
-                using (var ms = new MemoryStream())
-                {
-                    z.CopyTo(ms);
-                    body = ms.ToArray();
-                }
-
+                // Bytes 4–7 hold the uncompressed file length (header included); never inflate past it.
+                var declared = BitConverter.ToUInt32(swf, 4);
+                var limit = (int)Math.Min(Math.Max(declared, 8u) - 8, (uint)BoundedInflate.DefaultMaxBytes);
+                body = BoundedInflate.Zlib(swf, 8, swf.Length - 8, limit, "SWF");
                 break;
             default:
                 throw new InvalidDataException($"SWF: unsupported container '{sig}'");
@@ -222,15 +218,10 @@ public sealed class SwfDocument
         }
 
         int w = U16(c.Pos + 3), h = U16(c.Pos + 5);
-        byte[] raw;
-        using (var z = new ZLibStream(new MemoryStream(_b, c.Pos + 7, c.Len - 7), CompressionMode.Decompress))
-        using (var ms = new MemoryStream())
-        {
-            z.CopyTo(ms);
-            raw = ms.ToArray();
-        }
-
         var n = w * h;
+
+        // Format 5 holds exactly 4 bytes per pixel; more output than that is never needed.
+        var raw = BoundedInflate.Zlib(_b, c.Pos + 7, c.Len - 7, n * 4, "SWF bitmap");
         if (raw.Length < n * 4)
         {
             return null;
@@ -262,11 +253,17 @@ public sealed class SwfDocument
             var len = h & 0x3F;
             if (len == 0x3F)
             {
+                if (pos + 4 > b.Length)
+                {
+                    throw new InvalidDataException("SWF: tag header runs past end of data");
+                }
+
                 len = BitConverter.ToInt32(b, pos);
                 pos += 4;
             }
 
-            if (len < 0 || pos + len > b.Length)
+            // Written as a subtraction so that a huge length cannot overflow past the check.
+            if (len < 0 || len > b.Length - pos)
             {
                 throw new InvalidDataException("SWF: tag runs past end of data");
             }

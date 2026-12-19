@@ -49,6 +49,7 @@ public sealed class RelationshipAnalyzer(KinshipCalculator kinship)
     /// <summary>Upper bound for paths listed per side, to keep dense pedigrees cheap.</summary>
     public int MaxPathsPerSide { get; init; } = 5000;
 
+    /// <summary>Lists the shared ancestors of two cats and every pair of upward lines that meet only at that ancestor, with each line's share of φ (Wright's path method, BREEDING_FORMULAS.md §3), next to the exact recursive φ and r.</summary>
     public RelationshipAnalysis Analyze(CatId a, CatId b)
     {
         var truncated = false;
@@ -156,6 +157,7 @@ public sealed record PedigreeCompleteness(bool HasEntry, int Depth, int Complete
     public PedigreeConfidence Confidence =>
         !HasEntry ? PedigreeConfidence.Unknown : UnknownLines == 0 ? PedigreeConfidence.Complete : PedigreeConfidence.Partial;
 
+    /// <summary>Walks up a cat's recorded ancestry and counts how deep it goes and where its lines end (BREEDING_FORMULAS.md §6).</summary>
     public static PedigreeCompleteness Of(KinshipCalculator kinship, CatId id)
     {
         ArgumentNullException.ThrowIfNull(kinship);
@@ -246,6 +248,7 @@ public enum InbreedingRisk
 
 public static class InbreedingRiskScale
 {
+    /// <summary>The descriptive inbreeding band for a COI given as a fraction (BREEDING_FORMULAS.md §5; not a game mechanic).</summary>
     public static InbreedingRisk Of(double coi) => coi switch
     {
         <= 0 => InbreedingRisk.None,
@@ -256,6 +259,7 @@ public static class InbreedingRiskScale
         _ => InbreedingRisk.Extreme,
     };
 
+    /// <summary>Display text of an inbreeding band.</summary>
     public static string Label(InbreedingRisk r) => r switch
     {
         InbreedingRisk.None => "No known inbreeding",

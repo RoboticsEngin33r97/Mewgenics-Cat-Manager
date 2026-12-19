@@ -126,10 +126,46 @@ public sealed class InheritanceTests
         Assert.Equal(0, p.Passives.Single(t => t.Id == HeritablePassive.SkillShareId).Chance, Eps);
         Assert.Equal(0.05 * 0.5, p.Passives.Single(t => t.Id == "Y").Chance, Eps);
 
-        var plus = Parent(1, passives: [Pas(HeritablePassive.SkillShareId, 2)]);
-        var q = InheritanceCalculator.Predict(plus, b, new BreedingConditions(0, 0));
-        Assert.Equal(1, q.Passives.Single(t => t.Id == "Y").Chance, Eps);
-        Assert.Equal(1, q.AnyPassiveChance, Eps);
+        // Skill Share+ passes the bearer's OTHER passive (wiki, birth step 2), not the other parent's.
+        var plusAlone = Parent(1, passives: [Pas(HeritablePassive.SkillShareId, 2)]);
+        var q = InheritanceCalculator.Predict(plusAlone, b, new BreedingConditions(0, 0));
+        Assert.Equal(0.05 * 0.5, q.Passives.Single(t => t.Id == "Y").Chance, Eps);
+
+        // Bearer has Skill Share+ and X. S = 0: each parent 50 %, A(X) = 0.05·0.5·0.5, A(Y) = 0.05·0.5.
+        // P(X) = A(X) + 1·(1 − A), since a passive from the normal attempt replaces the guaranteed one.
+        var plus = Parent(1, passives: [Pas(HeritablePassive.SkillShareId, 2), Pas("X", 1)]);
+        var r = InheritanceCalculator.Predict(plus, b, new BreedingConditions(0, 0));
+        const double ax = 0.05 * 0.25, ay = 0.05 * 0.5;
+        Assert.Equal(ax + (1 - ax - ay), r.Passives.Single(t => t.Id == "X").Chance, Eps);
+        Assert.Equal(ay, r.Passives.Single(t => t.Id == "Y").Chance, Eps);
+        Assert.Equal(1, r.AnyPassiveChance, Eps);
+    }
+
+    [Fact]
+    public void Both_parents_with_skill_share_plus_pass_only_the_fathers_other_passive()
+    {
+        var mother = Parent(1, Sex.Female, passives: [Pas(HeritablePassive.SkillShareId, 2), Pas("M", 1)]);
+        var father = Parent(2, Sex.Male, passives: [Pas(HeritablePassive.SkillShareId, 2), Pas("F", 1)]);
+        var p = InheritanceCalculator.Predict(mother, father, new BreedingConditions(0, 0));
+        const double each = 0.05 * 0.25;
+        Assert.Equal(each + (1 - 2 * each), p.Passives.Single(t => t.Id == "F").Chance, Eps);
+        Assert.Equal(each, p.Passives.Single(t => t.Id == "M").Chance, Eps);
+    }
+
+    [Fact]
+    public void Skill_share_plus_rules_agree_with_monte_carlo()
+    {
+        var mother = Parent(1, Sex.Female, passives: [Pas(HeritablePassive.SkillShareId, 2), Pas("M", 1)]);
+        var father = Parent(2, Sex.Male, passives: [Pas("F", 1), Pas("G", 1)]);
+        var c = new BreedingConditions(40, 0);
+        var exact = InheritanceCalculator.Predict(mother, father, c);
+        var sim = KittenSimulator.Run(mother, father, c, 200_000, seed: 7);
+        foreach (var t in exact.Passives)
+        {
+            var got = sim.Passives.GetValueOrDefault(t.Id);
+            var se = Math.Sqrt(Math.Max(t.Chance * (1 - t.Chance), 1e-9) / 200_000);
+            Assert.True(Math.Abs(got - t.Chance) < 5 * se + 1e-9, $"{t.Id}: exact {t.Chance}, simulated {got}");
+        }
     }
 
     [Fact]

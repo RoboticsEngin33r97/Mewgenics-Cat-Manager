@@ -23,6 +23,7 @@ public sealed class KinshipCalculator
     private readonly List<string> _issues = [];
     private readonly Lock _lock = new();
 
+    /// <summary>Builds the calculator from the save's pedigree map and computes the COI of every recorded cat at once, parents before kittens (see BREEDING_FORMULAS.md §1–§2). A null pedigree gives an empty calculator.</summary>
     public KinshipCalculator(PedigreeData? pedigree)
     {
         Pedigree = pedigree;
@@ -43,8 +44,10 @@ public sealed class KinshipCalculator
     /// <summary>Problems found in the pedigree (cycles). Empty for a consistent save.</summary>
     public IReadOnlyList<string> Issues => _issues;
 
+    /// <summary>True when the cat has its own entry in the pedigree map (its parents are recorded, possibly as unknown).</summary>
     public bool HasEntry(CatId id) => _parents.ContainsKey(id);
 
+    /// <summary>The cat's recorded parents; null for an unknown parent or a cat without a pedigree entry.</summary>
     public (CatId? A, CatId? B) ParentsOf(CatId id) => _parents.TryGetValue(id, out var p) ? p : (null, null);
 
     /// <summary>Recomputed COI of a cat; null when it has no pedigree entry (then its inbreeding is unknown, not zero).</summary>

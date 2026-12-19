@@ -55,6 +55,7 @@ public sealed record StimulationEvidenceReport(
 /// </summary>
 public static class StimulationEvidence
 {
+    /// <summary>Compares kittens born between consecutive saves with the Stimulation rule and with 50/50 (BREEDING_FORMULAS.md §17).</summary>
     public static StimulationEvidenceReport Analyse(IReadOnlyList<SaveSnapshot> saves, IGameCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(saves);

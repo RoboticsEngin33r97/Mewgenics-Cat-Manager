@@ -1,3 +1,5 @@
+using CatManager.Core.Models;
+
 namespace CatManager.Breeding.Inheritance;
 
 /// <summary>
@@ -24,6 +26,34 @@ public static class BreedingRules
 
     /// <summary>Second active-ability attempt: 2 % + 0.5 % per Stimulation (certain from 196).</summary>
     public static double SecondActiveChance(int stimulation) => Clamp01(0.02 + 0.005 * stimulation);
+
+    /// <summary>
+    /// Step 2, Skill Share+: the parent that has Skill Share+ is guaranteed to pass its <em>other</em> passive.
+    /// When both parents have it, only the father's other passive is passed (a game bug listed on the wiki).
+    /// Returns that parent and the passives it can pass (its list with the Skill Share+ entry removed once),
+    /// or <c>null</c> when neither parent has Skill Share+. The wiki does not say how a cat with more than one
+    /// other passive chooses; the caller draws uniformly (ESTIMATED).
+    /// </summary>
+    /// <param name="a">First parent.</param>
+    /// <param name="b">Second parent.</param>
+    public static (ParentGenetics Donor, IReadOnlyList<HeritablePassive> Pool, bool BothHaveIt)? SkillSharePlus(ParentGenetics a, ParentGenetics b)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        var aPlus = a.Passives.Any(p => p.IsSkillSharePlus);
+        var bPlus = b.Passives.Any(p => p.IsSkillSharePlus);
+        if (!aPlus && !bPlus)
+        {
+            return null;
+        }
+
+        // Both: the father's passive wins. A cat with an unknown or neutral sex is not taken as the father
+        // when the other parent is male; otherwise the second parent is assumed to be the father.
+        var donor = aPlus && bPlus ? (a.Sex == Sex.Male && b.Sex != Sex.Male ? a : b) : aPlus ? a : b;
+        var pool = new List<HeritablePassive>(donor.Passives);
+        pool.RemoveAt(pool.FindIndex(p => p.IsSkillSharePlus));
+        return (donor, pool, aPlus && bPlus);
+    }
 
     /// <summary>Passive attempt: 5 % + 1 % per Stimulation (certain from 95).</summary>
     public static double PassiveChance(int stimulation) => Clamp01(0.05 + 0.01 * stimulation);
@@ -75,9 +105,10 @@ public static class BreedingRules
     /// <summary>Above this inbreeding the step-12 defect hits two parts of pairs instead of one group.</summary>
     public const double TwoDefectThreshold = 0.90;
 
-    /// <summary>Twins: chance combined fertility − 1, with combined = product of both cats' fertility (1.0–1.25 each).
-    /// The product is inferred from the wiki's stated maximum of 56.25 % (= 1.25² − 1).</summary>
+    /// <summary>Twins: chance combined fertility − 1, with combined = product of both cats' fertility (1.0–1.25 each),
+    /// as the wiki states (maximum 56.25 % = 1.25² − 1). DOCUMENTED.</summary>
     public static double TwinChance(double fertilityA, double fertilityB) => Clamp01(fertilityA * fertilityB - 1);
 
+    /// <summary>Limits a probability to the range 0–1 (the wiki's linear formulas exceed 100 % at high Stimulation, which means "certain").</summary>
     public static double Clamp01(double v) => v < 0 ? 0 : v > 1 ? 1 : v;
 }
