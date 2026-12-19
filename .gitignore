@@ -23,6 +23,8 @@ out/
 *.jpeg
 *.dds
 *.gif
+# Screenshots of the app for the README (the one place game art is shown; see README, Legal).
+!docs/images/*.png
 
 # build output for releases
 artifacts/

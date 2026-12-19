@@ -12,6 +12,22 @@ on your PC: no accounts, no cloud services, no telemetry and no network calls.
 > files) and the game installation. Where a number comes from community documentation or an estimate rather than the
 > game itself, the app says so (see [Accuracy](#accuracy)).
 
+## At a glance
+
+| | |
+|---|---|
+| [![Cat Registry](docs/images/registry.png)](docs/images/registry.png) | [![Cat Details](docs/images/details.png)](docs/images/details.png) |
+| **Cat Registry**: every cat that has lived in your colony, with filters, sorting and saved presets. | **Cat Details**: stats, mutations, abilities, parents and children. The cat moves, meows and purrs like it does in the game. |
+| [![Family Tree](docs/images/tree.png)](docs/images/tree.png) | [![Breeding Planner](docs/images/breeding.png)](docs/images/breeding.png) |
+| **Family Tree**: ancestors, siblings and descendants from the save's own parentage, with inbreeding worked out. | **Breeding Planner**: what two cats' kittens can inherit, with the room's Stimulation and how sure each number is. |
+| [![Team Builder](docs/images/team.png)](docs/images/team.png) | [![Colony Statistics](docs/images/stats.png)](docs/images/stats.png) |
+| **Team Builder**: the best team and classes for the next adventure, and the four retired cats to send against a House Boss. | **Colony Statistics**: status, sex, classes, generations, mutations and inbreeding, with charts and filters. |
+| [![Photo Studio](docs/images/photo.png)](docs/images/photo.png) | [![Life Cycle](docs/images/life.png)](docs/images/life.png) |
+| **Photo Studio**: portraits and group photos in the game's poses, saved as PNG or as an animated GIF. | **Life Cycle**: one cat's life from birth to today, and the lifelines of the whole colony. |
+
+The screenshots show a real campaign. The cats and icons in them are the game's own art, drawn by the app from the
+game installation (see [Legal](#legal)).
+
 ## What it does
 
 **Your colony**
@@ -44,7 +60,8 @@ on your PC: no accounts, no cloud services, no telemetry and no network calls.
   inbreeding help or hurt, and what you trade off by picking it.
 - **Team Builder** (Ctrl+T): suggests the team for your next adventure and the class each cat should take, from the
   collarless cats in the house, with two alternatives. Tick the classes you have unlocked; you can leave your best
-  breeders at home.
+  breeders at home. For a **House Boss** fight it suggests the four strongest retired cats in the house, weighing
+  their stats, abilities, passives and disorders and whether the team has a front line, a healer and ranged damage.
 - **Keep or Give Away** (Ctrl+G): which living cats are worth keeping for breeding and which you could give away, with
   the reasons (stats, rare mutations, possible partners, health, age), and which character would take each one: Tink,
   Baby Jack, Dr. Beanies, Butch, Frank or Tracy. It shows how many cats you have sent each of them and what their next
@@ -62,7 +79,8 @@ on your PC: no accounts, no cloud services, no telemetry and no network calls.
   it.
 - Game icons for abilities, passives, disorders and injuries.
 - A radio bar with the game's radio songs (pick, random, repeat, shuffle, volume), played from memory only.
-- A Photo Studio: portraits and group photos of expedition cats in the game's poses, saved as PNG.
+- A Photo Studio: portraits and group photos of expedition cats in the game's poses, saved as PNG or as a looping
+  animated GIF. **Preview GIF** plays the animation live before you save it.
 - Class colours and collars from the game, the game's own frames around ability, passive and disorder icons, and an
   enlarged preview with the description when you hover an icon.
 - A **Class colours** button: show cats in their class's colours, as the game does, or in their own colours.
@@ -178,7 +196,10 @@ dotnet run --project src/CatManager.DiagnosticCli -- export <path-to.sav> --out 
 - Mewgenics is made by Edmund McMillen and Tyler Glaiel. This project has no connection to them, and they do not
   endorse it.
 - The repository contains **no game assets**: no art, sounds, fonts or texts. The app reads them at run time from your
-  own installation into memory only. It never writes them to disk and cannot export them.
+  own installation into memory only. It never writes them to disk and cannot export them. The one exception is the
+  screenshots of the app in [`docs/images`](docs/images): they show the game's art as the app draws it from a game
+  installation, to show what the app does. Mewgenics and its art belong to their makers.
+- What you save yourself (a photo or GIF of your own cats) is your own picture, made from your own installation.
 - Parts of the save parser and the cat-picture renderer were ported from
   [MewTree](https://github.com/TotSamiyMorzh/mewgenics-mewtree) (MIT). See
   [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for that and the other libraries used.
