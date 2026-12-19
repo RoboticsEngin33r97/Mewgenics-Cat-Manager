@@ -26,6 +26,16 @@ public sealed record HouseAssignment(CatId Cat, string Room, double Unknown0, do
 /// </summary>
 public sealed record AdventureParty(uint FormatVersion, IReadOnlyList<CatId> Members, int UninterpretedBytes);
 
+/// <summary>
+/// The game's record of one NPC's favor (<c>files/npc_progress</c>). Step ids are those of data/npc_favor_unlocks.gon.
+/// </summary>
+/// <param name="ReachedSteps">The reward steps already reached, in order.</param>
+/// <param name="NextStep">The step the NPC works toward now.</param>
+/// <param name="Progress">Cats counted toward <paramref name="NextStep"/> so far.</param>
+/// <param name="AcceptingCats">The NPC takes cats through the pipe now.</param>
+/// <param name="Unlocked">The NPC has come to the house.</param>
+public sealed record NpcProgress(IReadOnlyList<string> ReachedSteps, string NextStep, int Progress, bool AcceptingCats, bool Unlocked);
+
 /// <summary>A row of the <c>furniture</c> table.</summary>
 public sealed record FurniturePlacement(
     long Key,
@@ -87,6 +97,9 @@ public sealed record SaveSnapshot
     public required IReadOnlyList<FurniturePlacement> Furniture { get; init; }
     public required IReadOnlyDictionary<string, SaveProperty> Properties { get; init; }
     public required IReadOnlyList<ParseIssue> Issues { get; init; }
+
+    /// <summary>Each NPC's favor (files/npc_progress), in the save's order; empty when the record is missing or not understood.</summary>
+    public IReadOnlyList<NpcProgress> NpcProgress { get; init; } = [];
 }
 
 /// <summary>Parse issues with the same severity, scope and message, as one line (a save can repeat one thousands of times).</summary>

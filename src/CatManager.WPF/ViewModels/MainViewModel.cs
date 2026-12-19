@@ -23,7 +23,7 @@ public sealed partial class MainViewModel : ObservableObject
         Portraits.PortraitService portraits, DashboardViewModel dashboard, CatDetailsViewModel details, FamilyTreeViewModel tree,
         GeneticAnalysisViewModel genetics, BreedingPlannerViewModel breeding, PairRankingViewModel ranking,
         ClassAdvisorViewModel classAdvisor, ColonyStatisticsViewModel statistics, SettingsViewModel settingsPage, RadioViewModel radio,
-        PhotoStudioViewModel photos, LifecycleViewModel lifecycle)
+        PhotoStudioViewModel photos, LifecycleViewModel lifecycle, KeepOrGiveViewModel keepOrGive, TeamBuilderViewModel team)
     {
         _colony = colony;
         _settings = settings;
@@ -51,6 +51,8 @@ public sealed partial class MainViewModel : ObservableObject
         ranking.PlannerRequested += (_, pair) => OpenBreeding(pair.A, pair.B);
         classAdvisor.PlannerRequested += (_, pair) => OpenBreeding(pair.A, pair.B);
         classAdvisor.DetailsRequested += (_, id) => OpenDetails(id);
+        keepOrGive.DetailsRequested += (_, id) => OpenDetails(id);
+        team.DetailsRequested += (_, id) => OpenDetails(id);
         details.PhotoRequested += (_, id) =>
         {
             photos.ShowPortrait(id);
@@ -66,6 +68,8 @@ public sealed partial class MainViewModel : ObservableObject
             ["breeding"] = breeding,
             ["ranking"] = ranking,
             ["class"] = classAdvisor,
+            ["team"] = team,
+            ["keep"] = keepOrGive,
             ["genetics"] = genetics,
             ["stats"] = statistics,
             ["photo"] = photos,
@@ -82,6 +86,8 @@ public sealed partial class MainViewModel : ObservableObject
             new("breeding", "Breeding Planner", "\uE8C9", "Ctrl+5"),
             new("ranking", "Pair Ranking", "\uE8CB", "Ctrl+6"),
             new("class", "Class Advisor", "\uE734", "Ctrl+7"),
+            new("team", "Team Builder", "\uE716", "Ctrl+T"),
+            new("keep", "Keep or Give Away", "\uE8F7", "Ctrl+G"),
             new("genetics", "Genetic Analysis", "\uE9D9", "Ctrl+8"),
             new("stats", "Colony Statistics", "\uE9D2", "Ctrl+9"),
             new("photo", "Photo Studio", "\uE722", "Ctrl+P"),
@@ -236,11 +242,11 @@ public sealed partial class MainViewModel : ObservableObject
     private void DismissReload() => SaveChangedOnDisk = false;
 
     [RelayCommand]
-    private void Navigate(string? index)
+    private void Navigate(string? key)
     {
-        if (int.TryParse(index, out var i) && i >= 1 && i <= NavItems.Count)
+        if (NavItems.FirstOrDefault(n => n.Key == key) is { } item)
         {
-            SelectedNav = NavItems[i - 1];
+            SelectedNav = item;
         }
     }
 

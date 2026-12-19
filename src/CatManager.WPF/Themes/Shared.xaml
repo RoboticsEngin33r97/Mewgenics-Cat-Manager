@@ -119,6 +119,8 @@
     <DataTemplate DataType="{x:Type vm:BreedingPlannerViewModel}"><v:BreedingPlannerView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:PairRankingViewModel}"><v:PairRankingView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:ClassAdvisorViewModel}"><v:ClassAdvisorView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:KeepOrGiveViewModel}"><v:KeepOrGiveView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:TeamBuilderViewModel}"><v:TeamBuilderView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:ColonyStatisticsViewModel}"><v:ColonyStatisticsView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}">
         <StackPanel Margin="32" MaxWidth="640" HorizontalAlignment="Left">

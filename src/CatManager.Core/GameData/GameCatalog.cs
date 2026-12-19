@@ -104,6 +104,9 @@ public interface IGameCatalog
     /// <summary>The cats' own lines for a class (data/catquotes.gon: before a boss, setting out, coming home), in the game's language.</summary>
     IReadOnlyList<string> CatQuotes(string classId) => [];
 
+    /// <summary>The reward steps of the NPCs that take cats through the pipe (data/npc_favor_unlocks.gon), empty without game data.</summary>
+    IReadOnlyList<NpcFavorTable> FavorTables => [];
+
     /// <summary>The house NPCs' tips (text keys NPC_&lt;npc&gt;_&lt;npc&gt;_TIPS_&lt;topic&gt;_&lt;n&gt;), each a short dialogue.</summary>
     IReadOnlyList<NpcTip> Tips => [];
 }
@@ -145,6 +148,23 @@ public sealed record FurnitureInfo(
     bool Removed,
     IReadOnlyDictionary<RoomStat, int> Effects,
     IReadOnlyDictionary<string, double> OtherEffects);
+
+/// <summary>
+/// One reward step of an NPC that takes cats (data/npc_favor_unlocks.gon). Each cat sent counts one favor toward the
+/// step; the step is reached when <paramref name="Favor"/> cats have been sent since the step before.
+/// </summary>
+/// <param name="Id">The step's id (also stored in the save's npc_progress).</param>
+/// <param name="Favor">Cats needed for this step.</param>
+/// <param name="Reward">What the step gives, in the game's words (reward_text), or null.</param>
+/// <param name="Repeat">How many more times the step repeats after the first, or null for once; see <paramref name="RepeatsForever"/>.</param>
+/// <param name="RequiredAge">A cat must be at least this many days old to count (Tracy).</param>
+/// <param name="RequiredAct">With <paramref name="RequiredChapter"/>: the act and chapter a cat must have completed to count (Butch).</param>
+/// <param name="RequiredDifficulty">The game difficulty the step belongs to, or null for every difficulty.</param>
+public sealed record FavorStep(string Id, int Favor, string? Reward, int? Repeat, bool RepeatsForever, int? RequiredAge,
+    int? RequiredAct, int? RequiredChapter, int? RequiredDifficulty);
+
+/// <summary>An NPC's reward steps in file order. <paramref name="Npc"/> is the game's block name (Tink, Butch, Frank, Jack, Tracy, OrganGrinder, Beanies, Steven).</summary>
+public sealed record NpcFavorTable(string Npc, IReadOnlyList<FavorStep> Steps);
 
 /// <summary>A tip an NPC gives in the house: the lines of one short dialogue, in order.</summary>
 public sealed record NpcTip(string Npc, string Topic, IReadOnlyList<string> Lines);

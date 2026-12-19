@@ -65,6 +65,15 @@ public sealed record AppSettings
 
     /// <summary>Draw the items cats wear (head, face, neck, weapon) on them.</summary>
     public bool ShowItems { get; init; }
+
+    /// <summary>Team Builder: ids of the classes the player can choose; null = the basic classes.</summary>
+    public IReadOnlyList<string>? TeamClasses { get; init; }
+
+    /// <summary>Team Builder: cats in a team, 1 to 4.</summary>
+    public int TeamSize { get; init; } = 4;
+
+    /// <summary>Team Builder: leave the cats suggested to keep for breeding at home.</summary>
+    public bool TeamLeaveBreeders { get; init; }
 }
 
 /// <summary>Loads and saves <see cref="AppSettings"/>. A broken file is kept aside and defaults are used.</summary>

@@ -213,6 +213,30 @@ definitions in the user's own `resources.gpak` (`data/furniture_effects.gon`): s
 `room` means the piece is in storage. The three trailing integers are `(n, 1, 1)` for every piece in our saves; whether
 one of them marks a rare piece is UNKNOWN.
 
+## 7a. `files/npc_progress` — TESTED
+
+Favor progress of the characters that take cats. Worked out from our save; the counts match the cats' departure flags
+for every character.
+
+```
+u32 header              38 in our saves
+per character, in the order beanies, butch, tink, frank, jack, tracy, organ grinder, steven:
+  u64 reached           reward steps reached
+  reached × { String step_id; u32 UNKNOWN (1) }
+  String next_step_id   the step worked towards (an id in data/npc_favor_unlocks.gon)
+  u32 UNKNOWN
+  u32 progress          favor (cats) counted towards next_step
+  u32 UNKNOWN
+  u8  UNKNOWN
+  u32 UNKNOWN
+  bool accepting        takes cats now
+  bool unlocked
+  36 bytes UNKNOWN
+```
+
+Strings are `u64 length + ASCII`. Reading stops at the first block that does not fit (an id outside `[a-z0-9_]` or
+longer than 64 characters). Cats sent = Σ favor of the reached steps + progress.
+
 ## 8. Consistency checks run on every read
 
 Reported as warnings, never "fixed":
@@ -231,6 +255,6 @@ bad LZ4 data, invalid booleans, implausible lengths, missing tables.
 
 ## 9. Not yet parsed
 
-`save_file_cat`, `unlocks`, `house_unlocks`, `name_gen_history_w`, `inventory_*`, `npc_progress`, `chapter_map`,
+`save_file_cat`, `unlocks`, `house_unlocks`, `name_gen_history_w`, `inventory_*`, `chapter_map`,
 `trollengine_state`, `tutorial_tokens`, `winning_teams`. p0lymeric has patterns for several of these; they are not needed
 for the current phases.

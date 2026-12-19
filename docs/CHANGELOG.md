@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### 0.8.0: Team Builder and Keep or Give Away (2026-12-19)
+
+Added
+- **Keep or Give Away** page (Ctrl+G): suggests which living cats to keep for breeding, which to consider and which to
+  give away, compared with the rest of the colony, with the reasons for each. For every cat it shows which characters
+  would take it (Tink, Baby Jack, Dr. Beanies, Butch, Frank, Tracy) and suggests the one closest to its next reward.
+  Cards at the top show what each character wants, whether they take cats now, how many you have sent and the next
+  reward. The weighting is the app's own (ESTIMATED); see BREEDING_FORMULAS.md §22.
+- **Team Builder** page (Ctrl+T): suggests up to four collarless cats in the house and a class for each, one collar per
+  class as on the game's collar screen, with the two next best teams as alternatives. The team with the highest sum of
+  class scores is found exactly. Each cat shows its stats for the class, where it ranks for that class, disorders,
+  injuries and whether it is one of your best breeders; you can leave those at home. You tick the classes you have
+  unlocked (remembered); they are not read from the save. See BREEDING_FORMULAS.md §23.
+- The save's `files/npc_progress` (each character's favor progress) and the game's `data/npc_favor_unlocks.gon` are read.
+
+Changed
+- Page shortcuts point at the page, not its place in the menu, so a new page no longer moves them.
+
 ### 0.7.1: Items keep their own colours (2026-12-18)
 
 Fixed

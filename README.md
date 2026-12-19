@@ -42,6 +42,13 @@ on your PC: no accounts, no cloud services, no telemetry and no network calls.
   be given a class), and the pairs of living cats, retired ones included, most likely to produce a suitable kitten.
   Every pair, best and worst, shows its three strongest pros and cons: which stats, Stimulation, disorders and
   inbreeding help or hurt, and what you trade off by picking it.
+- **Team Builder** (Ctrl+T): suggests the team for your next adventure and the class each cat should take, from the
+  collarless cats in the house, with two alternatives. Tick the classes you have unlocked; you can leave your best
+  breeders at home.
+- **Keep or Give Away** (Ctrl+G): which living cats are worth keeping for breeding and which you could give away, with
+  the reasons (stats, rare mutations, possible partners, health, age), and which character would take each one: Tink,
+  Baby Jack, Dr. Beanies, Butch, Frank or Tracy. It shows how many cats you have sent each of them and what their next
+  reward needs, read from the save.
 - **Genetic Analysis** and **Colony Statistics**: diversity, mutation and disorder distributions, generations and
   history, with charts and filters.
 - **Life Cycle**: follow a cat from birth (or its arrival as a stray) through its litters, class, expeditions and

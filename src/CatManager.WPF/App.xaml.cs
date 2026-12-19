@@ -65,6 +65,8 @@ public partial class App
         services.AddSingleton<BreedingPlannerViewModel>();
         services.AddSingleton<PairRankingViewModel>();
         services.AddSingleton<ClassAdvisorViewModel>();
+        services.AddSingleton<KeepOrGiveViewModel>();
+        services.AddSingleton<TeamBuilderViewModel>();
         services.AddSingleton<ColonyStatisticsViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<MainViewModel>();

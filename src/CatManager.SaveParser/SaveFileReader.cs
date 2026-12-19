@@ -109,6 +109,12 @@ public sealed partial class SaveFileReader : ISaveReader
             issues.Add(new ParseIssue(missingSeverity, "house_state", null, "files/house_state is missing: house membership unknown"));
         }
 
+        IReadOnlyList<NpcProgress> npcs = [];
+        if (files.TryGetValue("npc_progress", out var npc))
+        {
+            npcs = Try(issues, "npc_progress", null, () => NpcProgressReader.Read(npc)) ?? [];
+        }
+
         AdventureParty? adventure = null;
         if (files.TryGetValue("adventure_state", out var adv))
         {
@@ -186,6 +192,7 @@ public sealed partial class SaveFileReader : ISaveReader
             Furniture = furniture,
             Properties = properties,
             Issues = issues,
+            NpcProgress = npcs,
         };
     }
 

@@ -49,7 +49,7 @@ public sealed partial class GameCatalog : IGameCatalog
                      && (n.StartsWith("data/abilities/", StringComparison.Ordinal) || n.StartsWith("data/passives/", StringComparison.Ordinal)
                          || n.StartsWith("data/items/", StringComparison.Ordinal) || n.StartsWith("data/mutations/", StringComparison.Ordinal)
                          || n.StartsWith("data/classes/", StringComparison.Ordinal)
-                         || n is "data/furniture_effects.gon" or "data/passive_pools.gon" or "data/catquotes.gon"))
+                         || n is "data/furniture_effects.gon" or "data/passive_pools.gon" or "data/catquotes.gon" or "data/npc_favor_unlocks.gon"))
                      .Order(StringComparer.Ordinal))
         {
             try
@@ -111,6 +111,10 @@ public sealed partial class GameCatalog : IGameCatalog
             else if (name == "data/catquotes.gon")
             {
                 BuildQuotes(root);
+            }
+            else if (name == "data/npc_favor_unlocks.gon")
+            {
+                BuildFavor(root);
             }
             else if (name == "data/furniture_effects.gon")
             {
@@ -223,6 +227,39 @@ public sealed partial class GameCatalog : IGameCatalog
         _quotes.TryGetValue(classId ?? "", out var q) ? q : [];
 
     public IReadOnlyList<NpcTip> Tips => _tips ??= BuildTips();
+
+    private readonly List<NpcFavorTable> _favor = [];
+
+    public IReadOnlyList<NpcFavorTable> FavorTables => _favor;
+
+    private void BuildFavor(GonObject root)
+    {
+        static int? Int(GonObject o, string key) =>
+            int.TryParse(o.Str(key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null;
+
+        // NPC blocks start with a capital letter (Tink, Butch, ...); the lower-case blocks are quest and idol lists.
+        foreach (var (npc, v) in root.Entries)
+        {
+            if (v is not GonObject block || npc.Length == 0 || !char.IsUpper(npc[0]))
+            {
+                continue;
+            }
+
+            var steps = new List<FavorStep>();
+            foreach (var (id, sv) in block.Entries)
+            {
+                if (sv is GonObject s && Int(s, "favor") is { } favor)
+                {
+                    var repeat = s.Str("repeat");
+                    steps.Add(new FavorStep(id, favor, _text.Get(s.Str("reward_text")),
+                        repeat is null || repeat == "infinite" ? null : Int(s, "repeat"), repeat == "infinite",
+                        Int(s, "required_age"), Int(s, "required_act"), Int(s, "required_chapter"), Int(s, "required_difficulty")));
+                }
+            }
+
+            _favor.Add(new NpcFavorTable(npc, steps));
+        }
+    }
 
     private void BuildQuotes(GonObject root)
     {

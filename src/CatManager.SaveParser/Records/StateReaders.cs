@@ -107,3 +107,87 @@ public static class FurnitureReader
         return new FurniturePlacement(key, version, id, aux, room, x, y, trailing);
     }
 }
+
+/// <summary>
+/// <c>files/npc_progress</c>: u32 header (38 on save 1.1), then one block per NPC:
+/// { u64 reached count, reached count × { string step id, u32 (1) }, string next step id,
+/// u32 (0), u32 cats counted toward the next step, u32, u8, u32, bool accepting cats, bool unlocked, 36 bytes not understood }.
+/// Other data follows the NPC blocks; reading stops at the first block that does not fit.
+/// Worked out for this project on save 1.1 (game 1.1): the counts match the cats each NPC was sent (cat status bits).
+/// </summary>
+public static class NpcProgressReader
+{
+    private const int MaxSteps = 512;
+    private const int MaxNpcs = 32;
+    private const int TrailerBytes = 36;
+
+    public static IReadOnlyList<NpcProgress> Read(byte[] data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        var r = new SaveByteReader(data);
+        r.ReadUInt32("npc_progress.header");
+        var list = new List<NpcProgress>();
+        while (list.Count < MaxNpcs && r.Remaining > 0)
+        {
+            var start = r.Position;
+            if (TryBlock(data, start) is not { } block)
+            {
+                break;
+            }
+
+            list.Add(block.Progress);
+            r = new SaveByteReader(data, block.End);
+        }
+
+        return list;
+    }
+
+    private static (NpcProgress Progress, int End)? TryBlock(byte[] data, int start)
+    {
+        try
+        {
+            var r = new SaveByteReader(data, start);
+            var reached = r.ReadUInt64("npc_progress.reached");
+            if (reached > MaxSteps)
+            {
+                return null;
+            }
+
+            var steps = new List<string>();
+            for (var i = 0UL; i < reached; i++)
+            {
+                var id = r.ReadString("npc_progress.step");
+                if (!IsId(id))
+                {
+                    return null;
+                }
+
+                steps.Add(id);
+                r.ReadUInt32("npc_progress.step_count");
+            }
+
+            var next = r.ReadString("npc_progress.next");
+            if (!IsId(next))
+            {
+                return null;
+            }
+
+            r.ReadUInt32("npc_progress.b");
+            var progress = r.ReadInt32("npc_progress.progress");
+            r.ReadUInt32("npc_progress.c");
+            r.ReadByte("npc_progress.d");
+            r.ReadUInt32("npc_progress.e");
+            var accepting = r.ReadBool("npc_progress.accepting");
+            var unlocked = r.ReadBool("npc_progress.unlocked");
+            r.Skip(TrailerBytes, "npc_progress.trailer");
+            return progress < 0 ? null : (new NpcProgress(steps, next, progress, accepting, unlocked), r.Position);
+        }
+        catch (SaveFormatException)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsId(string s) =>
+        s.Length is > 0 and <= 64 && s.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_');
+}
