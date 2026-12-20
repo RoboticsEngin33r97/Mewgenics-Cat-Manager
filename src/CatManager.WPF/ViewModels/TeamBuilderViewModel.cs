@@ -356,8 +356,11 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         var result = TeamPlanner.Suggest(colony, new TeamOptions(chosen, Size, 2, LeaveBreeders ? _breeders : null, _breeders,
             TeamAbilityWeights.Default with { WeighAbilities = TeamWeighAbilities }));
         var can = result.Candidates.Count + result.LeftHome;
-        var summary = Inv($"{can} cat{(can == 1 ? "" : "s")} can take a class now (collarless, in the house, not retired)");
-        summary += result.LeftHome > 0 ? Inv($", {result.LeftHome} left home as breeders.") : ".";
+        var summary = Inv($"{can} cat{(can == 1 ? "" : "s")} can take a class now (collarless, in the house, not retired, not a kitten)");
+        summary += result.LeftHome > 0 ? Inv($", {result.LeftHome} left home as breeders") : "";
+        summary += result.Kittens > 0
+            ? Inv($"; {result.Kittens} kitten{(result.Kittens == 1 ? " is" : "s are")} too young to go (at most {TeamPlanner.KittenMaxAgeDays} day old).")
+            : ".";
         if (chosen.Count == 0)
         {
             summary += " Tick the classes you have unlocked.";

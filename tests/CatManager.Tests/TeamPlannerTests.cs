@@ -122,6 +122,24 @@ public class TeamPlannerTests
     }
 
     [Fact]
+    public void Kittens_cannot_go_on_an_adventure()
+    {
+        // The test save is on day 30: born day 30 is 0 days old, day 29 is 1 day old (both kittens), day 28 is 2 days old.
+        var newborn = ColonyTests.Cat(1, b => { b.Flags = Owned; b.Collar = "Colorless"; b.Heritable = [9, 9, 9, 9, 9, 9, 9]; b.Birthday = 30; });
+        var oneDay = ColonyTests.Cat(2, b => { b.Flags = Owned; b.Collar = "Colorless"; b.Heritable = [9, 9, 9, 9, 9, 9, 9]; b.Birthday = 29; });
+        var twoDays = ColonyTests.Cat(3, b => { b.Flags = Owned; b.Collar = "Colorless"; b.Heritable = [5, 3, 3, 3, 3, 3, 3]; b.Birthday = 28; });
+        var colony = Colony(newborn, oneDay, twoDays);
+
+        var result = TeamPlanner.Suggest(colony, new TeamOptions(new HashSet<string> { "Fighter" }));
+
+        Assert.True(TeamPlanner.IsKitten(colony.Cats[new CatId(2)]));
+        Assert.False(TeamPlanner.IsKitten(colony.Cats[new CatId(3)]));
+        Assert.Equal([3L], result.Candidates.Select(c => c.Id.Value));
+        Assert.Equal(2, result.Kittens);
+        Assert.Equal(3, result.Teams[0].Members.Single().Cat.Id.Value);
+    }
+
+    [Fact]
     public void Breeders_can_be_left_home_and_otherwise_get_a_note()
     {
         var colony = Colony(

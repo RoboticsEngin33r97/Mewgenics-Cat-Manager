@@ -60,13 +60,14 @@ public sealed record TeamSuggestion(IReadOnlyList<TeamMember> Members, double Sc
 public sealed record TeamOptions(IReadOnlySet<string> Classes, int Size = TeamPlanner.MaxTeamSize, int Alternatives = 2,
     IReadOnlySet<CatId>? LeaveHome = null, IReadOnlySet<CatId>? Breeders = null, TeamAbilityWeights? Abilities = null);
 
-/// <param name="Candidates">Cats that can take a class now (collarless, in the house, not retired), minus those left home.</param>
+/// <param name="Candidates">Cats that can take a class now (collarless, in the house, not retired, not a kitten), minus those left home.</param>
 /// <param name="LeftHome">Cats that could go but were left home.</param>
-public sealed record TeamResult(IReadOnlyList<TeamSuggestion> Teams, IReadOnlyList<CatOverview> Candidates, IReadOnlyList<ClassInfo> Classes, int LeftHome);
+/// <param name="Kittens">Collarless cats in the house that are still kittens (<see cref="TeamPlanner.IsKitten"/>) and cannot go yet.</param>
+public sealed record TeamResult(IReadOnlyList<TeamSuggestion> Teams, IReadOnlyList<CatOverview> Candidates, IReadOnlyList<ClassInfo> Classes, int LeftHome, int Kittens = 0);
 
 /// <summary>
 /// Suggests a team for the next adventure and the class each cat should take. Only a collarless cat in the house that is
-/// not retired can take a class (<see cref="ClassAdvisor.CanTakeClass"/>). A team has up to four cats (the game asks
+/// not retired can take a class (<see cref="ClassAdvisor.CanTakeClass"/>). A kitten (<see cref="IsKitten"/>) cannot go on an adventure yet. A team has up to four cats (the game asks
 /// before you embark with fewer) and, without a Blank Collar, each class once: the collar screen offers one collar per
 /// class. A cat's score for a class is its stat score (<see cref="ClassProfile"/>: weights from the game's class data,
 /// stats with mutation changes) plus a bonus for its own abilities and passives of that class (<see cref="AbilityFit"/>):
@@ -80,6 +81,23 @@ public static class TeamPlanner
 
     /// <summary>Classes beyond this count are not considered (the search keeps a bit per class).</summary>
     public const int MaxClasses = 30;
+
+    /// <summary>
+    /// Oldest age, in days, at which a cat is still a kitten and cannot go on an adventure. TESTED: in game, a cat 1 day
+    /// old is still a kitten and cannot be sent (player observation, 20 Dec 2026). DOCUMENTED: Tink takes "kittens, 1 day
+    /// old" (her dialogue and the wiki). Whether a cat 2 days old can always go is not checked.
+    /// </summary>
+    public const int KittenMaxAgeDays = 1;
+
+    /// <summary>A cat that is still a kitten: at most <see cref="KittenMaxAgeDays"/> days old. Unknown age: not a kitten.</summary>
+    public static bool IsKitten(CatOverview cat)
+    {
+        ArgumentNullException.ThrowIfNull(cat);
+        return cat.AgeDays is { } age && age <= KittenMaxAgeDays;
+    }
+
+    /// <summary>A cat that can be sent on the next adventure and take a class there: <see cref="ClassAdvisor.CanTakeClass"/> and not a kitten.</summary>
+    public static bool CanGo(CatOverview cat) => ClassAdvisor.CanTakeClass(cat) && !IsKitten(cat);
 
     /// <summary>The best team of at most four cats with one class each, and the next best alternatives, found exactly by dynamic programming (BREEDING_FORMULAS.md §23).</summary>
     public static TeamResult Suggest(ColonyModel colony, TeamOptions options)
@@ -95,12 +113,13 @@ public static class TeamPlanner
             .OrderBy(c => c.Info.Advanced).ThenBy(c => c.Info.Name, StringComparer.Ordinal)
             .Take(MaxClasses)
             .ToList();
-        var able = colony.Cats.Values.Where(ClassAdvisor.CanTakeClass).OrderBy(c => c.Id).ToList();
+        var able = colony.Cats.Values.Where(CanGo).OrderBy(c => c.Id).ToList();
+        var kittens = colony.Cats.Values.Count(c => ClassAdvisor.CanTakeClass(c) && IsKitten(c));
         var cats = able.Where(c => options.LeaveHome?.Contains(c.Id) != true).ToList();
         var leftHome = able.Count - cats.Count;
         if (cats.Count == 0 || classes.Count == 0)
         {
-            return new TeamResult([], cats, [.. classes.Select(c => c.Info)], leftHome);
+            return new TeamResult([], cats, [.. classes.Select(c => c.Info)], leftHome, kittens);
         }
 
         // Every cat's score for every class (stats + ability bonus), and each class's ranking of all cats that could go
@@ -160,7 +179,7 @@ public static class TeamPlanner
                     OtherClassAbilities(cats[pick.Cat], classes[pick.Class].Info, colony.Catalog, weights)))
                 .OrderBy(m => m.Class.Advanced).ThenBy(m => m.Class.Name, StringComparer.Ordinal)], p.Score))
             .ToList();
-        return new TeamResult(teams, cats, [.. classes.Select(c => c.Info)], leftHome);
+        return new TeamResult(teams, cats, [.. classes.Select(c => c.Info)], leftHome, kittens);
     }
 
     /// <summary>

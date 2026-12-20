@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+#### Team Builder leaves kittens home (2026-12-20)
+
+- A cat at most 1 day old is still a kitten and cannot go on an adventure, so the suggested adventure teams no longer include it. The summary says how many kittens are too young to go. The rule comes from play (TESTED) and matches Tink, who takes kittens 1 day old.
+
 ### 0.10.0: House Boss countdown, teams per boss, abilities in Team Builder (2026-12-20)
 
 #### House Boss: the best team against a chosen boss (2026-12-20)
