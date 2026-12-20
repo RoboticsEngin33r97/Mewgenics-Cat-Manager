@@ -86,6 +86,15 @@ public sealed record AbilityInfo(string Id, string Name, string? Description, st
 {
     /// <summary>An upgraded ("+") ability: it is a variant of a base ability.</summary>
     public bool IsUpgraded => VariantOf is not null;
+
+    /// <summary>Its damage elements (<c>elements</c> / <c>element</c> in the game data, e.g. Fire, Water, Electric, Holy), up its variant_of chain.</summary>
+    public IReadOnlySet<string> Elements { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The status effects it applies (keys of its <c>effects</c> blocks, e.g. Burn, Poison, Stun, Cleanse, Shield), up its variant_of chain.</summary>
+    public IReadOnlySet<string> Effects { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>It knocks targets back (a positive <c>knockback</c> somewhere in it or up its variant_of chain).</summary>
+    public bool Knockback { get; init; }
 }
 
 /// <param name="IconByLevel">Per-level <c>icon</c> of the passive file (e.g. DejaVu2); levels without one use the id.</param>

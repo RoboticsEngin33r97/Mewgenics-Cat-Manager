@@ -96,6 +96,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         Counts =
         [
             new("Day", c.Snapshot.CurrentDay?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"),
+            new("Next house boss", NextBoss(CatManager.Analytics.HouseBossSchedule.Read(c.Snapshot))),
             new("Cats in save", cats.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new("In house", Count(CatStatus.InHouse)),
             new("On adventure", Count(CatStatus.OnAdventure)),
@@ -114,4 +115,14 @@ public sealed partial class DashboardViewModel : ObservableObject
             ? $"Game names and descriptions loaded from your installation ({c.Catalog.Language})."
             : c.Catalog.UnavailableReason ?? "Game data unavailable.";
     }
+
+    /// <summary>"Guillotina: 7 days" or "none announced": the save's next_house_boss and house_boss_countdown (see Team Builder).</summary>
+    private static string NextBoss(CatManager.Analytics.HouseBossSchedule s) =>
+        !s.Announced ? "none announced" : (s.Boss?.Name ?? s.NextId) + s.DaysLeft switch
+        {
+            null => "",
+            <= 0 => ": now",
+            1 => ": 1 day",
+            var d => ": " + d.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + " days",
+        };
 }

@@ -7,6 +7,27 @@
              xmlns:controls="clr-namespace:CatManager.WPF.Controls"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:TeamBuilderViewModel}">
     <UserControl.Resources>
+        <!-- One pro, con or note: a coloured mark and its sentence. -->
+        <DataTemplate x:Key="NoteTemplate">
+            <DockPanel Margin="0,1">
+                <TextBlock x:Name="Mark" DockPanel.Dock="Left" Width="20" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="0,2,0,0"
+                           Text="&#xE73E;" Foreground="#4CC26A" AutomationProperties.Name="Good" />
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12" />
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Kind}" Value="Mixed">
+                    <Setter TargetName="Mark" Property="Text" Value="&#xE9CE;" />
+                    <Setter TargetName="Mark" Property="Foreground" Value="#E0C23E" />
+                    <Setter TargetName="Mark" Property="AutomationProperties.Name" Value="Note" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Bad">
+                    <Setter TargetName="Mark" Property="Text" Value="&#xE711;" />
+                    <Setter TargetName="Mark" Property="Foreground" Value="#E05555" />
+                    <Setter TargetName="Mark" Property="AutomationProperties.Name" Value="Bad" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <!-- One cat card: used for the team members and the House Boss defenders (same property names). -->
         <DataTemplate x:Key="MemberCard">
             <Border Width="300" Margin="0,0,10,10" Padding="10,8" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
@@ -29,29 +50,7 @@
                         </StackPanel>
                     </DockPanel>
                     <TextBlock Text="{Binding Stats}" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,4" />
-                    <ItemsControl ItemsSource="{Binding Notes}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <DockPanel Margin="0,1">
-                                    <TextBlock x:Name="Mark" DockPanel.Dock="Left" Width="20" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="0,2,0,0"
-                                               Text="&#xE73E;" Foreground="#4CC26A" AutomationProperties.Name="Good" />
-                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12" />
-                                </DockPanel>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding Kind}" Value="Mixed">
-                                        <Setter TargetName="Mark" Property="Text" Value="&#xE9CE;" />
-                                        <Setter TargetName="Mark" Property="Foreground" Value="#E0C23E" />
-                                        <Setter TargetName="Mark" Property="AutomationProperties.Name" Value="Note" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding Kind}" Value="Bad">
-                                        <Setter TargetName="Mark" Property="Text" Value="&#xE711;" />
-                                        <Setter TargetName="Mark" Property="Foreground" Value="#E05555" />
-                                        <Setter TargetName="Mark" Property="AutomationProperties.Name" Value="Bad" />
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource NoteTemplate}" />
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -102,8 +101,22 @@
         <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0" MaxWidth="1100" HorizontalAlignment="Left"
                    Text="Class score (ESTIMATED): a weighted mean of the cat's stats, mutations included, with the weights of the Class Advisor (from the game's class data). With “Weigh the cats' abilities” on, each of the cat's own active abilities and passives of a class adds 1.5 to its score for that class, and an ability of another class that suits the class's role (a heal for a Cleric, a defence for a Tank, …) adds 0.5. The best team is the highest sum, found exactly. Items and how the classes work together in battle are not weighed. With a Blank Collar you can take one class twice; the suggestion does not." />
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
             <StackPanel>
+                <!-- A short alert at the top that leads to the House Boss section (the warning card is there, below the adventure teams). -->
+                <Border Margin="0,0,0,12" CornerRadius="6" Background="{Binding UrgencyColor}" Padding="12,6"
+                        Visibility="{Binding Schedule.Announced, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="House boss alert">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Go to House Boss ↓" Click="GoToHouseBoss" VerticalAlignment="Center" FontWeight="SemiBold"
+                                ToolTip="Scrolls to the House Boss section: the warning, the tips and the cats to send." />
+                        <TextBlock DockPanel.Dock="Left" FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" FontSize="18" Foreground="#141414"
+                                   VerticalAlignment="Center" Margin="0,0,10,0" AutomationProperties.Name="Warning" />
+                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#141414">
+                            <Run Text="{Binding ScheduleTitle, Mode=OneWay}" FontWeight="Bold" /><Run Text=". The team for that fight is in the House Boss section below; the teams here are for adventures." />
+                        </TextBlock>
+                    </DockPanel>
+                </Border>
+
                 <ItemsControl ItemsSource="{Binding Teams}" AutomationProperties.Name="Suggested teams">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -125,25 +138,232 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <!-- House Boss section: the warning for the coming boss, then the teams to send against it. -->
+                <StackPanel x:Name="HouseBossSection" Margin="0,8,0,8">
+                    <TextBlock Text="House Boss" Style="{StaticResource PageTitle}" FontSize="22" />
+                    <TextBlock Text="First the boss your save says is coming and how to prepare, then one card with the retired cats to send against it. Pick another boss in that card to compare." Style="{StaticResource Muted}" Margin="0,2,0,0" />
+                </StackPanel>
+                <!-- The coming house boss as a warning: amber while there is time, red and pulsing faster as the day comes. -->
+                <Border Margin="0,0,0,12" CornerRadius="6" BorderThickness="2" BorderBrush="{Binding UrgencyColor}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                        AutomationProperties.Name="Coming house boss" AutomationProperties.HelpText="{Binding UrgencyHeader}">
+                    <Border.Effect>
+                        <DropShadowEffect x:Name="Glow" ShadowDepth="0" BlurRadius="22" Opacity="0" Color="{Binding UrgencyColor}" />
+                    </Border.Effect>
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Urgency}" Value="Coming">
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard x:Name="PulseSlow">
+                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                <DoubleAnimation Storyboard.TargetProperty="Effect.Opacity" From="0.15" To="0.6" Duration="0:0:1.6" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                    <DataTrigger.ExitActions>
+                                        <RemoveStoryboard BeginStoryboardName="PulseSlow" />
+                                    </DataTrigger.ExitActions>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Urgency}" Value="Soon">
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard x:Name="PulseFast">
+                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                <DoubleAnimation Storyboard.TargetProperty="Effect.Opacity" From="0.2" To="0.9" Duration="0:0:0.9" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                    <DataTrigger.ExitActions>
+                                        <RemoveStoryboard BeginStoryboardName="PulseFast" />
+                                    </DataTrigger.ExitActions>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Urgency}" Value="Due">
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard x:Name="PulseAlarm">
+                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                <DoubleAnimation Storyboard.TargetProperty="Effect.Opacity" From="0.3" To="1" Duration="0:0:0.45" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                    <DataTrigger.ExitActions>
+                                        <RemoveStoryboard BeginStoryboardName="PulseAlarm" />
+                                    </DataTrigger.ExitActions>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <Border CornerRadius="4" Background="{Binding UrgencyTint}" ClipToBounds="True">
+                        <DockPanel>
+                            <!-- Hazard stripes. -->
+                            <Rectangle DockPanel.Dock="Top" Height="8">
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush MappingMode="Absolute" SpreadMethod="Repeat" StartPoint="0,0" EndPoint="12,12">
+                                        <GradientStop Color="{Binding UrgencyColor}" Offset="0" />
+                                        <GradientStop Color="{Binding UrgencyColor}" Offset="0.5" />
+                                        <GradientStop Color="#E0101010" Offset="0.5" />
+                                        <GradientStop Color="#E0101010" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                            <!-- Warning strip. -->
+                            <Border DockPanel.Dock="Top" Background="{Binding UrgencyColor}" Padding="12,5">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" FontSize="18" Foreground="#141414"
+                                               VerticalAlignment="Center" Margin="0,0,10,0" AutomationProperties.Name="Warning" />
+                                    <TextBlock Text="{Binding UrgencyHeader}" FontWeight="Black" FontSize="14" Foreground="#141414" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Border>
+                            <DockPanel Margin="12">
+                                <Border DockPanel.Dock="Left" Width="104" Height="104" CornerRadius="8" Margin="0,0,14,0" VerticalAlignment="Top"
+                                        Background="#E0101010" BorderBrush="{Binding UrgencyColor}" BorderThickness="2"
+                                        ToolTip="Days until the house boss arrives, as the game counts them in your save (house_boss_countdown).">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding CountdownNumber}" FontSize="46" FontWeight="Black" HorizontalAlignment="Center" Foreground="{Binding UrgencyColor}" />
+                                        <TextBlock Text="{Binding CountdownUnit}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{Binding UrgencyColor}" Margin="0,-4,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Schedule.Boss.Portraits}" VerticalAlignment="Top" Margin="0,0,14,0" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Width="104" Height="104" Margin="0,0,6,0" CornerRadius="8" Padding="4" Background="#E0101010"
+                                                    BorderBrush="{Binding DataContext.UrgencyColor, RelativeSource={RelativeSource AncestorType=ItemsControl}}" BorderThickness="2">
+                                                <controls:GameIcon Icon="{Binding Converter={StaticResource PortraitIcon}}" HoverSize="260" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding ScheduleTitle}" FontWeight="Bold" FontSize="20" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding ScheduleText}" TextWrapping="Wrap" Margin="0,4,0,0" MaxWidth="1000" HorizontalAlignment="Left" />
+                                    <TextBlock Text="How to prepare" FontWeight="SemiBold" FontSize="14" Margin="0,12,0,4" Foreground="{Binding UrgencyColor}"
+                                               Visibility="{Binding Schedule.Announced, Converter={StaticResource BoolToVis}}" />
+                                    <ItemsControl ItemsSource="{Binding BossTips}" ItemTemplate="{StaticResource NoteTemplate}" MaxWidth="1000" HorizontalAlignment="Left"
+                                                  AutomationProperties.Name="Tips for the coming boss" />
+                                    <TextBlock Margin="0,10,0,0" FontWeight="SemiBold" Foreground="{Binding UrgencyColor}" Visibility="{Binding Schedule.Announced, Converter={StaticResource BoolToVis}}"
+                                               Text="{Binding WarningPointer}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                        </DockPanel>
+                    </Border>
+                </Border>
+
+                <!-- The one House Boss team card: who to send. It follows the coming boss (the warning above); the list lets the user look at another boss, or none in particular. -->
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12" AutomationProperties.Name="Who to send against the house boss">
                     <StackPanel>
                         <DockPanel>
-                            <CheckBox DockPanel.Dock="Right" Content="Weigh abilities and class mix" IsChecked="{Binding WeighAbilities}" VerticalAlignment="Center"
-                                      ToolTip="On: abilities, passives and a team with front line, healer and ranged damage count. Off: the four highest fight stats only." />
-                            <TextBlock Text="House Boss: the best team of four retired cats" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
+                            <CheckBox DockPanel.Dock="Right" Content="Weigh abilities and class mix" IsChecked="{Binding WeighAbilities}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                      ToolTip="On: abilities, passives and a team with front line, healer and ranged damage count. Off: the fight stats (and the boss's counters) only." />
+                            <TextBlock Text="{Binding TeamTitle}" FontWeight="Bold" FontSize="18" VerticalAlignment="Center" TextWrapping="Wrap" />
                         </DockPanel>
-                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" MaxWidth="1100" HorizontalAlignment="Left"
-                                   Text="When a House Boss reaches the house you pick cats from the house to fight it, retired cats included. If the fight is lost, every cat in it dies and its items are destroyed. Suggested: the four retired cats that make the strongest team together." />
-                        <TextBlock Text="{Binding HouseSummary}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                        <ItemsControl ItemsSource="{Binding Defenders}" Margin="0,8,0,0" ItemTemplate="{StaticResource MemberCard}" AutomationProperties.Name="Suggested House Boss fighters">
+
+                        <!-- Boss picker: what this card weighs against. -->
+                        <DockPanel Margin="0,10,0,0">
+                            <TextBlock DockPanel.Dock="Left" Text="Boss" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <ComboBox DockPanel.Dock="Left" ItemsSource="{Binding Bosses}" SelectedItem="{Binding SelectedChoice}" Width="420" VerticalAlignment="Center"
+                                      AutomationProperties.Name="Boss to pick the team for">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ItemsControl ItemsSource="{Binding Portraits}" VerticalAlignment="Center" Margin="0,0,8,0" Focusable="False" MinWidth="30">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <controls:GameIcon Icon="{Binding Converter={StaticResource PortraitIcon}}" Width="30" Height="30" HoverSize="160" Margin="0,0,2,0" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock VerticalAlignment="Center">
+                                                <Run Text="{Binding Label, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run x:Name="NoteRun" Text="{Binding Note, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsComing}" Value="True">
+                                                <Setter TargetName="NoteRun" Property="Foreground" Value="#F0A030" />
+                                                <Setter TargetName="NoteRun" Property="FontWeight" Value="Bold" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Button DockPanel.Dock="Left" Content="{Binding BackToComingText}" Command="{Binding ShowComingBossCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                    Visibility="{Binding OtherBossSelected, Converter={StaticResource BoolToVis}}" ToolTip="Show the team for the boss your save says is coming." />
+                            <Border />
+                        </DockPanel>
+
+                        <!-- How this card relates to the coming boss. -->
+                        <Border Margin="0,10,0,0" Padding="10,6" CornerRadius="4" HorizontalAlignment="Left" MaxWidth="1100">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorSecondaryBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ComingBossSelected}" Value="True">
+                                            <Setter Property="Background" Value="#33F0A030" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" FontFamily="{StaticResource IconFont}" FontSize="14" Margin="0,1,8,0" VerticalAlignment="Top">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="&#xE946;" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ComingBossSelected}" Value="True">
+                                                    <Setter Property="Text" Value="&#xE7BA;" />
+                                                    <Setter Property="Foreground" Value="#F0A030" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding TeamStatus}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                            </DockPanel>
+                        </Border>
+
+                        <!-- The boss itself, when the warning above does not already show it. -->
+                        <DockPanel Margin="0,10,0,0" MaxWidth="1100" HorizontalAlignment="Left" Visibility="{Binding ShowBossDetails, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding SelectedBoss.Portraits}" VerticalAlignment="Top" Margin="0,0,12,0" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Width="80" Height="80" Margin="0,0,6,0" CornerRadius="6" Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" Padding="4">
+                                            <controls:GameIcon Icon="{Binding Converter={StaticResource PortraitIcon}}" HoverSize="260" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{Binding BossDescription}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+
+                        <TextBlock Text="{Binding BossSummary}" TextWrapping="Wrap" Margin="0,10,0,0" MaxWidth="1100" HorizontalAlignment="Left" />
+                        <Expander Header="What helps and hurts against this boss" Margin="0,6,0,0" HorizontalAlignment="Left" MaxWidth="1100"
+                                  Visibility="{Binding BossChosen, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl ItemsSource="{Binding BossCounters}" ItemTemplate="{StaticResource NoteTemplate}" Margin="0,4,0,0" AutomationProperties.Name="Counters for the chosen boss" />
+                        </Expander>
+
+                        <TextBlock Text="Send these" FontWeight="SemiBold" FontSize="15" Margin="0,12,0,0" />
+                        <ItemsControl ItemsSource="{Binding BossDefenders}" Margin="0,6,0,0" ItemTemplate="{StaticResource MemberCard}" AutomationProperties.Name="Cats to send">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <WrapPanel />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
-                        <TextBlock Text="Reserves: the next strongest, if one of the four should stay home" FontWeight="SemiBold" Margin="0,4,0,0" />
-                        <ItemsControl ItemsSource="{Binding Reserves}" Margin="0,8,0,0" ItemTemplate="{StaticResource MemberCard}" AutomationProperties.Name="House Boss reserves">
+                        <TextBlock Text="Reserves, if one of them should stay home" FontWeight="SemiBold" Margin="0,4,0,0" />
+                        <ItemsControl ItemsSource="{Binding BossReserves}" Margin="0,6,0,0" ItemTemplate="{StaticResource MemberCard}" AutomationProperties.Name="Reserves">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <WrapPanel />
@@ -151,7 +371,7 @@
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                         <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" MaxWidth="1100" HorizontalAlignment="Left"
-                                   Text="Team score (ESTIMATED). Each cat: the sum of the seven stats it fights with now (inherited, levelling and injuries as stored in the save, plus mutation and collar changes), plus 1.5 per active ability, 1.5 more per upgraded (+) ability, 2 per passive, 1 per passive level above 1, minus 2 per disorder. The team: those scores added up, plus 5 for each role someone covers: front line (Tank, Fighter, Butcher, Monk or a defence ability), healer (Cleric or a healing ability) and ranged damage (Hunter, Mage, Psychic, Monk or a ranged or magic attack). Roles come from the wiki's class descriptions and from what each ability does in the game data. Every combination of the most promising cats is tried. Items and the boss itself are not weighed. Cats the game no longer lets fight (Super Retired) are not marked in the save and may be listed." />
+                                   Text="Score (ESTIMATED). Each retired cat: the sum of the seven stats it fights with now (inherited, levelling and injuries as stored in the save, plus mutation and collar changes), plus 1.5 per active ability, 1.5 more per upgraded (+) ability, 2 per passive, 1 per passive level above 1, minus 2 per disorder. The team: those scores added up, plus 5 for each role someone covers: front line (Tank, Fighter, Butcher, Monk or a defence ability), healer (Cleric or a healing ability) and ranged damage (Hunter, Mage, Psychic, Monk or a ranged or magic attack). Against a boss, each cat also gets the points of every counter it matches: an element, effect or knockback counter once for each of its abilities that has it, at most twice; a class, ability or passive counter once. Some bosses weigh a stat more (Guillotina: SPD ×1.5, C-800: CON ×1.5) or a role more. What helps and hurts comes from each boss's wiki page (DOCUMENTED, dated in BREEDING_FORMULAS.md §25); the points are this app's estimate. Every combination of the most promising cats is tried. Items are not weighed. Cats the game no longer lets fight (Super Retired) are not marked in the save and may be listed." />
                     </StackPanel>
                 </Border>
             </StackPanel>

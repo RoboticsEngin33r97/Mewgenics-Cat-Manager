@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+#### House Boss: the best team against a chosen boss (2026-12-20)
+
+Added
+- Team Builder has a new card under House Boss: pick one of the nine house boss fights (Guillotina 1–3, Pyrophina,
+  Zaratana, Pyrophina vs Zaratana, C-800, C-1000, Hitler III) and it suggests the four retired cats that do best against
+  that boss, with reserves. On top of stats, abilities and the class mix it weighs what the boss's wiki page says helps
+  or hurts: classes (a Butcher against Zaratana), the elements and effects of the cats' abilities (water against
+  Pyrophina, poison against Guillotina, fire damage marked down against fire-immune Pyrophina), knockback, and named
+  abilities and passives (Eat Rock, Mountain Form, Hard Head, …). Some bosses weigh a stat or a role more. Each cat
+  card says what helps and hurts it; a fold-out lists every counter for the boss. Counters DOCUMENTED, points
+  ESTIMATED (BREEDING_FORMULAS.md §25). The chosen boss is remembered.
+- **The app finds the coming boss by itself.** The save names the next house boss and the days left (`next_house_boss`,
+  `house_boss_countdown`). Team Builder opens with a countdown card: the boss, its portrait, the estimated day it
+  arrives and tips to prepare (time left, gaps in the suggested team, what to bring and avoid, the wiki's rules). The
+  boss card switches to that boss by itself. The Dashboard shows "Next house boss" too.
+- The countdown card is a warning: hazard stripes, a warning strip and a glowing frame, amber while more than three days
+  are left, red at three days or fewer, and pulsing faster as the day comes.
+- The warning sits in a new "House Boss" section, below the adventure teams (now titled "Suggested adventure team").
+  The top of Team Builder has a short alert in the same colour with "Go to House Boss", which scrolls there.
+- One House Boss team card instead of two: "Who to send against <boss>". It follows the boss your save says is coming
+  (marked COMING in its list) and says so; pick another boss, or "Any boss" for the plain strongest team, to compare,
+  and "Back to <coming boss>" returns. The boss itself is described in that card only when the warning above does not
+  already show it. "Weigh abilities and class mix" now applies to every boss.
+- Each boss is shown with its portrait from the game (swfs/portraits.swf in your installation, drawn in memory, never
+  saved): small in the boss list and larger beside the summary; the kaiju fight shows both kaijus.
+- The game data reader now reads each ability's damage elements, the status effects it applies and whether it knocks
+  back.
+
 #### Team Builder weighs abilities when it suggests a class (2026-12-20)
 
 Changed

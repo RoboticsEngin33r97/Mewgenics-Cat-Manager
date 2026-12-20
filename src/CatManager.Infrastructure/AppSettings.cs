@@ -80,6 +80,9 @@ public sealed record AppSettings
 
     /// <summary>Team Builder, House Boss: weigh abilities and the class mix, not stats alone.</summary>
     public bool HouseWeighAbilities { get; init; } = true;
+
+    /// <summary>Team Builder: the house boss last chosen for a boss-specific team (an id in data/house_boss_info.gon), or null.</summary>
+    public string? HouseBoss { get; init; }
 }
 
 /// <summary>Loads and saves <see cref="AppSettings"/>. A broken file is kept aside and defaults are used.</summary>

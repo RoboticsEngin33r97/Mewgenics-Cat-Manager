@@ -149,6 +149,26 @@ public class TeamPlannerTests
     private const ulong Retired = (ulong)CatStatusBits.Retired;
 
     [Fact]
+    public void Any_boss_weighs_nothing_extra_and_is_not_a_fight()
+    {
+        var colony = Colony(
+            Cat(1, [5, 5, 5, 5, 5, 5, 5], "Fighter", Retired),
+            Cat(2, [4, 4, 4, 4, 4, 4, 4], "Colorless", Retired),
+            Cat(3, [6, 6, 6, 6, 6, 6, 6], "Mage", Retired),
+            Cat(4, [3, 3, 3, 3, 3, 3, 3], "Tank", Retired),
+            Cat(5, [7, 3, 3, 3, 3, 3, 3], "Medic", Retired));
+
+        Assert.Same(HouseBosses.Any, HouseBosses.Find("any"));
+        Assert.DoesNotContain(HouseBosses.Any, HouseBosses.All);
+        Assert.Empty(HouseBosses.Any.Portraits);
+        var plain = HouseDefence.Suggest(colony);
+        var any = HouseDefence.Suggest(colony, boss: HouseBosses.Any);
+        Assert.Equal(plain.Defenders.Select(d => d.Cat.Id), any.Defenders.Select(d => d.Cat.Id));
+        Assert.Equal(plain.Score, any.Score);
+        Assert.All(any.Defenders, d => Assert.Equal(0, d.Boss.Points));
+    }
+
+    [Fact]
     public void House_boss_picks_the_four_retired_cats_with_the_highest_fight_score()
     {
         // Cat 6 is the strongest but not retired; cat 7 is retired but dead.
@@ -310,6 +330,139 @@ public class TeamPlannerTests
 
         Assert.Equal("Fighter", m.Class.Id);
         Assert.Contains(m.Notes, n => n.Brief == "Other class abilities" && n.Text.Contains("Cleric: Mend", StringComparison.Ordinal));
+    }
+
+    private static HouseBossProfile Boss(string id) => HouseBosses.Find(id)!;
+
+    private static readonly Dictionary<string, AbilityInfo> BossAbilities = new()
+    {
+        ["Fireball"] = new("Fireball", "Fireball", null, "Mage", null, Functions: AbilityFunction.Damage | AbilityFunction.RangedDamage)
+            { Elements = new HashSet<string> { "Fire", "Explosion" }, Effects = new HashSet<string> { "Burn" } },
+        ["Fireball2"] = new("Fireball2", "Fireball+", null, null, "Fireball", Functions: AbilityFunction.Damage | AbilityFunction.RangedDamage)
+            { Elements = new HashSet<string> { "Fire" } },
+        ["Flame"] = new("Flame", "Flame", null, "Mage", null, Functions: AbilityFunction.Damage) { Elements = new HashSet<string> { "Fire" } },
+        ["WarmUp"] = new("WarmUp", "Warm Up", null, "Medic", null, Functions: AbilityFunction.Heal) { Elements = new HashSet<string> { "Fire" } },
+        ["Splash"] = new("Splash", "Splash", null, "Mage", null, Functions: AbilityFunction.Damage) { Elements = new HashSet<string> { "Water" }, Knockback = true },
+        ["EatRock"] = new("EatRock", "Eat Rock", null, "Tank", null),
+        ["EatRock2"] = new("EatRock2", "Eat Rock+", null, null, "EatRock"),
+    };
+
+    private static readonly Dictionary<string, PassiveInfo> BossPassives = new()
+    {
+        ["MountainForm"] = new("MountainForm", "Mountain Form", "Tank", false, new Dictionary<int, string>()),
+    };
+
+    [Fact]
+    public void Against_pyrophina_fire_damage_counts_against_and_water_and_mountain_form_for()
+    {
+        var colony = Colony(BossAbilities, BossPassives,
+            Cat(1, [5, 5, 5, 5, 5, 5, 5], "Mage", Retired, abilities: ["Fireball", "Fireball2", "Flame", "WarmUp"]),
+            Cat(2, [5, 5, 5, 5, 5, 5, 5], "Tank", Retired, abilities: ["Splash"], passives: [("MountainForm", 1)]));
+        var boss = Boss("pyrophina");
+        var mage = colony.Cats.Values.Single(c => c.Id.Value == 1);
+        var tank = colony.Cats.Values.Single(c => c.Id.Value == 2);
+
+        var fire = HouseBosses.Fit(mage, null, boss, colony.Catalog);
+        var water = HouseBosses.Fit(tank, null, boss, colony.Catalog);
+
+        // Fire −3 counts at most two damaging abilities (the heal Warm Up is left out): −6; Burn −2 once (Fireball).
+        Assert.Equal(-8, fire.Points, 9);
+        Assert.Contains("Fireball, Fireball+ (Fire) -6", fire.Parts);
+        Assert.DoesNotContain(fire.Parts, p => p.Contains("Warm Up", StringComparison.Ordinal));
+        Assert.Empty(fire.Helps);
+        // Water +3, Mountain Form +4, and its knockback −1 (she is immune to knockback).
+        Assert.Equal(6, water.Points, 9);
+        Assert.Contains(water.Helps, h => h.StartsWith("Mountain Form:", StringComparison.Ordinal));
+        Assert.Contains(water.Hurts, h => h.Contains("immune to knockback", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_boss_changes_the_team_and_a_stat_weight_and_class_count()
+    {
+        // Cat 1 is the stronger on stats, cat 2 eats rocks; Zaratana wants Eat Rock (+4 for the upgrade too) and a Tank (+1).
+        var colony = Colony(BossAbilities, BossPassives,
+            Cat(1, [7, 7, 7, 7, 7, 7, 7], "Fighter", Retired, abilities: []),
+            Cat(2, [6, 6, 6, 6, 6, 6, 6], "Tank", Retired, abilities: ["EatRock2"]));
+
+        var plain = HouseDefence.Suggest(colony, weights: new HouseDefenceWeights(Role: 0), boss: null);
+        var zaratana = HouseDefence.Suggest(colony, weights: new HouseDefenceWeights(Role: 0), boss: Boss("zaratana"));
+
+        Assert.Equal(1, plain.Defenders[0].Cat.Id.Value);
+        var eater = zaratana.Defenders.Single(d => d.Cat.Id.Value == 2);
+        Assert.Equal(1, eater.Rank);
+        // 42 stats + Tank collar CON 2 + 1.5 ability + 1.5 upgraded + Eat Rock 4 + Tank 1 = 52.
+        Assert.Equal(52, eater.Score, 9);
+        Assert.Contains("against the boss +5", eater.Explain(), StringComparison.Ordinal);
+        Assert.Contains(eater.Notes, n => n.Brief == "Against this boss" && n.Kind == ReasonKind.Good);
+        Assert.Same(BossFit.None, plain.Defenders[0].Boss);
+
+        // C-800 counts CON 1.5 times: 49 + Fighter collar STR 2, plus 0.5 × CON 7.
+        var c800 = HouseDefence.Suggest(colony, weights: new HouseDefenceWeights(Role: 0), boss: Boss("terminator_1"));
+        Assert.Equal(51 + 3.5, c800.Defenders.Single(d => d.Cat.Id.Value == 1).Score, 9);
+    }
+
+    [Fact]
+    public void A_boss_can_weigh_a_role_more()
+    {
+        // Pyrophina vs Zaratana: a healer is worth 10, not the usual 5.
+        var colony = Colony(Cat(1, [5, 5, 5, 5, 5, 5, 5], "Medic", Retired, abilities: []));
+
+        var r = HouseDefence.Suggest(colony, boss: Boss("pyrophina_vs_zaratana"));
+
+        Assert.Equal(TeamRole.Healer, r.Covered);
+        Assert.Equal(10, r.RoleBonus, 9);
+    }
+
+    [Fact]
+    public void Every_house_boss_fight_has_a_profile_with_a_source()
+    {
+        Assert.Equal(9, HouseBosses.All.Count);
+        Assert.Equal(9, HouseBosses.All.Select(b => b.Id).Distinct().Count());
+        Assert.All(HouseBosses.All, b =>
+        {
+            Assert.StartsWith("wiki:", b.Source, StringComparison.Ordinal);
+            Assert.NotEmpty(b.Counters);
+            Assert.All(b.Counters, c => Assert.False(string.IsNullOrWhiteSpace(c.Why)));
+        });
+        Assert.Null(HouseBosses.Find("nobody"));
+    }
+
+    [GameInstalledFact]
+    public void House_boss_profiles_match_the_game_data()
+    {
+        var gpak = GpakArchive.Open(GameInstall.Package!);
+        var catalog = GameCatalog.Load(gpak);
+        var fights = GonParser.Parse(gpak.ReadText("data/house_boss_info.gon"), lenient: true).Entries.Select(e => e.Key).ToHashSet();
+
+        Assert.Equal(fights.Order(), HouseBosses.All.Select(b => b.Id).Order());
+        foreach (var c in HouseBosses.All.SelectMany(b => b.Counters))
+        {
+            switch (c.Kind)
+            {
+                case CounterKind.Ability:
+                    Assert.NotNull(catalog.Ability(c.Value));
+                    break;
+                case CounterKind.Passive:
+                    Assert.NotNull(catalog.Passive(c.Value));
+                    break;
+                case CounterKind.Class:
+                    Assert.Contains(catalog.Classes, k => k.Id == c.Value);
+                    break;
+            }
+        }
+
+        // Every boss has a portrait, and each one exists in swfs/portraits.swf.
+        var icons = CatManager.GameData.CatArt.GameIconLibrary.Load(gpak);
+        Assert.All(HouseBosses.All, b => Assert.NotEmpty(b.Portraits));
+        Assert.All(HouseBosses.All.SelectMany(b => b.Portraits), p => Assert.True(icons.Has(CatManager.GameData.CatArt.GameIconKind.Portrait, p), p));
+
+        // Elements, effects and knockback are read from the abilities' damage blocks.
+        var fireball = catalog.Ability("Fireball")!;
+        Assert.Contains("Fire", fireball.Elements);
+        Assert.Contains("Burn", fireball.Effects);
+        var surf = catalog.Ability("Surf")!;
+        Assert.Contains("Water", surf.Elements);
+        Assert.True(surf.Knockback);
     }
 
     [GameInstalledFact]

@@ -65,6 +65,10 @@ Selected `properties` (all are exported as-is):
 | `house_gold`, `house_food` | int | Resources |
 | `on_adventure`, `adventure_started` | int | 1 while a party is out |
 | `save_file_percent` | int | Completion percentage |
+| `next_house_boss` | text | The coming house boss fight, an id of data/house_boss_info.gon (e.g. `guillotina_1`); empty while none is announced. TESTED: empty on days 0–33 of one campaign, `guillotina_1` from day 34 |
+| `house_boss_countdown` | int | Days until it arrives. TESTED: 0 while none is announced, 7 (the fight's `lead_time`) on the day it is announced. How it counts down is not yet seen in a save |
+| `house_boss_times_fought` | int | 0 before any fight; read, meaning beyond that UNKNOWN |
+| `house_boss_difficulty` | int | -1 before any fight; meaning UNKNOWN |
 
 ## 3. Cat record (`cats.data`)
 

@@ -21,7 +21,7 @@ on your PC: no accounts, no cloud services, no telemetry and no network calls.
 | [![Family Tree](docs/images/tree.png)](docs/images/tree.png) | [![Breeding Planner](docs/images/breeding.png)](docs/images/breeding.png) |
 | **Family Tree**: ancestors, siblings and descendants from the save's own parentage, with inbreeding worked out. | **Breeding Planner**: what two cats' kittens can inherit, with the room's Stimulation and how sure each number is. |
 | [![Team Builder](docs/images/team.png)](docs/images/team.png) | [![Colony Statistics](docs/images/stats.png)](docs/images/stats.png) |
-| **Team Builder**: the best team and classes for the next adventure, and the four retired cats to send against a House Boss. | **Colony Statistics**: status, sex, classes, generations, mutations and inbreeding, with charts and filters. |
+| **Team Builder**: the best team and classes for the next adventure, and the four retired cats to send against a House Boss, with a countdown to the next one. | **Colony Statistics**: status, sex, classes, generations, mutations and inbreeding, with charts and filters. |
 | [![Photo Studio](docs/images/photo.png)](docs/images/photo.png) | [![Life Cycle](docs/images/life.png)](docs/images/life.png) |
 | **Photo Studio**: portraits and group photos in the game's poses, saved as PNG or as an animated GIF. | **Life Cycle**: one cat's life from birth to today, and the lifelines of the whole colony. |
 
@@ -62,7 +62,10 @@ game installation (see [Legal](#legal)).
   collarless cats in the house, with two alternatives. A cat's own abilities and passives pull it towards their class
   (a cat with Cleric spells leans to Cleric). Tick the classes you have unlocked; you can leave your best
   breeders at home. For a **House Boss** fight it suggests the four strongest retired cats in the house, weighing
-  their stats, abilities, passives and disorders and whether the team has a front line, a healer and ranged damage.
+  their stats, abilities, passives and disorders and whether the team has a front line, a healer and ranged damage. Pick a
+  specific boss and it also weighs what helps against that boss: classes, ability elements and effects, and the
+  abilities and passives its wiki page recommends. It reads the coming boss and the days left from your save and shows
+  a countdown with tips to prepare.
 - **Keep or Give Away** (Ctrl+G): which living cats are worth keeping for breeding and which you could give away, with
   the reasons (stats, rare mutations, possible partners, health, age), and which character would take each one: Tink,
   Baby Jack, Dr. Beanies, Butch, Frank or Tracy. It shows how many cats you have sent each of them and what their next

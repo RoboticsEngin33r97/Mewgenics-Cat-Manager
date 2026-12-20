@@ -8,6 +8,7 @@
                     xmlns:p="clr-namespace:CatManager.WPF.Portraits">
 
     <c:StatBrushConverter x:Key="StatBrush" />
+    <c:PortraitIconConverter x:Key="PortraitIcon" />
     <c:StatusBrushConverter x:Key="StatusBrush" />
     <c:StatusOpacityConverter x:Key="StatusOpacity" />
     <c:DeadToVisibilityConverter x:Key="DeadToVis" />

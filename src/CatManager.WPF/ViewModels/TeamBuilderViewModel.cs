@@ -56,6 +56,9 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         LeaveBreeders = settings.Current.TeamLeaveBreeders;
         TeamWeighAbilities = settings.Current.TeamWeighAbilities;
         WeighAbilities = settings.Current.HouseWeighAbilities;
+        _loading = true;
+        RebuildBossChoices();
+        _loading = false;
         _colony.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ColonyService.Colony))
@@ -73,12 +76,6 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
     public ObservableCollection<TeamClassChoice> Classes { get; } = [];
     public ObservableCollection<TeamCard> Teams { get; } = [];
 
-    /// <summary>The four strongest retired cats for a House Boss fight.</summary>
-    public ObservableCollection<HouseDefenderRow> Defenders { get; } = [];
-
-    /// <summary>The next strongest retired cats.</summary>
-    public ObservableCollection<HouseDefenderRow> Reserves { get; } = [];
-
     [ObservableProperty] public partial int Size { get; set; }
 
     /// <summary>Leave the cats Keep or Give Away suggests keeping for breeding at home.</summary>
@@ -95,7 +92,137 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
 
     [ObservableProperty] public partial string Summary { get; private set; } = "";
 
-    [ObservableProperty] public partial string HouseSummary { get; private set; } = "";
+    /// <summary>The House Boss team card's choices: "Any boss", then every fight; the coming one is marked.</summary>
+    public ObservableCollection<BossChoice> Bosses { get; } = [];
+
+    /// <summary>The choice the House Boss team card shows: the coming boss unless the user picks another.</summary>
+    [ObservableProperty] public partial BossChoice? SelectedChoice { get; set; }
+
+    partial void OnSelectedChoiceChanged(BossChoice? value)
+    {
+        if (value is null)
+        {
+            return;
+        }
+
+        _settings.Update(s => s with { HouseBoss = value.Profile.Id });
+        OnPropertyChanged(nameof(SelectedBoss));
+        Compute();
+    }
+
+    /// <summary>The boss the team card weighs against (<see cref="HouseBosses.Any"/> for none in particular).</summary>
+    public HouseBossProfile? SelectedBoss
+    {
+        get => SelectedChoice?.Profile;
+        set => SelectedChoice = Bosses.FirstOrDefault(c => c.Profile.Id == value?.Id) ?? SelectedChoice;
+    }
+
+    /// <summary>The team card's title, e.g. "Who to send against Guillotina".</summary>
+    [ObservableProperty] public partial string TeamTitle { get; private set; } = "";
+
+    /// <summary>How the team card relates to the coming boss, e.g. "This is the coming boss…".</summary>
+    [ObservableProperty] public partial string TeamStatus { get; private set; } = "";
+
+    /// <summary>The team card shows the coming boss.</summary>
+    [ObservableProperty] public partial bool ComingBossSelected { get; private set; }
+
+    /// <summary>The team card describes the boss itself (portrait, what it does): not when the warning above already does, nor for "Any boss".</summary>
+    [ObservableProperty] public partial bool ShowBossDetails { get; private set; }
+
+    /// <summary>A real boss is chosen (not "Any boss"): its counters can be listed.</summary>
+    [ObservableProperty] public partial bool BossChosen { get; private set; }
+
+    /// <summary>The warning card's last line, pointing at the team card below (and saying when it shows another boss).</summary>
+    [ObservableProperty] public partial string WarningPointer { get; private set; } = "";
+
+    /// <summary>"Back to Guillotina": the button that returns the team card to the coming boss.</summary>
+    [ObservableProperty] public partial string BackToComingText { get; private set; } = "";
+
+    private void RebuildBossChoices()
+    {
+        var keep = SelectedChoice?.Profile.Id ?? _settings.Current.HouseBoss;
+        var comingId = Schedule.Boss?.Id;
+        Bosses.Clear();
+        Bosses.Add(new BossChoice(HouseBosses.Any, "Any boss", "strongest team, no boss-specific weighing"));
+        foreach (var b in HouseBosses.All)
+        {
+            Bosses.Add(new BossChoice(b, b.Name, b.Id == comingId ? "COMING · " + Schedule.When : Inv($"act {b.Act}")) { IsComing = b.Id == comingId });
+        }
+
+        SelectedChoice = Bosses.FirstOrDefault(c => c.Profile.Id == keep) ?? Bosses[1];
+    }
+
+    /// <summary>The boss the save says is coming, and when (HouseBossSchedule).</summary>
+    [ObservableProperty] public partial HouseBossSchedule Schedule { get; private set; } = HouseBossSchedule.None;
+
+    /// <summary>The boss card shows a boss other than the one coming.</summary>
+    [ObservableProperty] public partial bool OtherBossSelected { get; private set; }
+
+    /// <summary>"7" (days left), "!" when due, "?" when unknown.</summary>
+    [ObservableProperty] public partial string CountdownNumber { get; private set; } = "";
+
+    [ObservableProperty] public partial string CountdownUnit { get; private set; } = "";
+
+    /// <summary>How close the boss is, for the warning card's look: None (no boss announced), Coming (more than 3 days), Soon (1–3 days), Due (the counter is at 0).</summary>
+    [ObservableProperty] public partial string Urgency { get; private set; } = "None";
+
+    /// <summary>The warning card's colour for <see cref="Urgency"/>: amber while there is time, red when it is close.</summary>
+    public string UrgencyColor => Urgency switch { "Coming" => "#F0A030", "Soon" or "Due" => "#E8454A", _ => "#808080" };
+
+    /// <summary>The same colour, faint, for the card's background.</summary>
+    public string UrgencyTint => Urgency switch { "Coming" => "#26F0A030", "Soon" or "Due" => "#30E8454A", _ => "#00000000" };
+
+    /// <summary>The warning strip's text, e.g. "WARNING · A HOUSE BOSS IS COMING".</summary>
+    public string UrgencyHeader => Urgency switch
+    {
+        "Coming" => "WARNING  ·  A HOUSE BOSS IS COMING",
+        "Soon" => Schedule.DaysLeft == 1 ? "DANGER  ·  THE HOUSE BOSS ARRIVES TOMORROW" : "DANGER  ·  THE HOUSE BOSS IS ALMOST HERE",
+        "Due" => "ALERT  ·  THE HOUSE BOSS IS HERE",
+        _ => "HOUSE BOSS  ·  ALL QUIET",
+    };
+
+    partial void OnScheduleChanged(HouseBossSchedule value) => OnPropertyChanged(nameof(UrgencyHeader));
+
+    partial void OnUrgencyChanged(string value)
+    {
+        OnPropertyChanged(nameof(UrgencyColor));
+        OnPropertyChanged(nameof(UrgencyTint));
+        OnPropertyChanged(nameof(UrgencyHeader));
+    }
+
+    [ObservableProperty] public partial string ScheduleTitle { get; private set; } = "";
+
+    [ObservableProperty] public partial string ScheduleText { get; private set; } = "";
+
+    /// <summary>Preparation tips for the coming boss.</summary>
+    public ObservableCollection<PairReason> BossTips { get; } = [];
+
+    /// <summary>Shows the coming boss in the boss card.</summary>
+    [RelayCommand]
+    private void ShowComingBoss()
+    {
+        if (Schedule.Boss is { } b)
+        {
+            SelectedBoss = b;
+        }
+    }
+
+    // The save and boss the boss card was last switched to automatically: a reload of the same save keeps the user's pick.
+    private string? _autoPicked;
+
+    /// <summary>The best retired cats against <see cref="SelectedBoss"/>.</summary>
+    public ObservableCollection<HouseDefenderRow> BossDefenders { get; } = [];
+
+    /// <summary>The next best retired cats against <see cref="SelectedBoss"/>.</summary>
+    public ObservableCollection<HouseDefenderRow> BossReserves { get; } = [];
+
+    [ObservableProperty] public partial string BossSummary { get; private set; } = "";
+
+    /// <summary>What the chosen boss is and does (shown when the warning card does not already).</summary>
+    [ObservableProperty] public partial string BossDescription { get; private set; } = "";
+
+    /// <summary>What the chosen boss does and what helps against it (wiki), one line each.</summary>
+    public ObservableCollection<PairReason> BossCounters { get; } = [];
 
     /// <summary>House Boss: weigh abilities and the class mix (true) or stats alone.</summary>
     [ObservableProperty] public partial bool WeighAbilities { get; set; }
@@ -165,10 +292,20 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
 
             _breeders = KeepOrGiveAdvisor.Advise(colony, _colony.Kinship, _colony.IsFavorite).Cats
                 .Where(a => a.Verdict == KeepVerdict.Keep).Select(a => a.Cat.Id).ToHashSet();
+            Schedule = HouseBossSchedule.Read(colony.Snapshot);
+            RebuildBossChoices();
+            var key = Schedule.Boss is { } coming ? colony.Snapshot.File.Path + "|" + coming.Id + "|" + Schedule.DaysLeft : null;
+            if (key is not null && key != _autoPicked)
+            {
+                _autoPicked = key;
+                SelectedBoss = Schedule.Boss;
+            }
         }
         else
         {
             _breeders = new HashSet<CatId>();
+            Schedule = HouseBossSchedule.None;
+            RebuildBossChoices();
         }
 
         _loading = false;
@@ -194,12 +331,24 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         }
 
         Teams.Clear();
-        Defenders.Clear();
-        Reserves.Clear();
+        BossDefenders.Clear();
+        BossReserves.Clear();
+        BossCounters.Clear();
+        BossTips.Clear();
         if (_colony.Colony is not { } colony)
         {
+            Urgency = "None";
+            ScheduleTitle = "";
+            ScheduleText = "";
+            CountdownNumber = "";
+            CountdownUnit = "";
+            OtherBossSelected = false;
+            ComingBossSelected = false;
+            BossDescription = "";
+            TeamTitle = "";
+            TeamStatus = "";
             Summary = "";
-            HouseSummary = "";
+            BossSummary = "";
             return;
         }
 
@@ -222,55 +371,149 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         for (var i = 0; i < result.Teams.Count; i++)
         {
             var t = result.Teams[i];
-            Teams.Add(new TeamCard(i == 0 ? "Suggested team" : Inv($"Alternative {i}"),
+            Teams.Add(new TeamCard(i == 0 ? "Suggested adventure team" : Inv($"Alternative adventure team {i}"),
                 Inv($"Class score {t.Score:0.00} in all, {t.Mean:0.00} per cat"),
                 [.. t.Members.Select(m => new TeamMemberRow(m.Cat.Id, m.Cat.Name, m.Class.Id, m.Class.Name,
                     m.Total.ToString("0.00", CultureInfo.CurrentCulture), Inv($"#{m.Rank} of {m.Candidates} for {m.Class.Name}"), m.Explain(), m.Notes) { Sex = m.Cat.Record.Sex })]));
         }
 
-        ComputeHouseDefence(colony);
+        var forSelected = ComputeBoss(colony);
+        ComputeSchedule(colony, forSelected);
     }
 
-    /// <summary>Fills the House Boss suggestion: the strongest retired cats in the house (HouseDefence).</summary>
-    private void ComputeHouseDefence(Core.Colony.ColonyModel colony)
+    /// <summary>
+    /// Fills the House Boss team card: the best retired cats against the chosen boss (HouseDefence with a
+    /// HouseBossProfile; "Any boss" weighs no counters), and how that choice relates to the coming boss.
+    /// </summary>
+    private HouseDefenceResult? ComputeBoss(Core.Colony.ColonyModel colony)
     {
-        var house = HouseDefence.Suggest(colony, _breeders, HouseDefenceWeights.Default with { WeighAbilities = WeighAbilities });
-        foreach (var d in house.Defenders)
+        var coming = Schedule.Boss;
+        if (SelectedBoss is not { } boss)
         {
-            Defenders.Add(DefenderRow(d));
+            BossSummary = "";
+            BossDescription = "";
+            TeamTitle = "";
+            TeamStatus = "";
+            return null;
         }
 
-        foreach (var d in house.Reserves)
+        var any = HouseBosses.IsAny(boss);
+        ComingBossSelected = coming is not null && coming.Id == boss.Id;
+        OtherBossSelected = coming is not null && !ComingBossSelected;
+        BossChosen = !any;
+        ShowBossDetails = !any && !ComingBossSelected;
+        BackToComingText = coming is null ? "" : "Back to " + coming.Name;
+        WarningPointer = coming is null ? ""
+            : ComingBossSelected ? "↓  The cats to send against " + coming.Name + " are in the card below."
+            : "↓  The card below shows " + (any ? "no particular boss" : boss.Name) + ". Press “Back to " + coming.Name + "” there for the cats to send against this boss.";
+        TeamTitle = any ? "Who to send: the strongest retired cats" : "Who to send against " + boss.Name;
+        TeamStatus = ComingBossSelected
+            ? Inv($"This is the boss that is coming ({Schedule.When}). These are the cats to send.")
+            : coming is not null
+                ? Inv($"You are looking at {(any ? "no particular boss" : boss.Name)}. The boss that is coming is {coming.Name} ({Schedule.When}).")
+                : "No boss is announced in your save: pick the one you will fight, or Any boss.";
+        BossDescription = any ? boss.Summary : Inv($"{boss.Name} (act {boss.Act}, {boss.Health} HP on Normal). {boss.Summary}");
+
+        foreach (var c in boss.Counters.OrderByDescending(c => c.Points))
         {
-            Reserves.Add(DefenderRow(d));
+            BossCounters.Add(new PairReason(c.Points > 0 ? ReasonKind.Good : ReasonKind.Bad, CounterLabel(c),
+                Inv($"{CounterLabel(c)} {c.Points:+0.#;-0.#}: {c.Why}."), Math.Abs(c.Points)));
         }
 
-        HouseSummary = house.Candidates switch
+        var r = HouseDefence.Suggest(colony, _breeders, HouseWeights, boss);
+        foreach (var d in r.Defenders)
+        {
+            BossDefenders.Add(DefenderRow(d));
+        }
+
+        foreach (var d in r.Reserves)
+        {
+            BossReserves.Add(DefenderRow(d));
+        }
+
+        var summary = r.Candidates switch
         {
             0 => "No retired cats in the house. A cat retires when it comes back from an adventure.",
-            < HouseDefence.PartySize => Inv($"Only {house.Candidates} retired cat{(house.Candidates == 1 ? "" : "s")} in the house; the fight is meant for four."),
-            _ => Inv($"{house.Candidates} retired cats in the house. Team score {house.Score:0.#} for the four below."),
+            < HouseDefence.PartySize => Inv($"Only {r.Candidates} retired cat{(r.Candidates == 1 ? "" : "s")} in the house; the fight is meant for four."),
+            _ => Inv($"{r.Candidates} retired cats in the house. Team score {r.Score:0.#} for the four below."),
         };
-        if (WeighAbilities && house.Candidates > 0)
+        if (r.Candidates > 0)
         {
-            HouseSummary += house.Covered == TeamRole.None
-                ? " Nobody covers front line, healer or ranged damage."
-                : Inv($" Covers {HouseDefence.RoleNames(house.Covered)} (+{house.RoleBonus:0.#}).");
-            if (house.Missing != TeamRole.None)
+            if (WeighAbilities)
             {
-                HouseSummary += $" No {HouseDefence.RoleNames(house.Missing)} among the retired cats chosen.";
+                summary += r.Covered == TeamRole.None ? " Nobody covers front line, healer or ranged damage." : Inv($" Covers {HouseDefence.RoleNames(r.Covered)}.");
+                summary += r.Missing != TeamRole.None ? $" No {HouseDefence.RoleNames(r.Missing)} among them." : "";
             }
 
-            if (house.Score > house.StrongestFourScore + 1e-9)
+            if (!any)
             {
-                HouseSummary += Inv($" The class mix beats simply the four highest scores ({house.StrongestFourScore:0.#}).");
+                var matched = r.Defenders.Count(d => d.Boss.Helps.Count > 0);
+                summary += Inv($" {matched} of the {r.Defenders.Count} have something that helps against {boss.Name}.");
             }
         }
+
+        BossSummary = summary;
+        return r;
     }
+
+    private HouseDefenceWeights HouseWeights => HouseDefenceWeights.Default with { WeighAbilities = WeighAbilities };
+
+    /// <summary>The coming boss from the save: countdown, headline and preparation tips (HouseBossSchedule, HouseBossTips).</summary>
+    private void ComputeSchedule(Core.Colony.ColonyModel colony, HouseDefenceResult? forSelected)
+    {
+        var s = Schedule;
+        if (!s.Announced)
+        {
+            Urgency = "None";
+            ScheduleTitle = "No house boss announced yet";
+            ScheduleText = "The save names no coming boss. The first one, Guillotina, comes after you clear The Boneyard for the first time, and then you get a week to prepare (wiki: House Boss). This card fills in by itself when the save says a boss is coming.";
+            CountdownNumber = "–";
+            CountdownUnit = "no boss";
+            return;
+        }
+
+        Urgency = s.DaysLeft switch { <= 0 => "Due", <= 3 => "Soon", _ => "Coming" };
+        CountdownNumber = s.DaysLeft switch { null => "?", <= 0 => "!", var d => d.Value.ToString(CultureInfo.CurrentCulture) };
+        CountdownUnit = s.DaysLeft switch { null => "days left", <= 0 => "due now", 1 => "day left", _ => "days left" };
+        var name = s.Boss?.Name ?? s.NextId;
+        ScheduleTitle = s.Due ? Inv($"{name} is here") : Inv($"{name} is coming {s.When}");
+        ScheduleText = (s.Boss is { } b ? Inv($"Act {b.Act}, {b.Health} HP on Normal. {b.Summary} ") : "")
+            + Inv($"Read from your save: day {s.Today?.ToString(CultureInfo.InvariantCulture) ?? "?"}, the game's countdown at {s.DaysLeft?.ToString(CultureInfo.InvariantCulture) ?? "?"}")
+            + (s.TimesFought is > 0 ? Inv($", fought {s.TimesFought} time{(s.TimesFought == 1 ? "" : "s")} before") : "")
+            + ". The day is an estimate (today plus the days left).";
+        var team = s.Boss is null ? null : !OtherBossSelected ? forSelected : HouseDefence.Suggest(colony, _breeders, HouseWeights, s.Boss);
+        foreach (var t in HouseBossTips.For(s, team))
+        {
+            var kind = t.Kind switch { BossTipKind.Do => ReasonKind.Good, BossTipKind.Warning => ReasonKind.Bad, _ => ReasonKind.Mixed };
+            BossTips.Add(new PairReason(kind, t.Source, Inv($"{t.Text} ({t.Source})")));
+        }
+    }
+
+    /// <summary>A counter in a few words, e.g. "Water abilities", "Butcher", "Mountain Form".</summary>
+    private static string CounterLabel(BossCounter c) => c.Kind switch
+    {
+        CounterKind.Element => $"{c.Value} abilities",
+        CounterKind.Effect => $"{c.Value} abilities",
+        CounterKind.Knockback => "Knockback abilities",
+        CounterKind.Function => c.Value switch { "RangedDamage" => "Ranged attacks", "Spawn" => "Summons", _ => c.Value },
+        CounterKind.Class => $"{c.Value} class",
+        CounterKind.Ability => $"{c.Value} (ability)",
+        CounterKind.Passive => $"{c.Value} (passive)",
+        _ => c.Value,
+    };
 
     private static HouseDefenderRow DefenderRow(HouseDefender d) =>
         new(d.Cat.Id, d.Cat.Name, d.Class?.Id ?? d.Cat.Record.Collar, d.Class?.Name ?? "Collarless",
             d.Score.ToString("0.#", CultureInfo.CurrentCulture), Inv($"#{d.Rank} of the retired cats, level {d.Cat.Record.Level}"), d.Explain(), d.Notes) { Sex = d.Cat.Record.Sex };
 
     private static string Inv(FormattableString s) => s.ToString(CultureInfo.CurrentCulture);
+}
+
+/// <summary>One entry of the House Boss team card's boss list.</summary>
+/// <param name="Note">Shown after the name: "COMING · in 7 days (around day 41)" for the coming boss, else the act.</param>
+public sealed record BossChoice(HouseBossProfile Profile, string Label, string Note)
+{
+    public bool IsComing { get; init; }
+
+    public IReadOnlyList<string> Portraits => Profile.Portraits;
 }

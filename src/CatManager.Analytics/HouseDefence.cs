@@ -46,8 +46,11 @@ public sealed record HouseDefenceWeights(bool WeighAbilities = true, double Acti
 public sealed record HouseDefender(CatOverview Cat, int Rank, IReadOnlyDictionary<StatKind, int> Stats, int StatScore, double AbilityScore,
     IReadOnlyList<string> AbilityParts, TeamRole Roles, IReadOnlyList<string> RoleReasons, ClassInfo? Class, IReadOnlyList<PairReason> Notes)
 {
-    /// <summary>The cat's own score: stats plus abilities.</summary>
-    public double Score => StatScore + AbilityScore;
+    /// <summary>Points against the chosen boss (<see cref="HouseBosses.Fit"/>); <see cref="BossFit.None"/> without a boss.</summary>
+    public BossFit Boss { get; init; } = BossFit.None;
+
+    /// <summary>The cat's own score: stats plus abilities, plus its points against the chosen boss.</summary>
+    public double Score => StatScore + AbilityScore + Boss.Points;
 
     /// <summary>The fight stats and the ability points, e.g. "STR 9, DEX 7, … = 45; abilities +8.5 → 53.5".</summary>
     public string Explain()
@@ -55,9 +58,22 @@ public sealed record HouseDefender(CatOverview Cat, int Rank, IReadOnlyDictionar
         var stats = string.Join(", ", Enum.GetValues<StatKind>()
             .Select(k => string.Create(CultureInfo.InvariantCulture, $"{ClassProfile.Abbreviation(k)} {Stats[k]}"))) +
             string.Create(CultureInfo.InvariantCulture, $" = {StatScore}");
-        return AbilityParts.Count == 0
-            ? stats
-            : stats + string.Create(CultureInfo.InvariantCulture, $"; abilities {AbilityScore:+0.#;-0.#;0} ({string.Join(", ", AbilityParts)}) → {Score:0.#}");
+        if (AbilityParts.Count == 0 && Boss.Parts.Count == 0)
+        {
+            return stats;
+        }
+
+        if (AbilityParts.Count > 0)
+        {
+            stats += string.Create(CultureInfo.InvariantCulture, $"; abilities {AbilityScore:+0.#;-0.#;0} ({string.Join(", ", AbilityParts)})");
+        }
+
+        if (Boss.Parts.Count > 0)
+        {
+            stats += string.Create(CultureInfo.InvariantCulture, $"; against the boss {Boss.Points:+0.#;-0.#;0} ({string.Join(", ", Boss.Parts)})");
+        }
+
+        return stats + string.Create(CultureInfo.InvariantCulture, $" → {Score:0.#}");
     }
 }
 
@@ -241,7 +257,10 @@ public static class HouseDefence
     /// (BREEDING_FORMULAS.md §24). Ties: higher own score, then higher level, then lower id.
     /// </summary>
     /// <param name="breeders">Cats suggested to keep for breeding: a team member among them gets a warning, since a lost fight kills it.</param>
-    public static HouseDefenceResult Suggest(ColonyModel colony, IReadOnlySet<CatId>? breeders = null, HouseDefenceWeights? weights = null)
+    /// <param name="boss">A specific boss (§25): each cat also gets its points against it (<see cref="HouseBosses.Fit"/>) and the role
+    /// bonus uses the boss's role weights. Null: any boss.</param>
+    public static HouseDefenceResult Suggest(ColonyModel colony, IReadOnlySet<CatId>? breeders = null, HouseDefenceWeights? weights = null,
+        HouseBossProfile? boss = null)
     {
         ArgumentNullException.ThrowIfNull(colony);
         var w = weights ?? HouseDefenceWeights.Default;
@@ -254,9 +273,12 @@ public static class HouseDefence
                 var stats = Enum.GetValues<StatKind>().ToDictionary(k => k, k => FightStat(c, k, cls));
                 var (ability, parts) = AbilityPoints(c, colony.Catalog, w);
                 var (roles, why) = w.WeighAbilities ? RolesOf(c, cls, colony.Catalog) : (TeamRole.None, []);
-                return (Cat: c, Class: cls, Stats: stats, StatScore: stats.Values.Sum(), Ability: ability, Parts: parts, Roles: roles, Why: why);
+                var fit = boss is null ? BossFit.None : HouseBosses.Fit(c, cls, boss, colony.Catalog);
+                var statScore = stats.Values.Sum();
+                return (Cat: c, Class: cls, Stats: stats, StatScore: statScore, Ability: ability, Parts: parts, Roles: roles, Why: why, Boss: fit,
+                    Own: statScore + ability + fit.Points);
             })
-            .OrderByDescending(x => x.StatScore + x.Ability).ThenByDescending(x => x.Cat.Record.Level).ThenBy(x => x.Cat.Id)
+            .OrderByDescending(x => x.Own).ThenByDescending(x => x.Cat.Record.Level).ThenBy(x => x.Cat.Id)
             .ToList();
         if (cats.Count == 0)
         {
@@ -270,7 +292,7 @@ public static class HouseDefence
             pool.AddRange(cats.Where(c => c.Roles.HasFlag(role) && !pool.Contains(c)).Take(2));
         }
 
-        var own = pool.Select(c => c.StatScore + c.Ability).ToArray();
+        var own = pool.Select(c => c.Own).ToArray();
         var size = Math.Min(PartySize, pool.Count);
         var best = Enumerable.Range(0, size).ToArray();
         var bestScore = double.NegativeInfinity;
@@ -279,16 +301,19 @@ public static class HouseDefence
 
         var team = best.Select(i => pool[i]).ToList();
         var covered = team.Aggregate(TeamRole.None, (r, c) => r | c.Roles);
-        var bonus = RoleBonus(covered, w);
+        var bonus = RoleBonus(covered, w, boss);
         var strongest = cats.Take(size).ToList();
-        var strongestScore = strongest.Sum(c => c.StatScore + c.Ability) + RoleBonus(strongest.Aggregate(TeamRole.None, (r, c) => r | c.Roles), w);
+        var strongestScore = strongest.Sum(c => c.Own) + RoleBonus(strongest.Aggregate(TeamRole.None, (r, c) => r | c.Roles), w, boss);
 
         var rankOf = cats.Select((c, i) => (c.Cat.Id, i + 1)).ToDictionary(x => x.Id, x => x.Item2);
         HouseDefender Make(int i, bool member)
         {
             var c = cats[i];
             return new HouseDefender(c.Cat, i + 1, c.Stats, c.StatScore, c.Ability, c.Parts, c.Roles, c.Why, c.Class,
-                Notes(c.Cat, c.Class, c.Roles, c.Why, member, member ? team.Where(t => t.Cat.Id != c.Cat.Id).Aggregate(TeamRole.None, (r, t) => r | t.Roles) : TeamRole.None, breeders, w));
+                Notes(c.Cat, c.Class, c.Roles, c.Why, member, member ? team.Where(t => t.Cat.Id != c.Cat.Id).Aggregate(TeamRole.None, (r, t) => r | t.Roles) : TeamRole.None, breeders, w, c.Boss))
+            {
+                Boss = c.Boss,
+            };
         }
 
         var inTeam = team.Select(t => t.Cat.Id).ToHashSet();
@@ -309,7 +334,7 @@ public static class HouseDefence
                     sum += own[i];
                 }
 
-                var score = sum + RoleBonus(roles, w);
+                var score = sum + RoleBonus(roles, w, boss);
                 if (score > bestScore + 1e-9)
                 {
                     bestScore = score;
@@ -327,11 +352,14 @@ public static class HouseDefence
         }
     }
 
-    private static double RoleBonus(TeamRole covered, HouseDefenceWeights w) =>
-        w.WeighAbilities ? w.Role * Enum.GetValues<TeamRole>().Count(r => r != TeamRole.None && covered.HasFlag(r)) : 0;
+    /// <summary>Bonus for the roles the team covers: the boss's weight for a role, else <see cref="HouseDefenceWeights.Role"/>.</summary>
+    private static double RoleBonus(TeamRole covered, HouseDefenceWeights w, HouseBossProfile? boss) =>
+        w.WeighAbilities
+            ? Enum.GetValues<TeamRole>().Where(r => r != TeamRole.None && covered.HasFlag(r)).Sum(r => boss?.RoleWeights.GetValueOrDefault(r, w.Role) ?? w.Role)
+            : 0;
 
     private static List<PairReason> Notes(CatOverview cat, ClassInfo? cls, TeamRole roles, IReadOnlyList<string> why, bool member,
-        TeamRole others, IReadOnlySet<CatId>? breeders, HouseDefenceWeights w)
+        TeamRole others, IReadOnlySet<CatId>? breeders, HouseDefenceWeights w, BossFit? boss = null)
     {
         var notes = new List<PairReason>
         {
@@ -345,6 +373,16 @@ public static class HouseDefence
                 only != TeamRole.None
                     ? $"The team's only {RoleNames(only)} ({string.Join("; ", why)})."
                     : $"Can play {RoleNames(roles)} ({string.Join("; ", why)}).", only != TeamRole.None ? 0.9 : 0.5));
+        }
+
+        foreach (var h in boss?.Helps ?? [])
+        {
+            notes.Add(new PairReason(ReasonKind.Good, "Against this boss", h + ".", 0.85));
+        }
+
+        foreach (var h in boss?.Hurts ?? [])
+        {
+            notes.Add(new PairReason(ReasonKind.Bad, "Against this boss", h + ".", 0.7));
         }
 
         if (cat.Disorders.Count > 0)

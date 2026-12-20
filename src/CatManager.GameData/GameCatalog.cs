@@ -178,15 +178,80 @@ public sealed partial class GameCatalog : IGameCatalog
 
         // What it does: this block and every block up its variant_of chain (a variant inherits its base).
         var functions = AbilityFunction.None;
+        var traits = new AbilityTraits();
         GonObject? at2 = block;
         for (var hops = 0; at2 is not null && hops < 8; hops++)
         {
             functions |= Functions(at2, 0);
+            Traits(at2, null, 0, traits);
             var parent = at2.Str("variant_of") ?? at2.Obj("meta")?.Str("variant_of");
             at2 = parent is not null ? all.GetValueOrDefault(parent) : null;
         }
 
-        return new AbilityInfo(id, name ?? Humanize(id), _text.Get(meta?.Str("desc")), meta?.Str("class"), variantOf, icon, functions);
+        return new AbilityInfo(id, name ?? Humanize(id), _text.Get(meta?.Str("desc")), meta?.Str("class"), variantOf, icon, functions)
+        {
+            Elements = traits.Elements,
+            Effects = traits.Effects,
+            Knockback = traits.Knockback,
+        };
+    }
+
+    private sealed class AbilityTraits
+    {
+        public HashSet<string> Elements { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> Effects { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public bool Knockback { get; set; }
+    }
+
+    /// <summary>
+    /// Collects an ability block's damage elements (<c>elements [Fire Explosion]</c> or <c>element Water</c>), the keys of its
+    /// <c>effects</c> blocks (the statuses it applies), and whether it has a positive <c>knockback</c>. Nesting is bounded.
+    /// </summary>
+    private static void Traits(GonObject o, string? parentKey, int depth, AbilityTraits t)
+    {
+        if (depth > 16)
+        {
+            return;
+        }
+
+        foreach (var (key, value) in o.Entries)
+        {
+            if (parentKey == "effects")
+            {
+                t.Effects.Add(key);
+            }
+
+            switch (value)
+            {
+                case GonList list when key is "elements" or "element":
+                    foreach (var s in list.Items.OfType<GonScalar>())
+                    {
+                        t.Elements.Add(s.Value.Trim());
+                    }
+
+                    break;
+                case GonScalar s when key is "elements" or "element":
+                    t.Elements.Add(s.Value.Trim());
+                    break;
+                case GonScalar s when key == "knockback":
+                    if (LeadingNumber(s.Value) is null or > 0)
+                    {
+                        t.Knockback = true;
+                    }
+
+                    break;
+                case GonObject child:
+                    Traits(child, key, depth + 1, t);
+                    break;
+                case GonList items:
+                    foreach (var child in items.Items.OfType<GonObject>())
+                    {
+                        Traits(child, key, depth + 1, t);
+                    }
+
+                    break;
+            }
+        }
     }
 
     /// <summary>

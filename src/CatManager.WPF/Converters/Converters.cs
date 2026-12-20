@@ -126,3 +126,12 @@ internal static class Neutral
 {
     public static object Text => Application.Current?.TryFindResource("TextFillColorPrimaryBrush") ?? SystemColors.ControlTextBrush;
 }
+
+/// <summary>A portrait name of swfs/portraits.swf (e.g. "PyrophinaPortrait") → the game icon that draws it from the user's installation.</summary>
+public sealed class PortraitIconConverter : IValueConverter
+{
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is string { Length: > 0 } name ? new CatManager.WPF.Portraits.IconRef(CatManager.GameData.CatArt.GameIconKind.Portrait, name, Title: parameter as string) : null;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
