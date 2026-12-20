@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+### 0.11.0: Super Retired cats, retirement crowns, kittens stay home (2026-12-20)
+
 #### Retirement in Cat Registry and Cat Details (2026-12-20)
 
 - New Retirement column in Cat Registry, sortable and hideable: No, Retired or Super Retired, with the crown the game puts on the cat. A Super Retired cat's crown burns. Cat Details shows the same status and crown under the cat's name and in Facts.

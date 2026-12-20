@@ -7,7 +7,7 @@
     <AssemblyName>MewgenicsCatManager</AssemblyName>
     <RootNamespace>CatManager.WPF</RootNamespace>
     <Product>Mewgenics Cat Manager</Product>
-    <Version>0.10.0</Version>
+    <Version>0.11.0</Version>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <!-- WPF0001: Fluent ThemeMode is marked experimental; it is the supported way to get native dark/light styling. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
