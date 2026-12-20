@@ -77,7 +77,10 @@
                         </Grid>
                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,6,0">
                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding Subtitle}" FontSize="11" Opacity="0.75" TextTrimming="CharacterEllipsis" FontFamily="Segoe UI, Segoe UI Symbol" />
+                            <DockPanel>
+                                <controls:SexIcon DockPanel.Dock="Left" Sex="{Binding Sex}" Width="12" Height="12" Margin="0,0,4,0" />
+                                <TextBlock Text="{Binding Subtitle}" FontSize="11" Opacity="0.75" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
                             <TextBlock Text="{Binding StatusText}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{Binding Status, Converter={StaticResource StatusBrush}}" />
                         </StackPanel>
                         <controls:GameIcon Icon="{x:Static p:TraitIcons.Tombstone}" Grid.Column="2" Width="14" Height="16" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,5,3"

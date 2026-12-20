@@ -60,7 +60,11 @@ public sealed record ParentCard(
     CatAppearance Appearance,
     CatAppearance? LiveAppearance,
     string? IdleAnimation,
-    bool Dead = false);
+    bool Dead = false)
+{
+    /// <summary>Drawn as the game's sex icon after the title.</summary>
+    public Sex? Sex { get; init; }
+}
 
 /// <summary>
 /// Breeding Planner: pick two cats and a room Stimulation, see what a kitten can inherit and with which chance,
@@ -276,7 +280,7 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
         {
             foreach (var c in colony.Cats.Values.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(c => c.Id))
             {
-                Choices.Add(new CatChoice(c.Id, $"{c.Name} (#{c.Id}) – {Formatting.Sex(c.Record.Sex)}, {Formatting.Status(c.Whereabouts)}"));
+                Choices.Add(new CatChoice(c.Id, $"{c.Name} (#{c.Id}) – {Formatting.Status(c.Whereabouts)}") { Sex = c.Record.Sex });
             }
         }
 
@@ -603,7 +607,7 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
         var comp = kin is null ? null : PedigreeCompleteness.Of(kin, c.Id);
         string List<T>(IEnumerable<T> items, Func<T, string> text) => items.Any() ? string.Join(", ", items.Select(text)) : "none";
         return new ParentCard(
-            $"{r.Name} {Formatting.SexGlyph(r.Sex)}",
+            r.Name,
             catalog.ClassName(r.Collar) ?? r.Collar,
             f is { } x ? Pct(x) : "unknown",
             comp is null ? "unknown" : comp.Confidence switch
@@ -622,7 +626,7 @@ public sealed partial class BreedingPlannerViewModel : ObservableObject
             CatManager.WPF.Portraits.CatColours.Of(r),
             c.Whereabouts.Status is CatStatus.Dead ? null : CatManager.WPF.Portraits.CatColours.Of(r),
             catalog.Classes.FirstOrDefault(k => k.Id == r.Collar)?.IdleAnimation,
-            c.Whereabouts.Status is CatStatus.Dead);
+            c.Whereabouts.Status is CatStatus.Dead) { Sex = r.Sex };
     }
 
     private static string Describe(PartVersion v) => v.Kind switch

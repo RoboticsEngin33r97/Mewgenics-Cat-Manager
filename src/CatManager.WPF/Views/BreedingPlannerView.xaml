@@ -69,7 +69,10 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.ColumnSpan="2" Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,6" />
+                    <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,0,0,6">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
+                        <controls:SexIcon Sex="{Binding Sex}" Width="18" Height="18" Margin="6,0,0,0" />
+                    </StackPanel>
                     <TextBlock Grid.Row="1" Text="Class" Style="{StaticResource Muted}" Margin="0,0,12,2" />
                     <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
                         <controls:ClassSwatch Class="{Binding Class}" Margin="0,0,6,0" />

@@ -80,6 +80,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <controls:CatThumbnail Cat="{Binding Id}" Margin="0,2,8,2" />
                                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                    <controls:SexIcon Sex="{Binding Sex}" Margin="5,0,8,0" />
                                 </StackPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>

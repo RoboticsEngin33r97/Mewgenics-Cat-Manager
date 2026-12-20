@@ -22,7 +22,7 @@ public class TeamPlannerTests
     private static readonly ClassInfo Hunter = new("Hunter", "Hunter", new Dictionary<StatKind, int>(), [], false);
     private static readonly ClassInfo None = new("Colorless", "Collarless", new Dictionary<StatKind, int>(), [], false);
 
-    private sealed class ClassCatalog(ClassInfo[] classes, IReadOnlyDictionary<string, AbilityInfo>? abilities = null) : IGameCatalog
+    private sealed class ClassCatalog(ClassInfo[] classes, IReadOnlyDictionary<string, AbilityInfo>? abilities = null, IReadOnlyDictionary<string, PassiveInfo>? passives = null) : IGameCatalog
     {
         public bool IsAvailable => true;
         public string? UnavailableReason => null;
@@ -30,7 +30,7 @@ public class TeamPlannerTests
         public IReadOnlyList<ClassInfo> Classes => classes;
         public string? ClassName(string classId) => null;
         public AbilityInfo? Ability(string id) => abilities?.GetValueOrDefault(id);
-        public PassiveInfo? Passive(string id) => null;
+        public PassiveInfo? Passive(string id) => passives?.GetValueOrDefault(id);
         public ItemInfo? Item(string id) => null;
         public MutationInfo? Mutation(MutationGroup group, int index) => null;
         public FurnitureInfo? Furniture(string id) => null;
@@ -63,11 +63,13 @@ public class TeamPlannerTests
 
     private static ColonyModel Colony(params CatRecord[] records) => Colony(null, records);
 
-    private static ColonyModel Colony(IReadOnlyDictionary<string, AbilityInfo>? abilities, params CatRecord[] records)
+    private static ColonyModel Colony(IReadOnlyDictionary<string, AbilityInfo>? abilities, params CatRecord[] records) => Colony(abilities, null, records);
+
+    private static ColonyModel Colony(IReadOnlyDictionary<string, AbilityInfo>? abilities, IReadOnlyDictionary<string, PassiveInfo>? passives, params CatRecord[] records)
     {
         var pedigree = records.Select(r => new PedigreeEntry(r.Id, null, null, 0)).ToList();
         var house = records.Select(r => new HouseAssignment(r.Id, "Floor1_Large", 0, 0, 0));
-        return ColonyModel.Build(ColonyTests.Snapshot(records, pedigree, house), new ClassCatalog([Fighter, Mage, Tank, Monk, None, Medic, Hunter], abilities));
+        return ColonyModel.Build(ColonyTests.Snapshot(records, pedigree, house), new ClassCatalog([Fighter, Mage, Tank, Monk, None, Medic, Hunter], abilities, passives));
     }
 
     private static HashSet<string> Basic => ["Fighter", "Mage", "Tank"];
@@ -236,6 +238,78 @@ public class TeamPlannerTests
 
         Assert.Equal(TeamRole.FrontLine | TeamRole.Healer, d.Roles);
         Assert.Contains("Mend: healer", d.RoleReasons);
+    }
+
+    // A Cleric with stat weights (the shared Medic above has none, so it would never be suggested).
+    private static readonly ClassInfo Cleric = new("Medic", "Cleric", new Dictionary<StatKind, int> { [StatKind.Charisma] = 2 }, [], false);
+
+    private static readonly Dictionary<string, AbilityInfo> ClericAbilities = new()
+    {
+        ["Mend"] = new("Mend", "Mend", null, "Medic", null),
+        ["Mend2"] = new("Mend2", "Mend+", null, null, "Mend"),                             // upgraded: class from its base
+        ["Cure"] = new("Cure", "Cure", null, "Colorless", null, Functions: AbilityFunction.Heal), // another class, but it heals
+        ["Hit"] = new("Hit", "Hit", null, "Fighter", null, Functions: AbilityFunction.Damage),
+    };
+
+    private static readonly Dictionary<string, PassiveInfo> ClericPassives = new()
+    {
+        ["Grace"] = new("Grace", "Grace", "Medic", false, new Dictionary<int, string>()),
+        ["Paranoia"] = new("Paranoia", "Paranoia", "Disorder", true, new Dictionary<int, string>()),
+    };
+
+    private static ColonyModel ClericColony(params CatRecord[] records)
+    {
+        var pedigree = records.Select(r => new PedigreeEntry(r.Id, null, null, 0)).ToList();
+        var house = records.Select(r => new HouseAssignment(r.Id, "Floor1_Large", 0, 0, 0));
+        return ColonyModel.Build(ColonyTests.Snapshot(records, pedigree, house), new ClassCatalog([Fighter, Cleric, None], ClericAbilities, ClericPassives));
+    }
+
+    [Fact]
+    public void A_cat_with_cleric_abilities_leans_to_cleric_rather_than_its_best_stat_class()
+    {
+        // STR 7 makes it a Fighter on stats alone (7 against Cleric's CHA 6); its own Cleric spell adds 1.5 to Cleric: 7.5.
+        var colony = ClericColony(Cat(1, [7, 3, 3, 3, 3, 6, 3], abilities: ["Mend"]));
+        var both = new HashSet<string> { "Fighter", "Medic" };
+
+        var weighed = Assert.Single(TeamPlanner.Suggest(colony, new TeamOptions(both, Size: 1)).Teams[0].Members);
+        var statsOnly = Assert.Single(TeamPlanner.Suggest(colony, new TeamOptions(both, Size: 1, Abilities: new TeamAbilityWeights(WeighAbilities: false))).Teams[0].Members);
+
+        Assert.Equal(("Medic", 7.5), (weighed.Class.Id, weighed.Total));
+        Assert.Equal(6.0, weighed.Candidate.Score, 9);
+        Assert.Contains(weighed.Notes, n => n.Brief == "Abilities fit" && n.Text.Contains("Mend (Cleric) +1.5", StringComparison.Ordinal));
+        Assert.Contains("abilities +1.5", weighed.Explain(), StringComparison.Ordinal);
+        Assert.Equal(("Fighter", 7.0), (statsOnly.Class.Id, statsOnly.Total));
+        Assert.DoesNotContain(statsOnly.Notes, n => n.Brief is "Abilities fit" or "Other class abilities");
+    }
+
+    [Fact]
+    public void Class_abilities_upgrades_passives_and_role_matches_count_but_disorders_and_other_classes_do_not()
+    {
+        var colony = ClericColony(Cat(1, [5, 5, 5, 5, 5, 5, 5], abilities: ["Mend2", "Cure", "Hit", "Unknown"], passives: [("Grace", 1), ("Paranoia", 1)]));
+        var cat = colony.Cats.Values.Single();
+
+        var cleric = TeamPlanner.AbilityFit(cat, Cleric, colony.Catalog, TeamAbilityWeights.Default);
+        var fighter = TeamPlanner.AbilityFit(cat, Fighter, colony.Catalog, TeamAbilityWeights.Default);
+
+        // Mend+ (Cleric via Mend) 1.5 + Grace (Cleric passive) 1.5 + Cure heals, which suits a Cleric's healer role, 0.5.
+        Assert.Equal(3.5, cleric.Bonus, 9);
+        Assert.Equal(["Mend+", "Grace"], cleric.Own);
+        Assert.Contains("Cure suits healer +0.5", cleric.Parts);
+        // Fighter: only Hit. A heal does not suit a front-line class.
+        Assert.Equal(1.5, fighter.Bonus, 9);
+        Assert.Equal(["Hit"], fighter.Own);
+        Assert.Same(ClassAbilityFit.None, TeamPlanner.AbilityFit(cat, Cleric, colony.Catalog, new TeamAbilityWeights(WeighAbilities: false)));
+    }
+
+    [Fact]
+    public void A_member_whose_own_class_is_not_ticked_is_told_about_its_other_abilities()
+    {
+        var colony = ClericColony(Cat(1, [7, 3, 3, 3, 3, 6, 3], abilities: ["Mend"]));
+
+        var m = Assert.Single(TeamPlanner.Suggest(colony, new TeamOptions(new HashSet<string> { "Fighter" })).Teams[0].Members);
+
+        Assert.Equal("Fighter", m.Class.Id);
+        Assert.Contains(m.Notes, n => n.Brief == "Other class abilities" && n.Text.Contains("Cleric: Mend", StringComparison.Ordinal));
     }
 
     [GameInstalledFact]

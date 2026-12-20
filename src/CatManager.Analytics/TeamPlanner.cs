@@ -10,11 +10,39 @@ namespace CatManager.Analytics;
 /// <param name="Rank">The cat's place among the possible cats for this class, 1 = best.</param>
 /// <param name="Candidates">How many possible cats there were for this class.</param>
 /// <param name="Better">Better cats for this class that the team uses elsewhere (or leaves home), best first.</param>
+/// <param name="Abilities">How the cat's own abilities and passives fit the class (<see cref="TeamPlanner.AbilityFit"/>).</param>
 public sealed record TeamMember(CatOverview Cat, ClassInfo Class, ClassProfile Profile, ClassCandidate Candidate, int Rank, int Candidates,
-    IReadOnlyList<PairReason> Notes, IReadOnlyList<string> Better)
+    IReadOnlyList<PairReason> Notes, IReadOnlyList<string> Better, ClassAbilityFit Abilities)
 {
-    /// <summary>Explanation of the member's class score.</summary>
-    public string Explain() => Candidate.Explain(Profile);
+    /// <summary>The member's score for its class: the stat score plus the ability bonus.</summary>
+    public double Total => Candidate.Score + Abilities.Bonus;
+
+    /// <summary>Explanation of the member's class score, with the ability bonus when there is one.</summary>
+    public string Explain() => Abilities.Parts.Count == 0
+        ? Candidate.Explain(Profile)
+        : Candidate.Explain(Profile) + string.Create(CultureInfo.InvariantCulture,
+            $"; abilities {Abilities.Bonus:+0.##} ({string.Join(", ", Abilities.Parts)}) → {Total:0.00}");
+}
+
+/// <summary>
+/// How much a cat's own abilities fit a class, in class-score points (stat units). The weights are ESTIMATED: the wiki says
+/// a class decides which abilities are offered after its fights, and that a Skill Stone makes spells of the cat's own class
+/// cost 1 mana less (Classes, last edited 18 Dec 2026), but not how much that is worth against a stat point.
+/// </summary>
+/// <param name="WeighAbilities">False: class scores from stats only, as before.</param>
+/// <param name="Active">Per active ability of the class itself (the ability's <c>class</c> in the game data).</param>
+/// <param name="Passive">Per passive of the class itself.</param>
+/// <param name="Role">Per active ability of another class whose effect suits the class's role (a heal on a Cleric, a defence on a Tank, …).</param>
+public sealed record TeamAbilityWeights(bool WeighAbilities = true, double Active = 1.5, double Passive = 1.5, double Role = 0.5)
+{
+    public static TeamAbilityWeights Default { get; } = new();
+}
+
+/// <summary>A cat's ability bonus for one class and what it is made of, e.g. "Rally (Cleric) +1".</summary>
+/// <param name="Own">Names of the cat's abilities and passives that belong to this class.</param>
+public sealed record ClassAbilityFit(double Bonus, IReadOnlyList<string> Parts, IReadOnlyList<string> Own)
+{
+    public static ClassAbilityFit None { get; } = new(0, [], []);
 }
 
 /// <summary>A team: cats with one class each, and the sum of their class scores.</summary>
@@ -28,8 +56,9 @@ public sealed record TeamSuggestion(IReadOnlyList<TeamMember> Members, double Sc
 /// <param name="Size">Team size, 1 to <see cref="TeamPlanner.MaxTeamSize"/>.</param>
 /// <param name="LeaveHome">Cats not to send, e.g. the best breeders.</param>
 /// <param name="Breeders">Cats suggested to keep for breeding: a member among them gets a note.</param>
+/// <param name="Abilities">How the cats' abilities count; null = <see cref="TeamAbilityWeights.Default"/>.</param>
 public sealed record TeamOptions(IReadOnlySet<string> Classes, int Size = TeamPlanner.MaxTeamSize, int Alternatives = 2,
-    IReadOnlySet<CatId>? LeaveHome = null, IReadOnlySet<CatId>? Breeders = null);
+    IReadOnlySet<CatId>? LeaveHome = null, IReadOnlySet<CatId>? Breeders = null, TeamAbilityWeights? Abilities = null);
 
 /// <param name="Candidates">Cats that can take a class now (collarless, in the house, not retired), minus those left home.</param>
 /// <param name="LeftHome">Cats that could go but were left home.</param>
@@ -39,9 +68,11 @@ public sealed record TeamResult(IReadOnlyList<TeamSuggestion> Teams, IReadOnlyLi
 /// Suggests a team for the next adventure and the class each cat should take. Only a collarless cat in the house that is
 /// not retired can take a class (<see cref="ClassAdvisor.CanTakeClass"/>). A team has up to four cats (the game asks
 /// before you embark with fewer) and, without a Blank Collar, each class once: the collar screen offers one collar per
-/// class. The team with the highest sum of class scores (<see cref="ClassProfile"/>: weights from the game's class data,
-/// stats with mutation changes) is found exactly by dynamic programming over the classes used; the next best teams are
-/// the alternatives. Abilities, passives and how classes work together in battle are not weighed (ESTIMATED).
+/// class. A cat's score for a class is its stat score (<see cref="ClassProfile"/>: weights from the game's class data,
+/// stats with mutation changes) plus a bonus for its own abilities and passives of that class (<see cref="AbilityFit"/>):
+/// a collarless cat that inherited Cleric spells leans towards Cleric rather than Tank. The team with the highest sum is
+/// found exactly by dynamic programming over the classes used; the next best teams are the alternatives. How classes
+/// work together in battle is not weighed (ESTIMATED).
 /// </summary>
 public static class TeamPlanner
 {
@@ -72,10 +103,15 @@ public static class TeamPlanner
             return new TeamResult([], cats, [.. classes.Select(c => c.Info)], leftHome);
         }
 
-        // Every cat's score for every class, and each class's ranking of all cats that could go (left-home ones included,
-        // so a member can say who would be better).
-        var ranked = classes.Select(c => ClassAdvisor.RankCats(able, c.Profile)).ToList();
-        var score = cats.Select(cat => ranked.Select(r => r.First(x => x.Cat.Id == cat.Id)).ToList()).ToList();
+        // Every cat's score for every class (stats + ability bonus), and each class's ranking of all cats that could go
+        // (left-home ones included, so a member can say who would be better).
+        var weights = options.Abilities ?? TeamAbilityWeights.Default;
+        var ranked = classes.Select(c => ClassAdvisor.RankCats(able, c.Profile)
+                .Select(x => new Fit(x, AbilityFit(x.Cat, c.Info, colony.Catalog, weights)))
+                .OrderByDescending(f => f.Total).ThenByDescending(f => f.Candidate.BaseScore).ThenBy(f => f.Candidate.Cat.Id)
+                .ToList())
+            .ToList();
+        var score = cats.Select(cat => ranked.Select(r => r.First(x => x.Candidate.Cat.Id == cat.Id)).ToList()).ToList();
 
         // states: classes used (bit mask) -> best partial teams, each a list of (cat, class) in cat order.
         var states = new Dictionary<int, List<Partial>> { [0] = [new Partial(0, [])] };
@@ -102,7 +138,7 @@ public static class TeamPlanner
                         next[to] = list = [];
                     }
 
-                    list.AddRange(partials.Select(p => new Partial(p.Score + score[i][j].Score, [.. p.Picks, (i, j)])));
+                    list.AddRange(partials.Select(p => new Partial(p.Score + score[i][j].Total, [.. p.Picks, (i, j)])));
                 }
             }
 
@@ -120,19 +156,118 @@ public static class TeamPlanner
             .OrderByDescending(p => p.Score).ThenBy(p => p.Key, StringComparer.Ordinal)
             .Take(keep)
             .Select(p => new TeamSuggestion([.. p.Picks
-                .Select(pick => Member(cats[pick.Cat], classes[pick.Class].Info, classes[pick.Class].Profile, score[pick.Cat][pick.Class], ranked[pick.Class], options))
+                .Select(pick => Member(cats[pick.Cat], classes[pick.Class].Info, classes[pick.Class].Profile, score[pick.Cat][pick.Class], ranked[pick.Class], options,
+                    OtherClassAbilities(cats[pick.Cat], classes[pick.Class].Info, colony.Catalog, weights)))
                 .OrderBy(m => m.Class.Advanced).ThenBy(m => m.Class.Name, StringComparer.Ordinal)], p.Score))
             .ToList();
         return new TeamResult(teams, cats, [.. classes.Select(c => c.Info)], leftHome);
     }
 
-    private static TeamMember Member(CatOverview cat, ClassInfo cls, ClassProfile profile, ClassCandidate me, IReadOnlyList<ClassCandidate> ranking, TeamOptions options)
+    /// <summary>
+    /// A cat's ability bonus for a class: <see cref="TeamAbilityWeights.Active"/> for each active ability of that class
+    /// (an upgraded "+" ability without its own class takes its base ability's), <see cref="TeamAbilityWeights.Passive"/>
+    /// for each passive of that class (disorders excluded), and <see cref="TeamAbilityWeights.Role"/> for each active
+    /// ability of another class whose effect suits the class's role (<see cref="HouseDefence.ClassRole"/>). Unknown ids add nothing.
+    /// </summary>
+    public static ClassAbilityFit AbilityFit(CatOverview cat, ClassInfo cls, IGameCatalog catalog, TeamAbilityWeights weights)
     {
-        var rank = ranking.Count(c => c.Score > me.Score + 1e-9) + 1;
-        var better = ranking.Where(c => c.Score > me.Score + 1e-9).Select(c => c.Cat.Name).ToList();
+        ArgumentNullException.ThrowIfNull(cat);
+        ArgumentNullException.ThrowIfNull(cls);
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(weights);
+        if (!weights.WeighAbilities)
+        {
+            return ClassAbilityFit.None;
+        }
+
+        var bonus = 0.0;
+        var parts = new List<string>();
+        var own = new List<string>();
+        var classRole = HouseDefence.ClassRole(cls.Id);
+        foreach (var id in cat.ActiveAbilities)
+        {
+            if (catalog.Ability(id) is not { } a)
+            {
+                continue;
+            }
+
+            if (Same(AbilityClass(a, catalog), cls.Id))
+            {
+                bonus += weights.Active;
+                own.Add(a.Name);
+                Add($"{a.Name} ({cls.Name})", weights.Active);
+            }
+            else if ((HouseDefence.AbilityRole(a) & classRole) is var role && role != TeamRole.None)
+            {
+                bonus += weights.Role;
+                Add($"{a.Name} suits {HouseDefence.RoleNames(role)}", weights.Role);
+            }
+        }
+
+        foreach (var slot in cat.Passives)
+        {
+            if (catalog.Passive(slot.Id) is { IsDisorder: false } p && Same(p.Class, cls.Id))
+            {
+                bonus += weights.Passive;
+                own.Add(p.Name);
+                Add($"{p.Name} ({cls.Name} passive)", weights.Passive);
+            }
+        }
+
+        return new ClassAbilityFit(bonus, parts, own);
+
+        void Add(string what, double each)
+        {
+            if (each != 0)
+            {
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{what} {each:+0.##;-0.##}"));
+            }
+        }
+    }
+
+    /// <summary>The class an ability belongs to: its own <c>class</c>, else that of the ability it upgrades.</summary>
+    private static string? AbilityClass(AbilityInfo a, IGameCatalog catalog)
+    {
+        var at = a;
+        for (var hops = 0; at is not null && hops < 8; hops++)
+        {
+            if (at.Class is { Length: > 0 } c)
+            {
+                return c;
+            }
+
+            at = at.VariantOf is { } v ? catalog.Ability(v) : null;
+        }
+
+        return null;
+    }
+
+    private static bool Same(string? a, string b) => a is not null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Other real classes the cat has abilities of, with their names, e.g. "Cleric: Rally".</summary>
+    private static IReadOnlyList<string> OtherClassAbilities(CatOverview cat, ClassInfo chosen, IGameCatalog catalog, TeamAbilityWeights weights) =>
+        !weights.WeighAbilities
+            ? []
+            : [.. catalog.Classes
+                .Where(c => !ClassAdvisor.IsCollarless(c.Id) && !Same(c.Id, chosen.Id))
+                .Select(c => (c.Name, Fit: AbilityFit(cat, c, catalog, weights with { Role = 0 })))
+                .Where(x => x.Fit.Own.Count > 0)
+                .Select(x => $"{x.Name}: {string.Join(", ", x.Fit.Own)}")];
+
+    private static TeamMember Member(CatOverview cat, ClassInfo cls, ClassProfile profile, Fit fit, IReadOnlyList<Fit> ranking, TeamOptions options,
+        IReadOnlyList<string> otherClasses)
+    {
+        var me = fit.Candidate;
+        var rank = ranking.Count(c => c.Total > fit.Total + 1e-9) + 1;
+        var better = ranking.Where(c => c.Total > fit.Total + 1e-9).Select(c => c.Candidate.Cat.Name).ToList();
         var notes = new List<PairReason>();
         var main = string.Join(" and ", profile.Weights.Where(w => w.Value > 0).OrderByDescending(w => w.Value).Take(2)
             .Select(w => string.Create(CultureInfo.InvariantCulture, $"{ClassProfile.Abbreviation(w.Key)} {me.Stats[w.Key].Effective}")));
+        if (fit.Abilities.Own.Count > 0)
+        {
+            main += $", and its own {cls.Name} abilities ({string.Join(", ", fit.Abilities.Own)})";
+        }
+
         if (rank == 1)
         {
             notes.Add(new PairReason(ReasonKind.Good, "Best fit",
@@ -142,6 +277,19 @@ public static class TeamPlanner
         {
             notes.Add(new PairReason(ReasonKind.Mixed, $"#{rank} for {cls.Name}",
                 $"Number {rank} of {ranking.Count} for {cls.Name} ({main}). {Join(better)} {(better.Count == 1 ? "fits" : "fit")} it better but {(better.Count == 1 ? "is" : "are")} worth more in another class or left home.", 0.5));
+        }
+
+        if (fit.Abilities.Parts.Count > 0)
+        {
+            notes.Add(new PairReason(ReasonKind.Good, "Abilities fit",
+                string.Create(CultureInfo.InvariantCulture,
+                    $"{string.Join("; ", fit.Abilities.Parts)}. A class is offered more of its own abilities after fights, so these build on what the cat has (estimated weight)."), 0.8));
+        }
+
+        if (otherClasses.Count > 0)
+        {
+            notes.Add(new PairReason(ReasonKind.Mixed, "Other class abilities",
+                $"Also has abilities of another class ({string.Join("; ", otherClasses)}). The team as a whole scores higher with it as {cls.Name}, or that class is taken or not ticked.", 0.45));
         }
 
         if (cat.Disorders.Count > 0)
@@ -162,7 +310,7 @@ public static class TeamPlanner
                 "Suggested to keep for breeding (Keep or Give Away). A cat can die on an adventure; it still breeds when it comes home retired.", 0.3));
         }
 
-        return new TeamMember(cat, cls, profile, me, rank, ranking.Count, notes, better);
+        return new TeamMember(cat, cls, profile, me, rank, ranking.Count, notes, better, fit.Abilities);
     }
 
     private static string Join(List<string> names) => names.Count switch
@@ -172,6 +320,12 @@ public static class TeamPlanner
         <= 3 => string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1],
         _ => string.Create(CultureInfo.InvariantCulture, $"{names[0]}, {names[1]} and {names.Count - 2} more"),
     };
+
+    /// <summary>One cat's score for one class: stats and abilities.</summary>
+    private sealed record Fit(ClassCandidate Candidate, ClassAbilityFit Abilities)
+    {
+        public double Total => Candidate.Score + Abilities.Bonus;
+    }
 
     private sealed record Partial(double Score, IReadOnlyList<(int Cat, int Class)> Picks)
     {

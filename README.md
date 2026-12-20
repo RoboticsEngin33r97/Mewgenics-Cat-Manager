@@ -59,7 +59,8 @@ game installation (see [Legal](#legal)).
   Every pair, best and worst, shows its three strongest pros and cons: which stats, Stimulation, disorders and
   inbreeding help or hurt, and what you trade off by picking it.
 - **Team Builder** (Ctrl+T): suggests the team for your next adventure and the class each cat should take, from the
-  collarless cats in the house, with two alternatives. Tick the classes you have unlocked; you can leave your best
+  collarless cats in the house, with two alternatives. A cat's own abilities and passives pull it towards their class
+  (a cat with Cleric spells leans to Cleric). Tick the classes you have unlocked; you can leave your best
   breeders at home. For a **House Boss** fight it suggests the four strongest retired cats in the house, weighing
   their stats, abilities, passives and disorders and whether the team has a front line, a healer and ranged damage.
 - **Keep or Give Away** (Ctrl+G): which living cats are worth keeping for breeding and which you could give away, with

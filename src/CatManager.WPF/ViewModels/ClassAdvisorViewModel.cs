@@ -33,6 +33,9 @@ public sealed partial class ClassCatRow(int rank, CatId id, string name, string 
     public string BaseScore { get; } = baseScore;
     public string Explanation { get; } = explanation;
 
+    /// <summary>Drawn as the game's sex icon after the name.</summary>
+    public CatManager.Core.Models.Sex? Sex { get; init; }
+
     /// <summary>The look of a living cat, for the blinking portrait.</summary>
     [ObservableProperty] public partial CatManager.Core.Models.CatAppearance? LiveAppearance { get; set; }
 
@@ -42,6 +45,9 @@ public sealed partial class ClassCatRow(int rank, CatId id, string name, string 
 /// <summary>A cat that a class can be chosen for (collarless, in the house).</summary>
 public sealed record ClassCatChoice(CatId Id, string Label)
 {
+    /// <summary>Drawn as the game's sex icon after the label.</summary>
+    public CatManager.Core.Models.Sex? Sex { get; init; }
+
     public override string ToString() => Label;
 }
 
@@ -50,7 +56,14 @@ public sealed record ClassFitRow(int Rank, string ClassId, string ClassName, str
 
 /// <summary>A pair and its chance of a kitten suitable for the class.</summary>
 public sealed record ClassPairRow(int Rank, CatId A, CatId B, string Pair, string Chance, string StatChance, string Expected, string Range,
-    string Disorder, string Inbreeding, string Stimulation, string Explanation, string Pros, string Cons, IReadOnlyList<PairReason> Reasons, bool IsWorst);
+    string Disorder, string Inbreeding, string Stimulation, string Explanation, string Pros, string Cons, IReadOnlyList<PairReason> Reasons, bool IsWorst)
+{
+    /// <summary>The two cats' names (marked when retired) and sexes, drawn with the game's sex icons; <see cref="Pair"/> is the plain text for sorting.</summary>
+    public string NameA { get; init; } = "";
+    public Sex? SexA { get; init; }
+    public string NameB { get; init; } = "";
+    public Sex? SexB { get; init; }
+}
 
 /// <summary>
 /// Class Advisor: pick a collar class; the page lists the three cats that fit it best and the pairs most likely to have
@@ -110,7 +123,7 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
         FitCats.Clear();
         foreach (var c in colony.Cats.Values.Where(ClassAdvisor.CanTakeClass).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            FitCats.Add(new ClassCatChoice(c.Id, $"{c.Name} {Formatting.SexGlyph(c.Record.Sex)}"));
+            FitCats.Add(new ClassCatChoice(c.Id, c.Name) { Sex = c.Record.Sex });
         }
 
         FitCat = FitCats.FirstOrDefault(c => c.Id == keep) ?? FitCats.FirstOrDefault();
@@ -305,9 +318,9 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
         {
             var r = c.Cat.Record;
             var disorders = c.Cat.Disorders.Count == 0 ? "no disorders" : $"{c.Cat.Disorders.Count} disorder(s)";
-            var row = new ClassCatRow(++rank, c.Cat.Id, $"{c.Cat.Name} {Formatting.SexGlyph(r.Sex)}",
+            var row = new ClassCatRow(++rank, c.Cat.Id, c.Cat.Name,
                 $"{catalog?.ClassName(r.Collar) ?? r.Collar} · {Formatting.StatusShort(c.Cat.Whereabouts.Status)} · {disorders}",
-                c.Score.ToString("0.00", CultureInfo.InvariantCulture), c.BaseScore.ToString("0.00", CultureInfo.InvariantCulture), c.Explain(profile));
+                c.Score.ToString("0.00", CultureInfo.InvariantCulture), c.BaseScore.ToString("0.00", CultureInfo.InvariantCulture), c.Explain(profile)) { Sex = r.Sex };
             BestCats.Add(row);
             _ = LoadPortraitAsync(row, c.Cat);
         }
@@ -431,12 +444,15 @@ public sealed partial class ClassAdvisorViewModel : ObservableObject
             $"{pair.Stimulation} ({pair.StimulationSource})",
             Explain(pair, o, target),
             PairReasons.Brief(pros), PairReasons.Brief(cons),
-            reasons, worst);
+            reasons, worst)
+        {
+            NameA = Parent(pair.A), SexA = pair.A.Record.Sex, NameB = Parent(pair.B), SexB = pair.B.Record.Sex,
+        };
     }
 
-    /// <summary>Name and sex, marked when the cat is retired.</summary>
+    /// <summary>Name, marked when the cat is retired (its sex is drawn as an icon beside it).</summary>
     private static string Parent(CatOverview cat) =>
-        $"{cat.Name} {Formatting.SexGlyph(cat.Record.Sex)}" + (cat.Record.Flags.HasFlag(CatStatusBits.Retired) ? " (retired)" : "");
+        cat.Name + (cat.Record.Flags.HasFlag(CatStatusBits.Retired) ? " (retired)" : "");
 
     private static string Explain(Analytics.RankedPair pair, KittenClassOutlook o, ClassTarget target)
     {

@@ -36,6 +36,9 @@ public sealed partial class TreeNodeViewModel : ObservableObject
     public required double Y { get; init; }
     public required string Name { get; init; }
     public required string Subtitle { get; init; }
+
+    /// <summary>Drawn as the game's sex icon before the subtitle; null for a cat without a record.</summary>
+    public Sex? Sex { get; init; }
     public required string StatusText { get; init; }
     public required CatStatus? Status { get; init; }
     public required bool HasRecord { get; init; }
@@ -303,7 +306,7 @@ public sealed partial class FamilyTreeViewModel : ObservableObject
         {
             foreach (var c in colony.Cats.Values.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(c => c.Id))
             {
-                var choice = new CatChoice(c.Id, $"{c.Name} (#{c.Id}) – {Formatting.Status(c.Whereabouts)}");
+                var choice = new CatChoice(c.Id, $"{c.Name} (#{c.Id}) – {Formatting.Status(c.Whereabouts)}") { Sex = c.Record.Sex };
                 Choices.Add(choice);
                 CompareChoices.Add(choice);
             }
@@ -399,7 +402,8 @@ public sealed partial class FamilyTreeViewModel : ObservableObject
                 X = n.X,
                 Y = n.Y,
                 Name = r.Name,
-                Subtitle = $"{Formatting.SexGlyph(r.Sex)} {gen} · {className}",
+                Subtitle = $"{gen} · {className}",
+                Sex = r.Sex,
                 StatusText = (cat.Whereabouts.Status == CatStatus.Dead ? "† " : "") + status,
                 Status = cat.Whereabouts.Status,
                 HasRecord = true,

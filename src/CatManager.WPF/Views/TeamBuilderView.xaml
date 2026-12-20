@@ -21,7 +21,10 @@
                                 CommandParameter="{Binding}" VerticalAlignment="Center" />
                         <controls:CatThumbnail DockPanel.Dock="Left" Cat="{Binding Id}" Margin="0,0,8,0" />
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Name}" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                <controls:SexIcon Sex="{Binding Sex}" Margin="5,0,0,0" />
+                            </StackPanel>
                             <TextBlock Text="{Binding Rank}" Style="{StaticResource Muted}" FontSize="11" />
                         </StackPanel>
                     </DockPanel>
@@ -64,6 +67,8 @@
                 <ComboBox ItemsSource="{Binding Sizes}" SelectedItem="{Binding Size}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Cats in the team" />
                 <CheckBox Content="Leave my best breeders at home" IsChecked="{Binding LeaveBreeders}" Margin="0,10,0,0"
                           ToolTip="Leaves the cats Keep or Give Away suggests keeping for breeding out of the team: a cat can die on an adventure." />
+                <CheckBox Content="Weigh the cats' abilities" IsChecked="{Binding TeamWeighAbilities}" Margin="0,6,0,0"
+                          ToolTip="On: a cat's own abilities and passives of a class make that class fit it better (a cat with Cleric spells leans to Cleric). Off: stats only. The weights are estimates." />
 
                 <TextBlock Text="Classes you have unlocked" Style="{StaticResource FilterLabel}" Margin="0,14,0,2" />
                 <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
@@ -95,7 +100,7 @@
 
         <TextBlock DockPanel.Dock="Top" Text="{Binding Summary}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8" />
         <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0" MaxWidth="1100" HorizontalAlignment="Left"
-                   Text="Class score (ESTIMATED): a weighted mean of the cat's stats, mutations included, with the weights of the Class Advisor (from the game's class data). The best team is the highest sum, found exactly. Abilities, passives, items and how the classes work together in battle are not weighed. With a Blank Collar you can take one class twice; the suggestion does not." />
+                   Text="Class score (ESTIMATED): a weighted mean of the cat's stats, mutations included, with the weights of the Class Advisor (from the game's class data). With “Weigh the cats' abilities” on, each of the cat's own active abilities and passives of a class adds 1.5 to its score for that class, and an ability of another class that suits the class's role (a heal for a Cleric, a defence for a Tank, …) adds 0.5. The best team is the highest sum, found exactly. Items and how the classes work together in battle are not weighed. With a Blank Collar you can take one class twice; the suggestion does not." />
 
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>

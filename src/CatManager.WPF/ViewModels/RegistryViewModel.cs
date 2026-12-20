@@ -32,6 +32,9 @@ public sealed partial class ColumnOption(string key, string header, bool isVisib
 
 public sealed record CatChoice(CatId Id, string Label)
 {
+    /// <summary>Drawn as the game's sex icon after the label; null draws none.</summary>
+    public CatManager.Core.Models.Sex? Sex { get; init; }
+
     public override string ToString() => Label;
 }
 
@@ -353,7 +356,7 @@ public sealed partial class RegistryViewModel : ObservableObject
                 foreach (var cat in colony.Cats.Values.OrderBy(c => c.Id))
                 {
                     Rows.Add(new CatRowViewModel(cat, colony.Catalog, _colony.IsFavorite(cat.Id), _colony.TagsOf(cat.Id)));
-                    CatChoices.Add(new CatChoice(cat.Id, $"{cat.Name} (#{cat.Id})"));
+                    CatChoices.Add(new CatChoice(cat.Id, $"{cat.Name} (#{cat.Id})") { Sex = cat.Record.Sex });
                 }
 
                 var checkedClasses = Checked(ClassOptions) ?? new HashSet<string>();

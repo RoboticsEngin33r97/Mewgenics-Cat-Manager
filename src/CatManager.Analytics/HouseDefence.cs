@@ -115,6 +115,21 @@ public static class HouseDefence
         ["Psychic"] = TeamRole.Ranged,
     };
 
+    /// <summary>The team roles a class plays, per the wiki's class descriptions; <see cref="TeamRole.None"/> for others.</summary>
+    public static TeamRole ClassRole(string? classId) =>
+        classId is not null && ClassRoles.TryGetValue(classId, out var r) ? r : TeamRole.None;
+
+    /// <summary>The team roles an ability's effect points to (game data): defence → front line, heal → healer, ranged or magic attack → ranged damage.</summary>
+    public static TeamRole AbilityRole(AbilityInfo ability)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        var r = TeamRole.None;
+        r |= ability.Functions.HasFlag(AbilityFunction.Defense) ? TeamRole.FrontLine : TeamRole.None;
+        r |= ability.Functions.HasFlag(AbilityFunction.Heal) ? TeamRole.Healer : TeamRole.None;
+        r |= ability.Functions.HasFlag(AbilityFunction.RangedDamage) ? TeamRole.Ranged : TeamRole.None;
+        return r;
+    }
+
     /// <summary>Living retired cats in the house: the cats this suggestion picks from.</summary>
     public static bool CanDefend(CatOverview cat)
     {
@@ -172,11 +187,7 @@ public static class HouseDefence
                 continue;
             }
 
-            var byAbility = TeamRole.None;
-            byAbility |= a.Functions.HasFlag(AbilityFunction.Defense) ? TeamRole.FrontLine : TeamRole.None;
-            byAbility |= a.Functions.HasFlag(AbilityFunction.Heal) ? TeamRole.Healer : TeamRole.None;
-            byAbility |= a.Functions.HasFlag(AbilityFunction.RangedDamage) ? TeamRole.Ranged : TeamRole.None;
-            var added = byAbility & ~roles;
+            var added = AbilityRole(a) & ~roles;
             if (added != TeamRole.None)
             {
                 roles |= added;

@@ -127,9 +127,12 @@
                                     <StackPanel>
                                         <DockPanel>
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Score}" FontSize="20" FontWeight="SemiBold" ToolTip="Class score with the cat's mutations" />
-                                            <TextBlock FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
                                                 <Run Text="{Binding Rank, Mode=OneWay, StringFormat=#{0}}" /><Run Text=" " /><Run Text="{Binding Name, Mode=OneWay}" />
-                                            </TextBlock>
+                                                </TextBlock>
+                                                <controls:SexIcon Sex="{Binding Sex}" Width="18" Height="18" Margin="6,0,0,0" />
+                                            </StackPanel>
                                         </DockPanel>
                                         <TextBlock Text="{Binding Details}" Style="{StaticResource Muted}" FontSize="12" />
                                         <TextBlock Style="{StaticResource Muted}" FontSize="12">
@@ -179,7 +182,7 @@
                                   HeadersVisibility="Column" GridLinesVisibility="None" SelectionMode="Single" MouseDoubleClick="OnPairDoubleClick" MaxHeight="420">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="40" />
-                                <DataGridTextColumn Header="Pair" Binding="{Binding Pair}" Width="Auto" MinWidth="200" />
+                                <DataGridTemplateColumn Header="Pair" Width="Auto" MinWidth="200" SortMemberPath="Pair" CellTemplate="{StaticResource CatPairTemplate}" />
                                 <DataGridTextColumn Header="Suitable kitten" Binding="{Binding Chance}" Width="Auto" />
                                 <DataGridTextColumn Binding="{Binding Pros}" Width="Auto" MinWidth="200" ElementStyle="{StaticResource ProsCell}">
                                     <DataGridTextColumn.Header>
@@ -208,7 +211,7 @@
                                       HeadersVisibility="Column" GridLinesVisibility="None" SelectionMode="Single" MouseDoubleClick="OnPairDoubleClick" MaxHeight="420">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="40" />
-                                    <DataGridTextColumn Header="Pair" Binding="{Binding Pair}" Width="Auto" MinWidth="200" />
+                                    <DataGridTemplateColumn Header="Pair" Width="Auto" MinWidth="200" SortMemberPath="Pair" CellTemplate="{StaticResource CatPairTemplate}" />
                                     <DataGridTextColumn Header="Suitable kitten" Binding="{Binding Chance}" Width="Auto" />
                                     <DataGridTextColumn Binding="{Binding Pros}" Width="Auto" MinWidth="200" ElementStyle="{StaticResource ProsCell}">
                                         <DataGridTextColumn.Header>
@@ -235,9 +238,10 @@
                     <StackPanel>
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Open in Breeding Planner" Command="{Binding OpenInPlannerCommand}" CommandParameter="{Binding SelectedPair}" />
-                            <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap">
-                                <Run Text="{Binding SelectedPair.Pair, Mode=OneWay}" /><Run Text=": why it is a good or a bad pair, strongest reasons first" FontWeight="Normal" />
-                            </TextBlock>
+                            <StackPanel Orientation="Horizontal">
+                                <ContentPresenter Content="{Binding SelectedPair}" ContentTemplate="{StaticResource CatPairTemplate}" TextElement.FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock Text=": why it is a good or a bad pair, strongest reasons first" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </StackPanel>
                         </DockPanel>
                         <ItemsControl ItemsSource="{Binding SelectedPair.Reasons}" Margin="0,8,0,0">
                             <ItemsControl.ItemTemplate>

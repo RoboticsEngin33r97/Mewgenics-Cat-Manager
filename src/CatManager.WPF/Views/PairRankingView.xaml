@@ -83,7 +83,7 @@
             <StackPanel>
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="Open in Breeding Planner" Command="{Binding OpenInPlannerCommand}" CommandParameter="{Binding SelectedPair}" />
-                    <TextBlock Text="{Binding SelectedPair.Pair}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <ContentPresenter Content="{Binding SelectedPair}" ContentTemplate="{StaticResource CatPairTemplate}" TextElement.FontWeight="SemiBold" VerticalAlignment="Center" />
                 </DockPanel>
                 <TextBlock Text="{Binding SelectedPair.Explanation}" TextWrapping="Wrap" Margin="0,6,0,0" />
             </StackPanel>
@@ -92,7 +92,7 @@
                   HeadersVisibility="Column" GridLinesVisibility="None" SelectionMode="Single" MouseDoubleClick="OnDoubleClick">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="40" />
-                <DataGridTextColumn Header="Pair" Binding="{Binding Pair}" Width="190" />
+                <DataGridTemplateColumn Header="Pair" Width="Auto" MinWidth="190" SortMemberPath="Pair" CellTemplate="{StaticResource CatPairTemplate}" />
                 <DataGridTextColumn Header="Score" Binding="{Binding Score}" Width="Auto" SortMemberPath="ScoreValue" />
                 <DataGridTextColumn Header="Inbreeding" Binding="{Binding Inbreeding}" Width="Auto" />
                 <DataGridTextColumn Header="Exp. total" Binding="{Binding ExpectedTotal}" Width="Auto" />

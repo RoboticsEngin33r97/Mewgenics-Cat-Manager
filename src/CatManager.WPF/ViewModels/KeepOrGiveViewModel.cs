@@ -16,7 +16,10 @@ public sealed record GiftRow(string Name, string Takes, string Why, string Statu
 
 /// <summary>A living cat and the suggestion for it.</summary>
 public sealed record KeepRow(CatId Id, int Rank, string Name, KeepVerdict Verdict, string VerdictText, string Score, string Where,
-    string BestGift, string Pros, string Cons, IReadOnlyList<PairReason> Reasons, IReadOnlyList<GiftRow> Gifts, bool InHouse);
+    string BestGift, string Pros, string Cons, IReadOnlyList<PairReason> Reasons, IReadOnlyList<GiftRow> Gifts, bool InHouse)
+{
+    public Sex? Sex { get; init; }
+}
 
 /// <summary>
 /// Keep or give away: which living cats are worth keeping for breeding, which could go, and which NPC would take them.
@@ -134,8 +137,8 @@ public sealed partial class KeepOrGiveViewModel : ObservableObject
         var pros = string.Join("; ", a.Reasons.Where(r => r.Kind == ReasonKind.Good).OrderByDescending(r => r.Strength).Take(2).Select(r => r.Brief));
         var cons = string.Join("; ", a.Reasons.Where(r => r.Kind == ReasonKind.Bad).OrderByDescending(r => r.Strength).Take(2).Select(r => r.Brief));
         var where = a.Cat.Whereabouts.Status == CatStatus.InHouse ? Formatting.Room(a.Cat.Whereabouts.Room) : "On adventure";
-        return new KeepRow(a.Cat.Id, rank, $"{a.Cat.Name} {Formatting.SexGlyph(a.Cat.Record.Sex)}", a.Verdict, verdict,
-            a.Score.ToString("0.00", CultureInfo.CurrentCulture), where, best, pros, cons, a.Reasons, gifts, a.InHouse);
+        return new KeepRow(a.Cat.Id, rank, a.Cat.Name, a.Verdict, verdict,
+            a.Score.ToString("0.00", CultureInfo.CurrentCulture), where, best, pros, cons, a.Reasons, gifts, a.InHouse) { Sex = a.Cat.Record.Sex };
     }
 
     private static string TakingText(GiftRecipient r) => !r.TakesLivingCats

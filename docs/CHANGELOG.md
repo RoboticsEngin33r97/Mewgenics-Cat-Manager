@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+#### Team Builder weighs abilities when it suggests a class (2026-12-20)
+
+Changed
+- A cat's own abilities and passives now count when Team Builder picks its class: each active ability or passive of a
+  class adds 1.5 to the cat's score for that class (an upgraded "+" ability counts for its base ability's class), and an
+  ability of another class whose effect suits the class's role (a heal for a Cleric, a defence for a Tank, …) adds 0.5.
+  A collarless cat that inherited Cleric spells now leans to Cleric rather than Tank. The weights are ESTIMATED
+  (BREEDING_FORMULAS.md §23). **Weigh the cats' abilities** turns it off.
+- Each member's card shows the ability bonus in its score, an **Abilities fit** note, and an **Other class abilities**
+  note when it has abilities of a class it was not given.
+- The sex of a cat is shown with the game's own male, female and neutral icons everywhere, the same as in Cat Details
+  and the Cat Registry: Team Builder and House Boss cards, Keep or Give Away, Pair Ranking, Class Advisor (best cats,
+  pairs and the cat picker), the Breeding Planner's parent cards, the family tree cards and every cat drop-down. They
+  were a ♂ / ♀ text symbol before, which some fonts drew oddly. A new `SexIcon` control draws them (with the text
+  symbol only when the game's art is not available).
+- The Team Builder footnote now says how abilities are weighed.
+
+Fixed
+- The game-media test now allows the README's screenshots in `docs/images` (the one approved exception) and still
+  fails on any other picture, sound or game file in the sources.
+
 ### 0.9.0: House Boss fighters, animated GIFs and a security review (2026-12-19)
 
 #### Animated GIFs in Photo Studio (2026-12-19)

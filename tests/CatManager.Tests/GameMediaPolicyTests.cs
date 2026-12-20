@@ -52,7 +52,12 @@ public class GameMediaPolicyTests
         }
 
         Walk(root);
-        Assert.Empty(media);
+        // The one approved exception: the README's screenshots of the app itself (README "Legal"). They must stay PNG
+        // screenshots in docs/images; any other picture, sound or game file in the sources still fails.
+        var screenshots = Path.Combine("docs", "images");
+        var other = media.Where(m => !(string.Equals(Path.GetDirectoryName(m), screenshots, StringComparison.OrdinalIgnoreCase)
+            && Path.GetExtension(m).Equals(".png", StringComparison.OrdinalIgnoreCase))).ToList();
+        Assert.True(other.Count == 0, "Game media in the sources: " + string.Join(", ", other));
     }
 }
 

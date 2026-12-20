@@ -34,7 +34,14 @@ public sealed record PairRow(
     string Disorder,
     string Stimulation,
     string Top,
-    string Explanation);
+    string Explanation)
+{
+    /// <summary>The two cats' names and sexes, drawn with the game's sex icons; <see cref="Pair"/> is the plain text for sorting.</summary>
+    public string NameA { get; init; } = "";
+    public Sex? SexA { get; init; }
+    public string NameB { get; init; } = "";
+    public Sex? SexB { get; init; }
+}
 
 /// <summary>A preset of objective weights.</summary>
 public sealed record ObjectivePreset(string Name, IReadOnlyDictionary<string, double> Weights);
@@ -178,11 +185,14 @@ public sealed partial class PairRankingViewModel : ObservableObject
                 var pred = p.Prediction;
                 var top = p.Results.Where(r => r.Objective.Weight > 0).OrderByDescending(r => r.Objective.Weight * r.Normalised).First();
                 Results.Add(new PairRow(++rank, p.A.Id, p.B.Id,
-                    $"{p.A.Name} {Formatting.SexGlyph(p.A.Record.Sex)} × {p.B.Name} {Formatting.SexGlyph(p.B.Record.Sex)}",
+                    $"{p.A.Name} × {p.B.Name}",
                     p.Score.ToString("0.0", CultureInfo.InvariantCulture), p.Score,
                     Formatting.Percent(pred.Conditions.Inbreeding), pred.ExpectedTotal.ToString("0.00", CultureInfo.InvariantCulture),
                     Formatting.Percent(pred.AnyDisorderChance), $"{p.Stimulation} ({p.StimulationSource})",
-                    $"{top.Objective.Title}: {top.RawText}", p.Explain()));
+                    $"{top.Objective.Title}: {top.RawText}", p.Explain())
+                {
+                    NameA = p.A.Name, SexA = p.A.Record.Sex, NameB = p.B.Name, SexB = p.B.Record.Sex,
+                });
             }
 
             SelectedPair = Results.FirstOrDefault();

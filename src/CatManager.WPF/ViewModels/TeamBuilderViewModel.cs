@@ -22,11 +22,17 @@ public sealed partial class TeamClassChoice(string id, string name, bool advance
 
 /// <summary>One cat in a suggested team.</summary>
 public sealed record TeamMemberRow(CatId Id, string Name, string ClassId, string ClassName, string Score, string Rank, string Stats,
-    IReadOnlyList<PairReason> Notes);
+    IReadOnlyList<PairReason> Notes)
+{
+    public Sex? Sex { get; init; }
+}
 
 /// <summary>One retired cat suggested for (or held back from) a House Boss fight.</summary>
 public sealed record HouseDefenderRow(CatId Id, string Name, string ClassId, string ClassName, string Score, string Rank, string Stats,
-    IReadOnlyList<PairReason> Notes);
+    IReadOnlyList<PairReason> Notes)
+{
+    public Sex? Sex { get; init; }
+}
 
 /// <summary>A suggested team.</summary>
 public sealed record TeamCard(string Title, string Summary, IReadOnlyList<TeamMemberRow> Members);
@@ -48,6 +54,7 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         _settings = settings;
         Size = Math.Clamp(settings.Current.TeamSize, 1, TeamPlanner.MaxTeamSize);
         LeaveBreeders = settings.Current.TeamLeaveBreeders;
+        TeamWeighAbilities = settings.Current.TeamWeighAbilities;
         WeighAbilities = settings.Current.HouseWeighAbilities;
         _colony.PropertyChanged += (_, e) =>
         {
@@ -76,6 +83,15 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
 
     /// <summary>Leave the cats Keep or Give Away suggests keeping for breeding at home.</summary>
     [ObservableProperty] public partial bool LeaveBreeders { get; set; }
+
+    /// <summary>Team: weigh each cat's own abilities and passives when choosing its class (true) or stats alone.</summary>
+    [ObservableProperty] public partial bool TeamWeighAbilities { get; set; }
+
+    partial void OnTeamWeighAbilitiesChanged(bool value)
+    {
+        _settings.Update(s => s with { TeamWeighAbilities = value });
+        Compute();
+    }
 
     [ObservableProperty] public partial string Summary { get; private set; } = "";
 
@@ -188,7 +204,8 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         }
 
         var chosen = Classes.Where(c => c.IsChecked).Select(c => c.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var result = TeamPlanner.Suggest(colony, new TeamOptions(chosen, Size, 2, LeaveBreeders ? _breeders : null, _breeders));
+        var result = TeamPlanner.Suggest(colony, new TeamOptions(chosen, Size, 2, LeaveBreeders ? _breeders : null, _breeders,
+            TeamAbilityWeights.Default with { WeighAbilities = TeamWeighAbilities }));
         var can = result.Candidates.Count + result.LeftHome;
         var summary = Inv($"{can} cat{(can == 1 ? "" : "s")} can take a class now (collarless, in the house, not retired)");
         summary += result.LeftHome > 0 ? Inv($", {result.LeftHome} left home as breeders.") : ".";
@@ -207,8 +224,8 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
             var t = result.Teams[i];
             Teams.Add(new TeamCard(i == 0 ? "Suggested team" : Inv($"Alternative {i}"),
                 Inv($"Class score {t.Score:0.00} in all, {t.Mean:0.00} per cat"),
-                [.. t.Members.Select(m => new TeamMemberRow(m.Cat.Id, $"{m.Cat.Name} {Formatting.SexGlyph(m.Cat.Record.Sex)}", m.Class.Id, m.Class.Name,
-                    m.Candidate.Score.ToString("0.00", CultureInfo.CurrentCulture), Inv($"#{m.Rank} of {m.Candidates} for {m.Class.Name}"), m.Explain(), m.Notes))]));
+                [.. t.Members.Select(m => new TeamMemberRow(m.Cat.Id, m.Cat.Name, m.Class.Id, m.Class.Name,
+                    m.Total.ToString("0.00", CultureInfo.CurrentCulture), Inv($"#{m.Rank} of {m.Candidates} for {m.Class.Name}"), m.Explain(), m.Notes) { Sex = m.Cat.Record.Sex })]));
         }
 
         ComputeHouseDefence(colony);
@@ -252,8 +269,8 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
     }
 
     private static HouseDefenderRow DefenderRow(HouseDefender d) =>
-        new(d.Cat.Id, $"{d.Cat.Name} {Formatting.SexGlyph(d.Cat.Record.Sex)}", d.Class?.Id ?? d.Cat.Record.Collar, d.Class?.Name ?? "Collarless",
-            d.Score.ToString("0.#", CultureInfo.CurrentCulture), Inv($"#{d.Rank} of the retired cats, level {d.Cat.Record.Level}"), d.Explain(), d.Notes);
+        new(d.Cat.Id, d.Cat.Name, d.Class?.Id ?? d.Cat.Record.Collar, d.Class?.Name ?? "Collarless",
+            d.Score.ToString("0.#", CultureInfo.CurrentCulture), Inv($"#{d.Rank} of the retired cats, level {d.Cat.Record.Level}"), d.Explain(), d.Notes) { Sex = d.Cat.Record.Sex };
 
     private static string Inv(FormattableString s) => s.ToString(CultureInfo.CurrentCulture);
 }

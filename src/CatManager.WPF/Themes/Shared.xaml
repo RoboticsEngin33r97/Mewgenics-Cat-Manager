@@ -27,6 +27,18 @@
         <StackPanel Orientation="Horizontal">
             <ctl:CatThumbnail Cat="{Binding Id}" Margin="0,0,8,0" />
             <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+            <ctl:SexIcon Sex="{Binding Sex}" Margin="5,0,0,0" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Two cats of a pair, each with the game's sex icon (rows with NameA, SexA, NameB, SexB). -->
+    <DataTemplate x:Key="CatPairTemplate">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="{Binding NameA}" VerticalAlignment="Center" />
+            <ctl:SexIcon Sex="{Binding SexA}" Margin="4,0,0,0" />
+            <TextBlock Text=" × " VerticalAlignment="Center" />
+            <TextBlock Text="{Binding NameB}" VerticalAlignment="Center" />
+            <ctl:SexIcon Sex="{Binding SexB}" Margin="4,0,8,0" />
         </StackPanel>
     </DataTemplate>
 
