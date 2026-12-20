@@ -31,6 +31,9 @@ public enum GameIconKind
 
     /// <summary>A body part of a cat on its own (a mutation or birth defect), by slot name; drawn by the cat art, not this library.</summary>
     Mutation,
+
+    /// <summary>The crown a retired cat wears (swfs/catparts.swf <c>housecrown</c>), by 0-based frame; drawn by the cat art, not this library.</summary>
+    Crown,
 }
 
 /// <summary>The frame the game draws around an icon in its menus (swfs/ui.swf AbilityChooser).</summary>

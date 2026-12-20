@@ -91,7 +91,13 @@
                             <controls:ClassSwatch Class="{Binding CollarClass}" Width="34" Height="34" Margin="2,0,6,0" />
                             <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" />
                         </StackPanel>
-                        <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusKind, Converter={StaticResource StatusBrush}}" Margin="0,2,0,0" FontWeight="SemiBold" />
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                            <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusKind, Converter={StaticResource StatusBrush}}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock Text="·" Style="{StaticResource Muted}" Margin="8,0" VerticalAlignment="Center" />
+                            <controls:GameIcon Icon="{Binding RetirementIcon}" Width="22" Height="22" HoverSize="90" Margin="0,0,5,0" VerticalAlignment="Center"
+                                               Visibility="{Binding RetirementIcon, Converter={x:Static vm:Ui.NullToCollapsed}}" />
+                            <TextBlock Text="{Binding RetirementText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
                         <Button Command="{Binding NextQuoteCommand}" Cursor="Hand" HorizontalAlignment="Left" Margin="0,8,0,0" MaxWidth="560"
                                 Visibility="{Binding Quote, Converter={StaticResource NullToVis}}"
                                 ToolTip="Click for another line. Cats' lines come from your game; humour can be switched off in Settings.">

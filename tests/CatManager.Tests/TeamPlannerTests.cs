@@ -212,6 +212,21 @@ public class TeamPlannerTests
     }
 
     [Fact]
+    public void Super_retired_cats_cannot_defend_the_house_again()
+    {
+        // Cat 1 beat a house boss (house_boss_kills = [0]): Super Retired, left out however strong it is.
+        var veteran = ColonyTests.Cat(1, b => { b.Flags = Owned | Retired; b.Collar = "Tank"; b.Heritable = [9, 9, 9, 9, 9, 9, 9]; b.BossKills = [0]; });
+        var colony = Colony(veteran, Cat(2, [4, 4, 4, 4, 4, 4, 4], "Mage", Retired), Cat(3, [3, 3, 3, 3, 3, 3, 3], "Tank", Retired));
+
+        var result = HouseDefence.Suggest(colony);
+
+        Assert.True(HouseDefence.IsSuperRetired(colony.Cats[new CatId(1)]));
+        Assert.False(HouseDefence.CanDefend(colony.Cats[new CatId(1)]));
+        Assert.Equal((2, 1), (result.Candidates, result.SuperRetired));
+        Assert.DoesNotContain(result.Defenders.Concat(result.Reserves), d => d.Cat.Id.Value == 1);
+    }
+
+    [Fact]
     public void House_boss_warns_about_breeders_and_handles_no_retired_cats()
     {
         var colony = Colony(Cat(1, [5, 5, 5, 5, 5, 5, 5], "Fighter", Retired), Cat(2, [5, 5, 5, 5, 5, 5, 5]));

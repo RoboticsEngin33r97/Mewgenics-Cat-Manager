@@ -31,6 +31,17 @@ public static class Ui
         public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
     }
 
+    /// <summary>Collapsed when the value is null (an optional icon).</summary>
+    public static IValueConverter NullToCollapsed { get; } = new NotNullVis();
+
+    private sealed class NotNullVis : IValueConverter
+    {
+        public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+            value is null ? Visibility.Collapsed : Visibility.Visible;
+
+        public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+    }
+
     public static IValueConverter ZeroToVisibility { get; } = new ZeroVis();
 
     private sealed class ZeroVis : IValueConverter

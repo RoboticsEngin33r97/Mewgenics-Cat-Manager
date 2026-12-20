@@ -48,6 +48,13 @@ public sealed partial class CatRowViewModel : ObservableObject
     public string Room => Formatting.Room(Overview.Whereabouts.Room);
     public int Level => Overview.Record.Level;
     public long? Age => Overview.AgeDays;
+    public RetirementStatus RetirementKind => CatManager.Core.Colony.Retirement.Of(Overview.Record);
+
+    /// <summary>"No", "Retired" or "Super Retired" (sorts in that order).</summary>
+    public string Retirement => CatManager.Core.Colony.Retirement.Label(RetirementKind);
+
+    /// <summary>The crown the game shows for it; null when not retired.</summary>
+    public CatManager.WPF.Portraits.IconRef? RetirementIcon => CatManager.WPF.Portraits.UiIcons.Crown(Overview.Record);
     public int Strength { get; }
     public int Dexterity { get; }
     public int Constitution { get; }

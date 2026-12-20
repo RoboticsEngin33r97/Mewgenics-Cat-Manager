@@ -109,7 +109,7 @@ public sealed partial class RegistryViewModel : ObservableObject
     public static IReadOnlyList<(string Key, string Header)> ColumnDefinitions { get; } =
     [
         ("IsFavorite", "★"), ("Id", "ID"), ("Name", "Name"), ("ClassName", "Class"), ("Generation", "Gen"), ("Sex", "Sex"),
-        ("Status", "Status"), ("Room", "Room"), ("Level", "Level"), ("Age", "Age"),
+        ("Status", "Status"), ("Retirement", "Retirement"), ("Room", "Room"), ("Level", "Level"), ("Age", "Age"),
         ("Strength", "STR"), ("Dexterity", "DEX"), ("Constitution", "CON"), ("Intelligence", "INT"),
         ("Speed", "SPD"), ("Charisma", "CHA"), ("Luck", "LCK"), ("TotalBase", "Total"),
         ("MutationCount", "Mutations"), ("DefectCount", "Defects"), ("AbilityCount", "Actives"),

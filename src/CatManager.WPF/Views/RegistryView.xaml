@@ -214,6 +214,17 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="{x:Static p:UiIcons.RetirementLabel}" SortMemberPath="Retirement" Width="Auto" MinWidth="150">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0">
+                                    <controls:GameIcon Icon="{Binding RetirementIcon}" Width="20" Height="20" HoverSize="80" Margin="0,0,6,0"
+                                                       Visibility="{Binding RetirementIcon, Converter={x:Static vm:Ui.NullToCollapsed}}" />
+                                    <TextBlock Text="{Binding Retirement}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Room" Binding="{Binding Room}" SortMemberPath="Room" Width="120" ElementStyle="{StaticResource TextCell}" />
                     <DataGridTextColumn Header="{x:Static p:UiIcons.LevelLabel}" Binding="{Binding Level}" SortMemberPath="Level" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />
                     <DataGridTextColumn Header="Age" Binding="{Binding Age, TargetNullValue='?'}" SortMemberPath="Age" Width="Auto" MinWidth="40" ElementStyle="{StaticResource NumCell}" />

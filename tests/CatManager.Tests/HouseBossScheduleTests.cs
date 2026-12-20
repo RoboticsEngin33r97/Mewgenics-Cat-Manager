@@ -101,4 +101,14 @@ public class HouseBossScheduleTests
         Assert.Contains(tips, t => t.Kind == BossTipKind.Warning && t.Text.StartsWith("Only 2 retired cats", StringComparison.Ordinal));
         Assert.Contains(tips, t => t.Kind == BossTipKind.Do && t.Text.StartsWith("A few days left", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void Super_retired_cats_are_named_in_the_tips()
+    {
+        var s = HouseBossSchedule.Read(Props("guillotina_1", 3), 34);
+        var some = HouseBossTips.For(s, new HouseDefenceResult([], [], 2, TeamRole.None, 0, 0, 0, SuperRetired: 4));
+        var none = HouseBossTips.For(s, new HouseDefenceResult([], [], 0, TeamRole.None, 0, 0, 0, SuperRetired: 4));
+        Assert.Contains(some, t => t.Text.StartsWith("Only 2 retired cats in the house can fight (4 more are Super Retired)", StringComparison.Ordinal));
+        Assert.Contains(none, t => t.Kind == BossTipKind.Warning && t.Text.Contains("Super Retired cats, which already beat a house boss, cannot defend it again", StringComparison.Ordinal));
+    }
 }

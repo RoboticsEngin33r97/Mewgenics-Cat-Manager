@@ -436,10 +436,15 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
 
         var summary = r.Candidates switch
         {
-            0 => "No retired cats in the house. A cat retires when it comes back from an adventure.",
-            < HouseDefence.PartySize => Inv($"Only {r.Candidates} retired cat{(r.Candidates == 1 ? "" : "s")} in the house; the fight is meant for four."),
-            _ => Inv($"{r.Candidates} retired cats in the house. Team score {r.Score:0.#} for the four below."),
+            0 => r.SuperRetired > 0 ? "No retired cats in the house that can still fight." : "No retired cats in the house. A cat retires when it comes back from an adventure.",
+            < HouseDefence.PartySize => Inv($"Only {r.Candidates} retired cat{(r.Candidates == 1 ? "" : "s")} in the house can fight; the fight is meant for four."),
+            _ => Inv($"{r.Candidates} retired cats in the house can fight. Team score {r.Score:0.#} for the four below."),
         };
+        if (r.SuperRetired > 0)
+        {
+            summary += Inv($" {r.SuperRetired} Super Retired cat{(r.SuperRetired == 1 ? " has" : "s have")} already beaten a house boss and cannot defend the house again (they can still breed).");
+        }
+
         if (r.Candidates > 0)
         {
             if (WeighAbilities)

@@ -29,7 +29,9 @@ internal sealed class CatRecordBuilder
     public double Coi { get; set; } = 0.125;
     public long Birthday { get; set; } = -2;
     public long Deathday { get; set; } = -1;
-    public byte[] BossKills { get; set; } = [2];
+    public byte[] BossKills { get; set; } = []; // empty: not Super Retired
+    public byte Act { get; set; } = 1;
+    public byte Chapter { get; set; } = 3;
     public uint Lifestage { get; set; } = 1;
     public int[] PartIndices { get; set; } = [158, 143, 142, 1, 1, 1, 1, 5, 5, 3, 3, 301, 2, -2];
     public string Unknown2 { get; set; } = "None";
@@ -73,7 +75,7 @@ internal sealed class CatRecordBuilder
         }
 
         w.Str(Collar).I32(Level).F64(Coi).I64(Birthday).I64(Deathday).U64((ulong)BossKills.Length).Bytes(BossKills)
-            .U32(Lifestage).U64(0b110).U8(1).U8(3).U8(0);
+            .U32(Lifestage).U64(0b110).U8(Act).U8(Chapter).U8(0);
         foreach (var v in Injuries) w.I32(v);
         w.Bytes(Trailing);
         return w.ToArray();

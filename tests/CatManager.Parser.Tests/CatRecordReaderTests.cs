@@ -16,7 +16,7 @@ public class CatRecordReaderTests
     [Fact]
     public void Round_trips_every_field_of_a_format_19_record()
     {
-        var cat = Parse(new CatRecordBuilder());
+        var cat = Parse(new CatRecordBuilder { BossKills = [2] });
 
         Assert.Equal(new CatId(42), cat.Id);
         Assert.Equal(19u, cat.FormatVersion);

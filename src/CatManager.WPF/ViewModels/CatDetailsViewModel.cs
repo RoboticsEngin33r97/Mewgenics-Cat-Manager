@@ -115,6 +115,8 @@ public sealed partial class CatDetailsViewModel : ObservableObject
     [ObservableProperty] public partial string? SexGlyph { get; private set; }
     [ObservableProperty] public partial string StatusText { get; private set; } = "";
     [ObservableProperty] public partial CatStatus StatusKind { get; private set; }
+    [ObservableProperty] public partial string RetirementText { get; private set; } = "";
+    [ObservableProperty] public partial Portraits.IconRef? RetirementIcon { get; private set; }
     [ObservableProperty] public partial string Note { get; set; } = "";
     [ObservableProperty] public partial string TagsText { get; set; } = "";
     [ObservableProperty] public partial bool IsFavorite { get; set; }
@@ -156,7 +158,8 @@ public sealed partial class CatDetailsViewModel : ObservableObject
             LiveAppearance = null;
             Quote = null;
             Title = colony is null ? "No save loaded" : "Select a cat in the registry";
-            Subtitle = StatusText = "";
+            Subtitle = StatusText = RetirementText = "";
+            RetirementIcon = null;
             LoadMetadata(null);
             return;
         }
@@ -172,6 +175,8 @@ public sealed partial class CatDetailsViewModel : ObservableObject
         Subtitle = $"{Formatting.Sex(r.Sex)} · {className} · Level {r.Level} · #{r.Id}";
         StatusText = Formatting.Status(cat.Whereabouts) + (cat.Whereabouts.Room is { } room ? " – " + Formatting.Room(room) : "");
         StatusKind = cat.Whereabouts.Status;
+        RetirementText = Retirement.Of(r) == RetirementStatus.No ? "Not retired" : Retirement.Label(Retirement.Of(r));
+        RetirementIcon = Portraits.UiIcons.Crown(r);
 
         string Inv(IFormattable v, string f = "") => v.ToString(f, CultureInfo.InvariantCulture);
         Facts.Add(new("Generation", cat.Generation is { } g ? Inv(g) : "unknown (no pedigree entry)"));
@@ -180,10 +185,13 @@ public sealed partial class CatDetailsViewModel : ObservableObject
         Facts.Add(new("Class", className, Portraits.UiIcons.Class(r.Collar, className)));
         Facts.Add(new("Level", Inv(r.Level), Portraits.UiIcons.Level));
         Facts.Add(new("Life stage", r.Lifestage.ToString()));
-        if ((r.Flags & CatStatusBits.Retired) != 0)
+        var retirement = Retirement.Of(r);
+        Facts.Add(new("Retirement", retirement switch
         {
-            Facts.Add(new("Retired", "yes: cannot go on adventures any more", Portraits.UiIcons.Retired));
-        }
+            RetirementStatus.SuperRetired => "Super Retired: beat a House Boss; cannot defend the house again, can still breed",
+            RetirementStatus.Retired => "Retired: cannot go on adventures any more; can still defend the house",
+            _ => "No: can still go on adventures",
+        }, Portraits.UiIcons.Crown(r)));
 
         Facts.Add(new("HP", r.Campaign.Hp is { } hp ? Inv(hp) : "not set", Portraits.UiIcons.Health));
         Facts.Add(new("Inbreeding (game COI)", $"{Formatting.Percent(r.CoefficientOfInbreeding)} – {Descriptors.Label(Descriptors.Inbreeding(r.CoefficientOfInbreeding))}"));

@@ -40,6 +40,22 @@ public static class UiIcons
     public static IconRef Level { get; } = Font("star2", "Level");
     public static IconRef Shield { get; } = new(GameIconKind.Symbol, "RawFontIcon_shield", Title: "Shield");
 
+    /// <summary>
+    /// The crown the game puts on a retired cat (a burning one when Super Retired), from swfs/catparts.swf; null for a cat
+    /// that is not retired. Which crown per act and chapter is ESTIMATED (<see cref="CatManager.Core.Colony.Retirement.CrownFrame"/>).
+    /// </summary>
+    public static IconRef? Crown(CatRecord record)
+    {
+        var status = CatManager.Core.Colony.Retirement.Of(record);
+        return CatManager.Core.Colony.Retirement.CrownFrame(record) is { } frame
+            ? new(GameIconKind.Crown, frame.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                Title: CatManager.Core.Colony.Retirement.Label(status), Description: CatManager.Core.Colony.Retirement.Explain(status))
+            : null;
+    }
+
+    /// <summary>The game's own retirement icon as a column header label.</summary>
+    public static IconLabel RetirementLabel { get; } = new(Retired, "Retirement", "Retired: no more adventures. Super Retired: beat a House Boss, cannot defend the house again.");
+
     /// <summary>The class's icon (ui.swf FontIcon_&lt;class&gt;); Colorless for a cat without a class.</summary>
     public static IconRef Class(string classId, string? name = null) => Font(classId, name ?? classId);
 

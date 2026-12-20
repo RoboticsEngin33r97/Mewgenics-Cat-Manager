@@ -79,12 +79,13 @@ public sealed record HouseDefender(CatOverview Cat, int Rank, IReadOnlyDictionar
 
 /// <param name="Defenders">The suggested team, strongest own score first (at most <see cref="HouseDefence.PartySize"/>).</param>
 /// <param name="Reserves">The strongest retired cats outside the team, in case one of the team should stay home.</param>
-/// <param name="Candidates">How many retired cats are in the house.</param>
+/// <param name="Candidates">How many retired cats in the house can still defend it (Super Retired ones excluded).</param>
 /// <param name="Covered">The roles the team covers; <paramref name="RoleBonus"/> is what they add to <paramref name="Score"/>.</param>
 /// <param name="Score">The team's score: Σ own scores + role bonus.</param>
 /// <param name="StrongestFourScore">Score the four highest own scores would get as a team, to show what the class mix changed.</param>
+/// <param name="SuperRetired">Retired cats in the house that already fought a house boss (<see cref="HouseDefence.IsSuperRetired"/>) and cannot defend it again.</param>
 public sealed record HouseDefenceResult(IReadOnlyList<HouseDefender> Defenders, IReadOnlyList<HouseDefender> Reserves, int Candidates,
-    TeamRole Covered, double RoleBonus, double Score, double StrongestFourScore)
+    TeamRole Covered, double RoleBonus, double Score, double StrongestFourScore, int SuperRetired = 0)
 {
     /// <summary>Roles nobody in the team covers.</summary>
     public TeamRole Missing => HouseDefence.AllRoles & ~Covered;
@@ -146,8 +147,22 @@ public static class HouseDefence
         return r;
     }
 
-    /// <summary>Living retired cats in the house: the cats this suggestion picks from.</summary>
-    public static bool CanDefend(CatOverview cat)
+    /// <summary>Living retired cats in the house that are not Super Retired: the cats this suggestion picks from.</summary>
+    public static bool CanDefend(CatOverview cat) => IsRetiredAtHome(cat) && !IsSuperRetired(cat);
+
+    /// <summary>
+    /// Super Retired: the cat fought a house boss and won, and cannot defend the house again; it can still breed (Butch's
+    /// dialogue after the first house boss, NPC_BUTCH_BUTCH_FIRST_HOUSE_BOSS_BEAT_4..7: DOCUMENTED). Read from the record's
+    /// <c>house_boss_kills</c> list: TESTED on one campaign, where it was empty for every cat in each backup before the
+    /// Guillotina fight (days 34 to 40) and held one entry (0) for exactly the four cats that won it on day 41.
+    /// </summary>
+    public static bool IsSuperRetired(CatOverview cat)
+    {
+        ArgumentNullException.ThrowIfNull(cat);
+        return Retirement.Of(cat.Record) == RetirementStatus.SuperRetired;
+    }
+
+    private static bool IsRetiredAtHome(CatOverview cat)
     {
         ArgumentNullException.ThrowIfNull(cat);
         return cat.Whereabouts.Status == CatStatus.InHouse
@@ -264,6 +279,7 @@ public static class HouseDefence
     {
         ArgumentNullException.ThrowIfNull(colony);
         var w = weights ?? HouseDefenceWeights.Default;
+        var superRetired = colony.Cats.Values.Count(c => IsRetiredAtHome(c) && IsSuperRetired(c));
         var cats = colony.Cats.Values.Where(CanDefend)
             .Select(c =>
             {
@@ -282,7 +298,7 @@ public static class HouseDefence
             .ToList();
         if (cats.Count == 0)
         {
-            return new HouseDefenceResult([], [], 0, TeamRole.None, 0, 0, 0);
+            return new HouseDefenceResult([], [], 0, TeamRole.None, 0, 0, 0, superRetired);
         }
 
         // Pool: the best own scores, plus the best few cats for each role so a needed specialist is never left out.
@@ -319,7 +335,7 @@ public static class HouseDefence
         var inTeam = team.Select(t => t.Cat.Id).ToHashSet();
         var defenders = team.Select(t => Make(rankOf[t.Cat.Id] - 1, true)).OrderBy(d => d.Rank).ToList();
         var reserves = cats.Select((c, i) => (c, i)).Where(x => !inTeam.Contains(x.c.Cat.Id)).Take(ReserveCount).Select(x => Make(x.i, false)).ToList();
-        return new HouseDefenceResult(defenders, reserves, cats.Count, covered, bonus, bestScore, strongestScore);
+        return new HouseDefenceResult(defenders, reserves, cats.Count, covered, bonus, bestScore, strongestScore, superRetired);
 
         // Every combination of `size` cats from the pool (pool ≤ 28: at most 20 475 teams of four).
         void Search(int start, int depth)

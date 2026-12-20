@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+#### Retirement in Cat Registry and Cat Details (2026-12-20)
+
+- New Retirement column in Cat Registry, sortable and hideable: No, Retired or Super Retired, with the crown the game puts on the cat. A Super Retired cat's crown burns. Cat Details shows the same status and crown under the cat's name and in Facts.
+- The crowns come from the game's own art (swfs/catparts.swf), drawn from the installed game. Which crown goes with which act and chapter is an estimate from the crown pictures and the wiki: brighter metal for a later act, a bigger crown for a later chapter.
+
+#### House Boss leaves Super Retired cats out (2026-12-20)
+
+- Cats that already beat a house boss are Super Retired: they can still breed but cannot defend the house again. The House Boss team no longer suggests them, and the summary and tips say how many there are. They are read from the cat record's house boss kills, checked against the backups from before and after the first fight.
+
 #### Team Builder leaves kittens home (2026-12-20)
 
 - A cat at most 1 day old is still a kitten and cannot go on an adventure, so the suggested adventure teams no longer include it. The summary says how many kittens are too young to go. The rule comes from play (TESTED) and matches Tink, who takes kittens 1 day old.

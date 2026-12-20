@@ -44,7 +44,7 @@ public sealed partial class GameIconService(SettingsService settings, PortraitSe
             return null;
         }
 
-        var composer = icon.Kind is GameIconKind.Item or GameIconKind.Mutation ? await portraits.ComposerAsync().ConfigureAwait(false) : null;
+        var composer = icon.Kind is GameIconKind.Item or GameIconKind.Mutation or GameIconKind.Crown ? await portraits.ComposerAsync().ConfigureAwait(false) : null;
         var image = await Task.Run(() => Render(library, composer, icon)).ConfigureAwait(false);
         _cache[icon.Art] = image;
         return image;
@@ -54,7 +54,7 @@ public sealed partial class GameIconService(SettingsService settings, PortraitSe
     {
         try
         {
-            if (icon.Kind is GameIconKind.Item or GameIconKind.Mutation)
+            if (icon.Kind is GameIconKind.Item or GameIconKind.Mutation or GameIconKind.Crown)
             {
                 return composer is null ? null : Boxed(library, composer, icon);
             }
@@ -82,7 +82,13 @@ public sealed partial class GameIconService(SettingsService settings, PortraitSe
     private DrawingImage? Boxed(GameIconLibrary library, CatArtComposer composer, IconRef icon)
     {
         CatPicture? picture;
-        if (icon.Kind == GameIconKind.Item)
+        if (icon.Kind == GameIconKind.Crown)
+        {
+            picture = int.TryParse(icon.Name, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var crown)
+                ? composer.CrownPicture(crown)
+                : null;
+        }
+        else if (icon.Kind == GameIconKind.Item)
         {
             var parts = icon.Name.Split(':');
             picture = parts.Length == 2 && int.TryParse(parts[1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var frame)

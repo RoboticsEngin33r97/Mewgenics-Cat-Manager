@@ -126,12 +126,14 @@ public static class HouseBossTips
         {
             if (team.Candidates == 0)
             {
-                tips.Add(new BossTip(BossTipKind.Warning, "No retired cats in the house: any cat in the house can fight, but losing kills every cat in the fight. Retire some strong cats before the boss comes.", Wiki));
+                tips.Add(new BossTip(BossTipKind.Warning, team.SuperRetired > 0
+                    ? "No retired cats in the house that can still fight: Super Retired cats, which already beat a house boss, cannot defend it again. Any other cat in the house can fight, but losing kills every cat in the fight. Retire some strong cats before the boss comes."
+                    : "No retired cats in the house: any cat in the house can fight, but losing kills every cat in the fight. Retire some strong cats before the boss comes.", Wiki));
             }
             else if (team.Candidates < 4)
             {
                 tips.Add(new BossTip(BossTipKind.Warning, string.Create(CultureInfo.InvariantCulture,
-                    $"Only {team.Candidates} retired cat{(team.Candidates == 1 ? "" : "s")} in the house. The wiki suggests four; retire more or send active cats."), Wiki));
+                    $"Only {team.Candidates} retired cat{(team.Candidates == 1 ? "" : "s")} in the house can fight{(team.SuperRetired > 0 ? $" ({team.SuperRetired} more are Super Retired)" : "")}. The wiki suggests four; retire more or send active cats."), Wiki));
             }
 
             if (team.Missing != TeamRole.None && team.Candidates > 0)

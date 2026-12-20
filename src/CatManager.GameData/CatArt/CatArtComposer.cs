@@ -289,6 +289,25 @@ public sealed class CatArtComposer
         return root is null ? null : new CatPicture(Unpaletted(root), []);
     }
 
+    /// <summary>The clip of the crown a retired cat wears (swfs/catparts.swf), found by name as the game's file names it.</summary>
+    public const string CrownClip = "housecrown";
+
+    /// <summary>
+    /// The crown a retired cat wears, at a 0-based frame of the game's crown clip (16 crowns, then the same 16 burning for a
+    /// Super Retired cat; see <see cref="CatManager.Core.Colony.Retirement"/>). Null when the clip or frame is missing or draws nothing.
+    /// </summary>
+    public CatPicture? CrownPicture(int frame)
+    {
+        var id = _parts.Symbols.Where(s => s.Key.Contains(CrownClip, StringComparison.OrdinalIgnoreCase)).Select(s => (int?)s.Value).FirstOrDefault();
+        if (id is not { } clip || frame < 0 || frame >= _parts.FrameCount(clip))
+        {
+            return null;
+        }
+
+        var root = CatArtComposer.DrawSymbol(_parts, clip, frame);
+        return root is null ? null : new CatPicture(Unpaletted(root), []);
+    }
+
     /// <summary>True when swfs/catanis.swf was loaded and the cat can be animated.</summary>
     public bool CanAnimate => _anis is not null;
 

@@ -65,9 +65,9 @@ Selected `properties` (all are exported as-is):
 | `house_gold`, `house_food` | int | Resources |
 | `on_adventure`, `adventure_started` | int | 1 while a party is out |
 | `save_file_percent` | int | Completion percentage |
-| `next_house_boss` | text | The coming house boss fight, an id of data/house_boss_info.gon (e.g. `guillotina_1`); empty while none is announced. TESTED: empty on days 0–33 of one campaign, `guillotina_1` from day 34 |
-| `house_boss_countdown` | int | Days until it arrives. TESTED: 0 while none is announced, 7 (the fight's `lead_time`) on the day it is announced. How it counts down is not yet seen in a save |
-| `house_boss_times_fought` | int | 0 before any fight; read, meaning beyond that UNKNOWN |
+| `next_house_boss` | text | The coming house boss fight, an id of data/house_boss_info.gon (e.g. `guillotina_1`); empty while none is announced. TESTED: empty on days 0–33 of one campaign, `guillotina_1` from day 34, empty again after the fight on day 41 |
+| `house_boss_countdown` | int | Days until it arrives. TESTED: 0 while none is announced, 7 (the fight's `lead_time`) on the day it is announced. It drops by one a day: 3 on day 38, 1 on day 40, and back to 0 after the fight on day 41 (TESTED) |
+| `house_boss_times_fought` | int | 0 before any fight; still 0 after winning the first fight (TESTED); meaning UNKNOWN |
 | `house_boss_difficulty` | int | -1 before any fight; meaning UNKNOWN |
 
 ## 3. Cat record (`cats.data`)
@@ -120,10 +120,10 @@ first fails and the framing used is stored on the record (`BlobFraming`). All ou
 | 36 | `coi` | f64 | Coefficient of inbreeding; equals `files/pedigree` for every cat (checked) |
 | 37 | `birthday` | i64 | Day; -2 and -1 are real days (starter cats: -2) |
 | 38 | `deathday_house` | i64 | -1 = none (only house deaths are logged) |
-| 39 | `house_boss_kills` | u64 count + count × u8 | Boss ids |
+| 39 | `house_boss_kills` | u64 count + count × u8 | Boss ids. TESTED: empty for every cat before the first house boss; after winning the Guillotina fight on day 41 the four cats in it hold `[0]`. Such a cat is Super Retired (Butch: it cannot defend the house again) |
 | 40 | `lifestage` | u32 | 0 young, 1 mid-age, 2 old |
 | 41 | `cleared_zones` | u64 bit field | |
-| 42 | `completed_act`, `completed_chapter`, `completed_difficulty` | u8 × 3 | |
+| 42 | `completed_act`, `completed_chapter`, `completed_difficulty` | u8 × 3 | Seen: act 0–2, chapter 1–3 in one campaign. The crown a retired cat wears (swfs/catparts.swf `housecrown`, 16 crowns then the same 16 burning for Super Retired) follows act and chapter per the wiki; the app's frame choice (act 0 → frame 0, else 4 × act + chapter − 1) is ESTIMATED. |
 | 43 | `injuries` | 16 × s32 | Counters per injury type (broken paw … radiated, last 4 unused) |
 
 The record must end exactly after field 43; leftover bytes reject the record ("layout changed").
