@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+### 0.10.0: House Boss countdown, teams per boss, abilities in Team Builder (2026-12-20)
+
 #### House Boss: the best team against a chosen boss (2026-12-20)
 
 Added
