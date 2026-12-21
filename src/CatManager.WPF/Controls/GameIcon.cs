@@ -23,6 +23,16 @@ public sealed class GameIcon : FrameworkElement
     public static readonly DependencyProperty FallbackProperty = DependencyProperty.Register(
         nameof(Fallback), typeof(string), typeof(GameIcon), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>False: no enlarged picture on hover (the element around it has its own tooltip, e.g. a map node).</summary>
+    public static readonly DependencyProperty ShowHoverProperty = DependencyProperty.Register(
+        nameof(ShowHover), typeof(bool), typeof(GameIcon), new PropertyMetadata(true));
+
+    public bool ShowHover
+    {
+        get => (bool)GetValue(ShowHoverProperty);
+        set => SetValue(ShowHoverProperty, value);
+    }
+
     private ImageSource? _image;
     private int _generation;
 
@@ -73,7 +83,7 @@ public sealed class GameIcon : FrameworkElement
         if (generation == _generation)
         {
             _image = image;
-            ToolTip = image is null ? null : Hover(image, icon);
+            ToolTip = image is null || !ShowHover ? null : Hover(image, icon);
             InvalidateVisual();
             ImageChanged?.Invoke(this, EventArgs.Empty);
         }

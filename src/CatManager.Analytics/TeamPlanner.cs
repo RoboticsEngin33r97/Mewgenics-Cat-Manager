@@ -14,14 +14,28 @@ namespace CatManager.Analytics;
 public sealed record TeamMember(CatOverview Cat, ClassInfo Class, ClassProfile Profile, ClassCandidate Candidate, int Rank, int Candidates,
     IReadOnlyList<PairReason> Notes, IReadOnlyList<string> Better, ClassAbilityFit Abilities)
 {
-    /// <summary>The member's score for its class: the stat score plus the ability bonus.</summary>
-    public double Total => Candidate.Score + Abilities.Bonus;
+    /// <summary>Points against what the team will face (<see cref="TeamOptions.Against"/>); <see cref="BossFit.None"/> without.</summary>
+    public BossFit Against { get; init; } = BossFit.None;
+
+    /// <summary>The member's score for its class: the stat score plus the ability bonus, plus its points against the route.</summary>
+    public double Total => Candidate.Score + Abilities.Bonus + Against.Points;
 
     /// <summary>Explanation of the member's class score, with the ability bonus when there is one.</summary>
-    public string Explain() => Abilities.Parts.Count == 0
-        ? Candidate.Explain(Profile)
-        : Candidate.Explain(Profile) + string.Create(CultureInfo.InvariantCulture,
-            $"; abilities {Abilities.Bonus:+0.##} ({string.Join(", ", Abilities.Parts)}) → {Total:0.00}");
+    public string Explain()
+    {
+        var text = Candidate.Explain(Profile);
+        if (Abilities.Parts.Count > 0)
+        {
+            text += string.Create(CultureInfo.InvariantCulture, $"; abilities {Abilities.Bonus:+0.##} ({string.Join(", ", Abilities.Parts)})");
+        }
+
+        if (Against.Parts.Count > 0)
+        {
+            text += string.Create(CultureInfo.InvariantCulture, $"; route {Against.Points:+0.##;-0.##;0} ({string.Join(", ", Against.Parts)})");
+        }
+
+        return Abilities.Parts.Count + Against.Parts.Count == 0 ? text : text + string.Create(CultureInfo.InvariantCulture, $" → {Total:0.00}");
+    }
 }
 
 /// <summary>
@@ -57,8 +71,13 @@ public sealed record TeamSuggestion(IReadOnlyList<TeamMember> Members, double Sc
 /// <param name="LeaveHome">Cats not to send, e.g. the best breeders.</param>
 /// <param name="Breeders">Cats suggested to keep for breeding: a member among them gets a note.</param>
 /// <param name="Abilities">How the cats' abilities count; null = <see cref="TeamAbilityWeights.Default"/>.</param>
+/// <param name="Against">
+/// What the team will face (the Path Guide's route, BREEDING_FORMULAS.md §26): extra points for a cat in a class, added to its
+/// class score. Null: none.
+/// </param>
 public sealed record TeamOptions(IReadOnlySet<string> Classes, int Size = TeamPlanner.MaxTeamSize, int Alternatives = 2,
-    IReadOnlySet<CatId>? LeaveHome = null, IReadOnlySet<CatId>? Breeders = null, TeamAbilityWeights? Abilities = null);
+    IReadOnlySet<CatId>? LeaveHome = null, IReadOnlySet<CatId>? Breeders = null, TeamAbilityWeights? Abilities = null,
+    Func<CatOverview, ClassInfo, BossFit>? Against = null);
 
 /// <param name="Candidates">Cats that can take a class now (collarless, in the house, not retired, not a kitten), minus those left home.</param>
 /// <param name="LeftHome">Cats that could go but were left home.</param>
@@ -126,7 +145,7 @@ public static class TeamPlanner
         // (left-home ones included, so a member can say who would be better).
         var weights = options.Abilities ?? TeamAbilityWeights.Default;
         var ranked = classes.Select(c => ClassAdvisor.RankCats(able, c.Profile)
-                .Select(x => new Fit(x, AbilityFit(x.Cat, c.Info, colony.Catalog, weights)))
+                .Select(x => new Fit(x, AbilityFit(x.Cat, c.Info, colony.Catalog, weights), options.Against?.Invoke(x.Cat, c.Info) ?? BossFit.None))
                 .OrderByDescending(f => f.Total).ThenByDescending(f => f.Candidate.BaseScore).ThenBy(f => f.Candidate.Cat.Id)
                 .ToList())
             .ToList();
@@ -305,6 +324,16 @@ public static class TeamPlanner
                     $"{string.Join("; ", fit.Abilities.Parts)}. A class is offered more of its own abilities after fights, so these build on what the cat has (estimated weight)."), 0.8));
         }
 
+        foreach (var h in fit.Against.Helps)
+        {
+            notes.Add(new PairReason(ReasonKind.Good, "On this route", h + ".", 0.85));
+        }
+
+        foreach (var h in fit.Against.Hurts)
+        {
+            notes.Add(new PairReason(ReasonKind.Bad, "On this route", h + ".", 0.7));
+        }
+
         if (otherClasses.Count > 0)
         {
             notes.Add(new PairReason(ReasonKind.Mixed, "Other class abilities",
@@ -329,7 +358,7 @@ public static class TeamPlanner
                 "Suggested to keep for breeding (Keep or Give Away). A cat can die on an adventure; it still breeds when it comes home retired.", 0.3));
         }
 
-        return new TeamMember(cat, cls, profile, me, rank, ranking.Count, notes, better, fit.Abilities);
+        return new TeamMember(cat, cls, profile, me, rank, ranking.Count, notes, better, fit.Abilities) { Against = fit.Against };
     }
 
     private static string Join(List<string> names) => names.Count switch
@@ -341,9 +370,9 @@ public static class TeamPlanner
     };
 
     /// <summary>One cat's score for one class: stats and abilities.</summary>
-    private sealed record Fit(ClassCandidate Candidate, ClassAbilityFit Abilities)
+    private sealed record Fit(ClassCandidate Candidate, ClassAbilityFit Abilities, BossFit Against)
     {
-        public double Total => Candidate.Score + Abilities.Bonus;
+        public double Total => Candidate.Score + Abilities.Bonus + Against.Points;
     }
 
     private sealed record Partial(double Score, IReadOnlyList<(int Cat, int Class)> Picks)

@@ -29,6 +29,8 @@ public class RealSaveTests
         Assert.Equal(15, s.House.Count);
         Assert.Equal([57L, 54L, 60L, 53L], s.Adventure!.Members.Select(m => m.Value));
         Assert.Equal(9, s.Furniture.Count);
+        Assert.NotNull(s.Unlocks);
+        Assert.Contains("Fighter", s.Unlocks!.Classes);
     }
 
     [RealSaveFact(Campaign)]

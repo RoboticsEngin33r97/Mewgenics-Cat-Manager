@@ -54,78 +54,383 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
+
+        <!-- The team settings, shared by the Adventure team and Path Guide tabs. -->
+        <DataTemplate x:Key="OptionsPanel">
+            <Border Style="{StaticResource Card}" Width="260" Margin="0,0,12,0" VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock Text="Cats in the team" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
+                    <ComboBox ItemsSource="{Binding Sizes}" SelectedItem="{Binding Size}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Cats in the team" />
+                    <CheckBox Content="Leave my best breeders at home" IsChecked="{Binding LeaveBreeders}" Margin="0,10,0,0"
+                              ToolTip="Leaves the cats Keep or Give Away suggests keeping for breeding out of the team: a cat can die on an adventure." />
+                    <CheckBox Content="Weigh the cats' abilities" IsChecked="{Binding TeamWeighAbilities}" Margin="0,6,0,0"
+                              ToolTip="On: a cat's own abilities and passives of a class make that class fit it better (a cat with Cleric spells leans to Cleric). Off: stats only. The weights are estimates." />
+
+                    <TextBlock Text="Classes you have unlocked" Style="{StaticResource FilterLabel}" Margin="0,14,0,2" />
+                    <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Text="Not read from the save: tick the collars you can choose. Remembered." />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <Button Content="Basic" Command="{Binding BasicClassesCommand}" Margin="0,0,6,0" ToolTip="The six basic classes" />
+                        <Button Content="All" Command="{Binding AllClassesCommand}" ToolTip="Basic and advanced classes" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Classes}" AutomationProperties.Name="Unlocked classes">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding IsChecked}" Margin="0,2" AutomationProperties.Name="{Binding Name}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <controls:ClassSwatch Class="{Binding Id}" Margin="0,0,6,0" />
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="Adv" Text=" (advanced)" Style="{StaticResource Muted}" VerticalAlignment="Center" Visibility="Collapsed" />
+                                    </StackPanel>
+                                </CheckBox>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Advanced}" Value="True">
+                                        <Setter TargetName="Adv" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- A map path: the game's dotted trail, red on the chosen route. -->
+        <DataTemplate x:Key="MapEdge">
+            <Line x:Name="Path" X1="{Binding X1}" Y1="{Binding Y1}" X2="{Binding X2}" Y2="{Binding Y2}" StrokeThickness="7"
+                  StrokeDashArray="0.01 2.1" StrokeDashCap="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#7A705F" Opacity="0.75" />
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsUnlocked}" Value="False">
+                    <Setter TargetName="Path" Property="Opacity" Value="0.3" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding OnRoute}" Value="True">
+                    <Setter TargetName="Path" Property="Stroke" Value="#C8302C" />
+                    <Setter TargetName="Path" Property="StrokeThickness" Value="9" />
+                    <Setter TargetName="Path" Property="Opacity" Value="1" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- A map area: its picture from the game's map, its title art, a lock when it is not unlocked, a red ring on the route. -->
+        <DataTemplate x:Key="MapNode">
+            <Button Command="{Binding DataContext.PathGuide.SelectNodeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                    ToolTip="{Binding Tooltip}" Cursor="Hand" Focusable="True" AutomationProperties.Name="{Binding Name}" Width="150">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Hit" Background="Transparent" CornerRadius="8">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hit" Property="Background" Value="#22000000" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Hit" Property="Background" Value="#33000000" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <StackPanel>
+                    <Grid Width="104" Height="96" HorizontalAlignment="Center">
+                        <Ellipse x:Name="Ring" Width="104" Height="96" StrokeThickness="5" Stroke="#C8302C" Fill="#30C8302C" Visibility="Collapsed">
+                            <Ellipse.Effect>
+                                <DropShadowEffect ShadowDepth="0" BlurRadius="14" Color="#C8302C" Opacity="0.7" />
+                            </Ellipse.Effect>
+                        </Ellipse>
+                        <controls:GameIcon x:Name="Art" Icon="{Binding Art}" ShowHover="False" Margin="10" />
+                        <controls:GameIcon x:Name="Lock" Icon="{x:Static vm:MapNodeVm.LockArt}" ShowHover="False" Width="40" Height="40"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <controls:GameIcon x:Name="Boss" Icon="{x:Static vm:MapNodeVm.BossArt}" ShowHover="False" Width="30" Height="30"
+                                           HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-6,0" Visibility="Collapsed" />
+                    </Grid>
+                    <controls:GameIcon x:Name="Title" Icon="{Binding TitleArt}" Fallback="{Binding Name}" ShowHover="False" Height="34" Margin="0,2,0,0" />
+                </StackPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsUnlocked}" Value="False">
+                    <Setter TargetName="Art" Property="Opacity" Value="0.3" />
+                    <Setter TargetName="Title" Property="Opacity" Value="0.4" />
+                    <Setter TargetName="Lock" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding OnRoute}" Value="True">
+                    <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Boss" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsEnd}" Value="True">
+                    <Setter TargetName="Ring" Property="StrokeThickness" Value="8" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate x:Key="DetailLineTemplate">
+            <DockPanel Margin="0,2" MaxWidth="940" HorizontalAlignment="Left">
+                <controls:GameIcon DockPanel.Dock="Left" Icon="{Binding Icon}" Fallback="{Binding Glyph}" Width="28" Height="28" HoverSize="96"
+                                   VerticalAlignment="Top" Margin="0,0,8,0" />
+                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
+                    <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=": " /><Run Text="{Binding Text, Mode=OneWay}" />
+                </TextBlock>
+            </DockPanel>
+        </DataTemplate>
+
+        <!-- A fight the route may bring: portraits, name, boss or miniboss, chance. Click it for the details. -->
+        <DataTemplate x:Key="FightTemplate">
+            <Button Command="{Binding DataContext.SelectFightCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                    Cursor="Hand" Margin="0,0,8,8" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="Shows what this enemy is and what its abilities do"
+                    ToolTip="Click to read about this fight and its abilities">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Card" Width="250" Padding="8,6" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="#8A8A8A" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="#C8C8C8" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="#E8454A" />
+                                <Setter TargetName="Card" Property="BorderThickness" Value="2" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <DockPanel x:Name="Body">
+                    <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Portraits}" Focusable="False" Margin="0,0,8,0" VerticalAlignment="Top">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <controls:GameIcon Icon="{Binding Converter={StaticResource PortraitIcon}}" Width="46" Height="46" ShowHover="False" Margin="0,0,2,0" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel>
+                        <DockPanel>
+                            <Border x:Name="Badge" DockPanel.Dock="Right" CornerRadius="3" Padding="5,0" Background="#5A4FA0" VerticalAlignment="Top">
+                                <TextBlock Text="{Binding Kind}" FontSize="10" FontWeight="SemiBold" Foreground="White" />
+                            </Border>
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap">
+                            <Run Text="{Binding Chapter, Mode=OneWay}" /><Run Text=" · " /><Run x:Name="ChanceRun" Text="{Binding Chance, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding Details}" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsBoss}" Value="True">
+                    <Setter TargetName="Badge" Property="Background" Value="#B0302C" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Available}" Value="False">
+                    <Setter TargetName="Body" Property="Opacity" Value="0.45" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- The open fight: each enemy as the game data describes it. -->
+        <DataTemplate x:Key="EnemyDetail">
+            <DockPanel Margin="0,10,0,0">
+                <controls:GameIcon DockPanel.Dock="Left" Icon="{Binding Portrait, Converter={StaticResource PortraitIcon}}" Width="120" Height="120" HoverSize="320"
+                                   VerticalAlignment="Top" Margin="0,0,14,0" />
+                <StackPanel>
+                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="16" />
+                    <TextBlock Text="{Binding Facts}" Style="{StaticResource Muted}" />
+                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" FontStyle="Italic" MaxWidth="900" HorizontalAlignment="Left" Margin="0,4,0,4"
+                               Visibility="{Binding Description, Converter={StaticResource NullToVis}}" ToolTip="The game's own description of this enemy" />
+                    <StackPanel Visibility="{Binding HasDataTraits, Converter={StaticResource BoolToVis}}" Margin="0,4,0,0">
+                        <TextBlock Text="From its traits" FontWeight="SemiBold" Margin="0,0,0,2" ToolTip="Read from the enemy's passives in the game data" />
+                        <ItemsControl ItemsSource="{Binding DataWeak}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock TextWrapping="Wrap" Margin="0,1" MaxWidth="900" HorizontalAlignment="Left">
+                                        <Run Text="▲ " Foreground="#5FBF6A" /><Run Text="{Binding Mode=OneWay}" />
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding DataResists}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock TextWrapping="Wrap" Margin="0,1" MaxWidth="900" HorizontalAlignment="Left">
+                                        <Run Text="▼ " Foreground="#E8454A" /><Run Text="{Binding Mode=OneWay}" />
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <TextBlock Text="Passives" FontWeight="SemiBold" Margin="0,8,0,2" Visibility="{Binding HasPassives, Converter={StaticResource BoolToVis}}" />
+                    <ItemsControl ItemsSource="{Binding Passives}" ItemTemplate="{StaticResource DetailLineTemplate}" Focusable="False" />
+                    <TextBlock Text="Abilities" FontWeight="SemiBold" Margin="0,8,0,2" />
+                    <ItemsControl ItemsSource="{Binding Abilities}" ItemTemplate="{StaticResource DetailLineTemplate}" Focusable="False" />
+                    <TextBlock Text="Statuses it can put on your cats" FontWeight="SemiBold" Margin="0,8,0,2" Visibility="{Binding HasStatuses, Converter={StaticResource BoolToVis}}" />
+                    <ItemsControl ItemsSource="{Binding Statuses}" ItemTemplate="{StaticResource DetailLineTemplate}" Focusable="False" />
+                </StackPanel>
+            </DockPanel>
+        </DataTemplate>
     </UserControl.Resources>
+
     <DockPanel Margin="16,8,16,16">
         <TextBlock DockPanel.Dock="Top" Text="Team Builder" Style="{StaticResource PageTitle}" />
-        <TextBlock DockPanel.Dock="Top" Margin="0,6,0,10" Style="{StaticResource Muted}" MaxWidth="1100" HorizontalAlignment="Left" TextWrapping="Wrap"
-                   Text="A team for the next adventure and the class each cat should take. Only collarless cats in the house that are not retired can take a class, and the collar screen offers each class once. The team with the highest sum of class scores is suggested, with the next two as alternatives. Below: the retired cats to send against a House Boss." />
+        <TextBlock DockPanel.Dock="Top" Margin="0,6,0,8" Style="{StaticResource Muted}" MaxWidth="1100" HorizontalAlignment="Left" TextWrapping="Wrap"
+                   Text="The team for the next adventure and the class each cat should take; a team for a route you pick on the game's map; and the retired cats to send against a House Boss." />
 
-        <Border DockPanel.Dock="Left" Style="{StaticResource Card}" Width="260" Margin="0,0,12,0" VerticalAlignment="Top">
-            <StackPanel>
-                <TextBlock Text="Cats in the team" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
-                <ComboBox ItemsSource="{Binding Sizes}" SelectedItem="{Binding Size}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Cats in the team" />
-                <CheckBox Content="Leave my best breeders at home" IsChecked="{Binding LeaveBreeders}" Margin="0,10,0,0"
-                          ToolTip="Leaves the cats Keep or Give Away suggests keeping for breeding out of the team: a cat can die on an adventure." />
-                <CheckBox Content="Weigh the cats' abilities" IsChecked="{Binding TeamWeighAbilities}" Margin="0,6,0,0"
-                          ToolTip="On: a cat's own abilities and passives of a class make that class fit it better (a cat with Cleric spells leans to Cleric). Off: stats only. The weights are estimates." />
-
-                <TextBlock Text="Classes you have unlocked" Style="{StaticResource FilterLabel}" Margin="0,14,0,2" />
-                <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
-                           Text="Not read from the save: tick the collars you can choose. Remembered." />
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                    <Button Content="Basic" Command="{Binding BasicClassesCommand}" Margin="0,0,6,0" ToolTip="The six basic classes" />
-                    <Button Content="All" Command="{Binding AllClassesCommand}" ToolTip="Basic and advanced classes" />
-                </StackPanel>
-                <ItemsControl ItemsSource="{Binding Classes}" AutomationProperties.Name="Unlocked classes">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <CheckBox IsChecked="{Binding IsChecked}" Margin="0,2" AutomationProperties.Name="{Binding Name}">
-                                <StackPanel Orientation="Horizontal">
-                                    <controls:ClassSwatch Class="{Binding Id}" Margin="0,0,6,0" />
-                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="Adv" Text=" (advanced)" Style="{StaticResource Muted}" VerticalAlignment="Center" Visibility="Collapsed" />
-                                </StackPanel>
-                            </CheckBox>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding Advanced}" Value="True">
-                                    <Setter TargetName="Adv" Property="Visibility" Value="Visible" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
+        <!-- A short alert while a house boss is announced, leading to the House Boss tab. -->
+        <Border DockPanel.Dock="Top" Margin="0,0,0,8" CornerRadius="6" Background="{Binding UrgencyColor}" Padding="12,6" AutomationProperties.Name="House boss alert">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding Schedule.Announced}" Value="True" />
+                                <Condition Binding="{Binding SelectedTab}" Value="Adventure" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding Schedule.Announced}" Value="True" />
+                                <Condition Binding="{Binding SelectedTab}" Value="PathGuide" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Open House Boss" Command="{Binding OpenTabCommand}" CommandParameter="HouseBoss" VerticalAlignment="Center" FontWeight="SemiBold"
+                        ToolTip="Opens the House Boss tab: the warning, the tips and the cats to send." />
+                <TextBlock DockPanel.Dock="Left" FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" FontSize="18" Foreground="#141414"
+                           VerticalAlignment="Center" Margin="0,0,10,0" AutomationProperties.Name="Warning" />
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#141414">
+                    <Run Text="{Binding ScheduleTitle, Mode=OneWay}" FontWeight="Bold" /><Run Text=". The team for that fight is in the House Boss tab; the teams here are for adventures." />
+                </TextBlock>
+            </DockPanel>
         </Border>
 
-        <TextBlock DockPanel.Dock="Top" Text="{Binding Summary}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8" />
-        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0" MaxWidth="1100" HorizontalAlignment="Left"
-                   Text="Class score (ESTIMATED): a weighted mean of the cat's stats, mutations included, with the weights of the Class Advisor (from the game's class data). With “Weigh the cats' abilities” on, each of the cat's own active abilities and passives of a class adds 1.5 to its score for that class, and an ability of another class that suits the class's role (a heal for a Cleric, a defence for a Tank, …) adds 0.5. The best team is the highest sum, found exactly. Items and how the classes work together in battle are not weighed. With a Blank Collar you can take one class twice; the suggestion does not." />
+        <TabControl SelectedValue="{Binding SelectedTab}" SelectedValuePath="Tag" Margin="0,2,0,0">
+            <!-- ============ Adventure team ============ -->
+            <TabItem Tag="Adventure" Header="Adventure team" AutomationProperties.Name="Adventure team">
+                <DockPanel Margin="0,10,0,0">
+                    <ContentControl DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource OptionsPanel}" Focusable="False" />
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding Summary}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0" MaxWidth="1100" HorizontalAlignment="Left"
+                               Text="Class score (ESTIMATED): a weighted mean of the cat's stats, mutations included, with the weights of the Class Advisor (from the game's class data). With “Weigh the cats' abilities” on, each of the cat's own active abilities and passives of a class adds 1.5 to its score for that class, and an ability of another class that suits the class's role (a heal for a Cleric, a defence for a Tank, …) adds 0.5. The best team is the highest sum, found exactly. Items and how the classes work together in battle are not weighed. With a Blank Collar you can take one class twice; the suggestion does not." />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Teams}" AutomationProperties.Name="Suggested teams">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                        <StackPanel>
+                                            <TextBlock>
+                                                <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" FontSize="15" /><Run Text="   " /><Run Text="{Binding Summary, Mode=OneWay}" />
+                                            </TextBlock>
+                                            <ItemsControl ItemsSource="{Binding Members}" Margin="0,8,0,0" ItemTemplate="{StaticResource MemberCard}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
 
-        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
-            <StackPanel>
-                <!-- A short alert at the top that leads to the House Boss section (the warning card is there, below the adventure teams). -->
-                <Border Margin="0,0,0,12" CornerRadius="6" Background="{Binding UrgencyColor}" Padding="12,6"
-                        Visibility="{Binding Schedule.Announced, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="House boss alert">
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Content="Go to House Boss ↓" Click="GoToHouseBoss" VerticalAlignment="Center" FontWeight="SemiBold"
-                                ToolTip="Scrolls to the House Boss section: the warning, the tips and the cats to send." />
-                        <TextBlock DockPanel.Dock="Left" FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" FontSize="18" Foreground="#141414"
-                                   VerticalAlignment="Center" Margin="0,0,10,0" AutomationProperties.Name="Warning" />
-                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#141414">
-                            <Run Text="{Binding ScheduleTitle, Mode=OneWay}" FontWeight="Bold" /><Run Text=". The team for that fight is in the House Boss section below; the teams here are for adventures." />
-                        </TextBlock>
-                    </DockPanel>
-                </Border>
-
-                <ItemsControl ItemsSource="{Binding Teams}" AutomationProperties.Name="Suggested teams">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+            <!-- ============ Path Guide ============ -->
+            <TabItem Tag="PathGuide" Header="Path Guide" AutomationProperties.Name="Path Guide">
+                <DockPanel Margin="0,10,0,0">
+                    <ContentControl DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource OptionsPanel}" Focusable="False" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel DataContext="{Binding PathGuide}">
+                            <!-- The map: one act at a time, as in the game, drawn with the game's own map art. -->
+                            <Border CornerRadius="8" Padding="12" Background="#2A2724" BorderBrush="#1A1816" BorderThickness="1" AutomationProperties.Name="Adventure map">
                                 <StackPanel>
-                                    <TextBlock>
-                                        <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" FontSize="15" /><Run Text="   " /><Run Text="{Binding Summary, Mode=OneWay}" />
-                                    </TextBlock>
-                                    <ItemsControl ItemsSource="{Binding Members}" Margin="0,8,0,0" ItemTemplate="{StaticResource MemberCard}">
+                                    <DockPanel Margin="0,0,0,10">
+                                        <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Acts}" Focusable="False" AutomationProperties.Name="Acts">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Command="{Binding DataContext.SelectActCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                            Margin="0,0,6,0" Padding="14,4" AutomationProperties.Name="{Binding Title}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock x:Name="ActLock" FontFamily="{StaticResource IconFont}" Text="&#xE72E;" Margin="0,2,6,0" Visibility="Collapsed" />
+                                                            <TextBlock x:Name="ActTitle" Text="{Binding Title}" FontWeight="SemiBold" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsUnlocked}" Value="False">
+                                                            <Setter TargetName="ActLock" Property="Visibility" Value="Visible" />
+                                                            <Setter TargetName="ActTitle" Property="Opacity" Value="0.6" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter TargetName="ActTitle" Property="Foreground" Value="#F06A5E" />
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="Click an area to plan a route to it. Areas your save has not unlocked are locked." Foreground="#B8AE9C"
+                                                   VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                        <!-- The sheet of paper the game draws its map on. -->
+                                        <Border HorizontalAlignment="Left" Background="#E9E2CF" BorderBrush="#4A4238" BorderThickness="3" CornerRadius="3">
+                                            <Border.Effect>
+                                                <DropShadowEffect ShadowDepth="3" BlurRadius="10" Opacity="0.5" />
+                                            </Border.Effect>
+                                            <Grid Width="{Binding SelectedAct.Width}" Height="{Binding SelectedAct.Height}">
+                                                <ItemsControl ItemsSource="{Binding SelectedAct.Edges}" ItemTemplate="{StaticResource MapEdge}" Focusable="False">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <Canvas />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                </ItemsControl>
+                                                <ItemsControl ItemsSource="{Binding SelectedAct.Nodes}" ItemTemplate="{StaticResource MapNode}" Focusable="False" AutomationProperties.Name="Areas">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <Canvas />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemContainerStyle>
+                                                        <Style TargetType="ContentPresenter">
+                                                            <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                                            <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                                                        </Style>
+                                                    </ItemsControl.ItemContainerStyle>
+                                                </ItemsControl>
+                                            </Grid>
+                                        </Border>
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- The route and what it brings. -->
+                            <TextBlock Text="{Binding RouteTitle}" FontWeight="Bold" FontSize="18" Margin="0,12,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Status}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,8" />
+
+                            <!-- The four to take. -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasRoute, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Team for this route">
+                                <StackPanel>
+                                    <TextBlock Text="Take these on the route" FontWeight="Bold" FontSize="16" />
+                                    <TextBlock Text="{Binding TeamSummary}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    <ItemsControl ItemsSource="{Binding Team}" Margin="0,8,0,0" ItemTemplate="{StaticResource MemberCard}" AutomationProperties.Name="Cats to take">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
                                                 <WrapPanel />
@@ -134,15 +439,207 @@
                                     </ItemsControl>
                                 </StackPanel>
                             </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
 
-                <!-- House Boss section: the warning for the coming boss, then the teams to send against it. -->
-                <StackPanel x:Name="HouseBossSection" Margin="0,8,0,8">
-                    <TextBlock Text="House Boss" Style="{StaticResource PageTitle}" FontSize="22" />
-                    <TextBlock Text="First the boss your save says is coming and how to prepare, then one card with the retired cats to send against it. Pick another boss in that card to compare." Style="{StaticResource Muted}" Margin="0,2,0,0" />
-                </StackPanel>
+                            <!-- Other classes and cats that fit. -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasRoute, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Other roles and cats">
+                                <StackPanel>
+                                    <TextBlock Text="Other roles and cats for this route" FontWeight="Bold" FontSize="16" />
+                                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,8"
+                                               Text="Every class you have ticked, the ones this route calls for first, with the best cats for it that are not in the team above (class score with abilities and route points)." />
+                                    <ItemsControl ItemsSource="{Binding Others}" AutomationProperties.Name="Other classes">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border x:Name="Row" Padding="0,6" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                                                    <DockPanel>
+                                                        <StackPanel DockPanel.Dock="Left" Width="260" Orientation="Horizontal" VerticalAlignment="Top">
+                                                            <controls:ClassSwatch Class="{Binding ClassId}" Width="24" Height="24" Margin="0,0,8,0" />
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding ClassName}" FontWeight="SemiBold" />
+                                                                <TextBlock Text="{Binding Need}" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Width="220" />
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                        <TextBlock Text="No other cat can take it now." Style="{StaticResource Muted}" VerticalAlignment="Center"
+                                                                   Visibility="{Binding HasCats, Converter={StaticResource InvBoolToVis}}" />
+                                                        <ItemsControl ItemsSource="{Binding Cats}" Focusable="False">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <WrapPanel />
+                                                                </ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Border Margin="0,0,8,6" Padding="6,4" CornerRadius="6" Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                                                                            ToolTip="{Binding Why}">
+                                                                        <StackPanel Orientation="Horizontal">
+                                                                            <controls:CatThumbnail Cat="{Binding Id}" Margin="0,0,6,0" />
+                                                                            <StackPanel VerticalAlignment="Center" MinWidth="90">
+                                                                                <StackPanel Orientation="Horizontal">
+                                                                                    <TextBlock Text="{Binding Name}" />
+                                                                                    <controls:SexIcon Sex="{Binding Sex}" Margin="4,0,0,0" />
+                                                                                </StackPanel>
+                                                                                <TextBlock Text="{Binding Score}" Style="{StaticResource Muted}" FontSize="11" />
+                                                                            </StackPanel>
+                                                                            <Button Content="Details" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                                                    Command="{Binding DataContext.OpenDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                                        </StackPanel>
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </DockPanel>
+                                                </Border>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding InTeam}" Value="True">
+                                                        <Setter TargetName="Row" Property="Opacity" Value="0.7" />
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- What the route brings. -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasRoute, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Fights on this route">
+                                <StackPanel>
+                                    <TextBlock Text="Bosses and minibosses you may meet" FontWeight="Bold" FontSize="16" />
+                                    <TextBlock Text="{Binding ThreatSummary}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,2" />
+                                    <TextBlock Text="Click a fight to read about the enemy and its abilities. Greyed-out fights are not unlocked in your save yet." Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                    <ItemsControl ItemsSource="{Binding Fights}" ItemTemplate="{StaticResource FightTemplate}" Focusable="False" AutomationProperties.Name="Fights">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+
+                                    <!-- The open fight's details. -->
+                                    <Border Margin="0,4,0,4" Padding="14,10" CornerRadius="6" BorderThickness="2" BorderBrush="#E8454A" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                            Visibility="{Binding SelectedFight, Converter={StaticResource NullToVis}}" AutomationProperties.Name="Fight details">
+                                        <StackPanel DataContext="{Binding SelectedFight}">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="Close" VerticalAlignment="Top" AutomationProperties.Name="Close the fight details"
+                                                        Command="{Binding DataContext.PathGuide.CloseFightCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                                <StackPanel>
+                                                    <TextBlock FontSize="18" FontWeight="Bold" TextWrapping="Wrap">
+                                                        <Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Kind, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="#E8454A" />
+                                                    </TextBlock>
+                                                    <TextBlock TextWrapping="Wrap" Margin="0,2,0,0">
+                                                        <Run Text="{Binding Chapter, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Chance, Mode=OneWay}" />
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Pool}" Style="{StaticResource Muted}" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" Margin="0,2,0,0" />
+                                                    <TextBlock Text="{Binding Quote}" FontStyle="Italic" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                                               Visibility="{Binding Quote, Converter={StaticResource NullToVis}}" ToolTip="What the boss says before the fight (the game's own text)" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <!-- What the wiki says helps and what to watch out for. -->
+                                            <Border Margin="0,10,0,0" Padding="10,8" CornerRadius="6" Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                                                    Visibility="{Binding Note, Converter={StaticResource NullToVis}}" AutomationProperties.Name="Weaknesses and dangers">
+                                                <StackPanel>
+                                                    <TextBlock Text="Weaknesses and dangers" FontWeight="Bold" FontSize="14" />
+                                                    <TextBlock TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" Margin="0,4,0,0">
+                                                        <Run Text="▲ Works against it: " Foreground="#5FBF6A" FontWeight="SemiBold" /><Run Text="{Binding Note.Weak, Mode=OneWay}" />
+                                                    </TextBlock>
+                                                    <TextBlock TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" Margin="0,4,0,0">
+                                                        <Run Text="▼ Watch out for: " Foreground="#E8454A" FontWeight="SemiBold" /><Run Text="{Binding Note.Danger, Mode=OneWay}" />
+                                                    </TextBlock>
+                                                    <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0">
+                                                        <Run Text="DOCUMENTED: summarized from the wiki page " /><Run Text="{Binding Note.Title, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" (mewgenics.wiki.gg, last edited " /><Run Text="{Binding Note.Edited, Mode=OneWay}" /><Run Text="). Players' advice, not game mechanics." />
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Border>
+                                            <ItemsControl ItemsSource="{Binding Enemies}" ItemTemplate="{StaticResource EnemyDetail}" Focusable="False" AutomationProperties.Name="Enemies in this fight" />
+                                            <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0" MaxWidth="900" HorizontalAlignment="Left"
+                                                       Text="From your game files (VERIFIED as read): health and size (data/characters), passives and statuses with the game's own tooltips (data/keyword_tooltips.gon), abilities with their damage, element, statuses and knockback (data/abilities). Many enemy abilities have no description in the game; their effects are listed instead. Who can be met: the area's pool in data/maps, the unlocks in data/adventure_progression_unlocks.gon and your save's unlocks. The even chance within a pool is ESTIMATED (the game data has no weights)." />
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Text="What they do" FontWeight="SemiBold" Margin="0,8,0,4" />
+                                    <ItemsControl ItemsSource="{Binding Threats}" ItemTemplate="{StaticResource NoteTemplate}" MaxWidth="1100" HorizontalAlignment="Left" AutomationProperties.Name="What the enemies do" />
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" MaxWidth="1100" HorizontalAlignment="Left"
+                                       Text="Read from your game files and save (VERIFIED against the files): the areas, their exits, bosses and minibosses (data/maps, the boss and miniboss levels), what each enemy is (data/characters) and which areas your save has unlocked (the map flags the game itself checks). Who can be met (VERIFIED, and the same as the wiki's area pages): each area ends with one boss from its pool and has one miniboss fight from its pool; some bosses and minibosses only join once unlocked (data/adventure_progression_unlocks.gon), and your save says which are. ESTIMATED: the fights left in a pool are taken as equally likely (the game data has no weights); what helps is read from the enemies' passives and the statuses their abilities apply (Undead → Holy, immunities, Brace → strong hits, poison, stuns and the like → Cleanse and a healer, large tramplers → a front line, summoners → ranged damage); the points are this app's estimate (BREEDING_FORMULAS.md §26). Items, events and the common enemies are not weighed." />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ============ House Boss ============ -->
+            <TabItem Tag="HouseBoss" AutomationProperties.Name="House Boss" AutomationProperties.HelpText="{Binding UrgencyHeader}">
+                <TabItem.Header>
+                    <!-- Warns like the cards: the urgency colour, the warning sign and a glow that pulses faster as the day comes. -->
+                    <Border x:Name="BossTab" CornerRadius="4" Padding="6,1" Margin="-4,-2">
+                        <Border.Effect>
+                            <DropShadowEffect ShadowDepth="0" BlurRadius="16" Opacity="0" Color="{Binding UrgencyColor}" />
+                        </Border.Effect>
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding BossWarning}" Value="True">
+                                        <Setter Property="Background" Value="{Binding UrgencyColor}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Urgency}" Value="Coming">
+                                        <DataTrigger.EnterActions>
+                                            <BeginStoryboard x:Name="TabPulseSlow">
+                                                <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                    <DoubleAnimation Storyboard.TargetProperty="Effect.Opacity" From="0.15" To="0.8" Duration="0:0:1.6" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </DataTrigger.EnterActions>
+                                        <DataTrigger.ExitActions>
+                                            <RemoveStoryboard BeginStoryboardName="TabPulseSlow" />
+                                        </DataTrigger.ExitActions>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Urgency}" Value="Soon">
+                                        <DataTrigger.EnterActions>
+                                            <BeginStoryboard x:Name="TabPulseFast">
+                                                <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                    <DoubleAnimation Storyboard.TargetProperty="Effect.Opacity" From="0.2" To="1" Duration="0:0:0.9" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </DataTrigger.EnterActions>
+                                        <DataTrigger.ExitActions>
+                                            <RemoveStoryboard BeginStoryboardName="TabPulseFast" />
+                                        </DataTrigger.ExitActions>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Urgency}" Value="Due">
+                                        <DataTrigger.EnterActions>
+                                            <BeginStoryboard x:Name="TabPulseAlarm">
+                                                <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                    <DoubleAnimation Storyboard.TargetProperty="Effect.Opacity" From="0.3" To="1" Duration="0:0:0.45" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </DataTrigger.EnterActions>
+                                        <DataTrigger.ExitActions>
+                                            <RemoveStoryboard BeginStoryboardName="TabPulseAlarm" />
+                                        </DataTrigger.ExitActions>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" Margin="0,2,6,0" Foreground="#141414" AutomationProperties.Name="Warning"
+                                       Visibility="{Binding BossWarning, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock x:Name="BossTabLabel" Text="{Binding BossTabText}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding BossWarning}" Value="True">
+                                                <Setter Property="Foreground" Value="#141414" />
+                                                <Setter Property="FontWeight" Value="Bold" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+                    <StackPanel>
+                        <TextBlock Text="First the boss your save says is coming and how to prepare, then one card with the retired cats to send against it. Pick another boss in that card to compare." Style="{StaticResource Muted}" Margin="0,0,0,10" TextWrapping="Wrap" />
                 <!-- The coming house boss as a warning: amber while there is time, red and pulsing faster as the day comes. -->
                 <Border Margin="0,0,0,12" CornerRadius="6" BorderThickness="2" BorderBrush="{Binding UrgencyColor}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                         AutomationProperties.Name="Coming house boss" AutomationProperties.HelpText="{Binding UrgencyHeader}">
@@ -374,7 +871,9 @@
                                    Text="Score (ESTIMATED). Each retired cat: the sum of the seven stats it fights with now (inherited, levelling and injuries as stored in the save, plus mutation and collar changes), plus 1.5 per active ability, 1.5 more per upgraded (+) ability, 2 per passive, 1 per passive level above 1, minus 2 per disorder. The team: those scores added up, plus 5 for each role someone covers: front line (Tank, Fighter, Butcher, Monk or a defence ability), healer (Cleric or a healing ability) and ranged damage (Hunter, Mage, Psychic, Monk or a ranged or magic attack). Against a boss, each cat also gets the points of every counter it matches: an element, effect or knockback counter once for each of its abilities that has it, at most twice; a class, ability or passive counter once. Some bosses weigh a stat more (Guillotina: SPD ×1.5, C-800: CON ×1.5) or a role more. What helps and hurts comes from each boss's wiki page (DOCUMENTED, dated in BREEDING_FORMULAS.md §25); the points are this app's estimate. Every combination of the most promising cats is tried. Items are not weighed. Super Retired cats, which already beat a house boss, are left out: they cannot defend the house again (TESTED from the save's house_boss_kills)." />
                     </StackPanel>
                 </Border>
-            </StackPanel>
-        </ScrollViewer>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
     </DockPanel>
 </UserControl>

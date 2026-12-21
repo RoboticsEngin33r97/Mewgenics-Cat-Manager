@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+#### Team Builder in tabs, and Path Guide (2026-12-21)
+
+- Team Builder now has three tabs: Adventure team, Path Guide and House Boss. The tab you used last opens again.
+- New Path Guide tab: the game's map, drawn with the game's own art, one act at a time. Click an area to plan a route to it; only areas your save has unlocked can be chosen, the others are greyed out with a lock. Below the map: the four cats to take on that route with the role each plays, then every other class you have unlocked with the best cats for it, then the bosses and minibosses the route can bring (with portraits, chance and health) and what they do.
+- The bosses, minibosses and what they do are read from the game files (map files, boss and miniboss levels, enemy data). What helps against them (Holy against the Undead, Cleanse against poison and stuns, a front line against large tramplers, …) and the weights are estimates (BREEDING_FORMULAS.md §26).
+- House Boss moved to its own tab. While a house boss is announced the tab warns like the warning card: its colour, the warning sign, the days left, and a glow that pulses faster as the day comes. The short alert on the other tabs opens it.
+- Click a boss or miniboss in Path Guide to read about it: each enemy's health and size, its passives and the statuses it can inflict with the game's own tooltip text, and every ability with what it does (damage and element, statuses, knockback).
+- Who you can meet is now checked against the game, the save and the wiki: bosses and minibosses that only appear once unlocked (Queen Hippo after three Alleys; Gambit, Rat King, Bumblefoot and the Infested Pair after one completion of their area; Arthur with the Jester class) are greyed out at 0 % until your save has unlocked them, and the chance is split among the rest. Fights carry the game's own names (Infested Pair, The Abandoned Ones).
+- A fight's card now says who the enemy is (the game's own description, and the line the boss says before the fight), what its traits make it weak or immune to, and the wiki's advice on what works against it and what to watch out for, labelled as players' advice with the page and its date. Abilities, passives and statuses show the game's icons where the game data has one, else a plain symbol.
+
 ### 0.11.0: Super Retired cats, retirement crowns, kittens stay home (2026-12-20)
 
 #### Retirement in Cat Registry and Cat Details (2026-12-20)

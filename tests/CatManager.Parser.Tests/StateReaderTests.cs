@@ -20,6 +20,17 @@ public class StateReaderTests
     }
 
     [Fact]
+    public void Unlocks_are_lists_of_ids_with_classes_first_and_bosses_fifth()
+    {
+        var w = new LeWriter().U32(3).U64(2).Str("Fighter").Str("Medic").U64(0).U64(0).U64(0).U64(2).Str("queenhippo").Str("gambit").U64(0).U64(0);
+        var unlocks = UnlocksReader.Read(w.ToArray());
+        Assert.Equal(7, unlocks.Lists.Count);
+        Assert.Equal(["Fighter", "Medic"], unlocks.Classes);
+        Assert.Equal(["queenhippo", "gambit"], unlocks.Bosses);
+        Assert.Throws<SaveFormatException>(() => UnlocksReader.Read(new LeWriter().U32(2).ToArray()));
+    }
+
+    [Fact]
     public void House_state_with_unknown_version_is_rejected()
     {
         Assert.Throws<SaveFormatException>(() => HouseStateReader.Read(new LeWriter().U32(1).U32(0).ToArray()));

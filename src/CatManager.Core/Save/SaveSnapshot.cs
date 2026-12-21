@@ -36,6 +36,19 @@ public sealed record AdventureParty(uint FormatVersion, IReadOnlyList<CatId> Mem
 /// <param name="Unlocked">The NPC has come to the house.</param>
 public sealed record NpcProgress(IReadOnlyList<string> ReachedSteps, string NextStep, int Progress, bool AcceptingCats, bool Unlocked);
 
+/// <summary>
+/// What the game has unlocked (<c>files/unlocks</c>): seven lists of ids. TESTED on save 1.1 against
+/// data/adventure_progression_unlocks.gon and the save's unlock counters: list 0 the classes, list 4 the bosses and
+/// minibosses that join their area's pool only once unlocked (<c>unlock_boss</c>). The other lists are kept, not interpreted.
+/// </summary>
+public sealed record SaveUnlocks(uint FormatVersion, IReadOnlyList<IReadOnlyList<string>> Lists)
+{
+    public IReadOnlyList<string> Classes => Lists.Count > 0 ? Lists[0] : [];
+
+    /// <summary>Ids of the gated bosses and minibosses (data/adventure_progression_unlocks.gon <c>unlock_boss</c>) that are unlocked.</summary>
+    public IReadOnlyList<string> Bosses => Lists.Count > 4 ? Lists[4] : [];
+}
+
 /// <summary>A row of the <c>furniture</c> table.</summary>
 public sealed record FurniturePlacement(
     long Key,
@@ -100,6 +113,9 @@ public sealed record SaveSnapshot
 
     /// <summary>Each NPC's favor (files/npc_progress), in the save's order; empty when the record is missing or not understood.</summary>
     public IReadOnlyList<NpcProgress> NpcProgress { get; init; } = [];
+
+    /// <summary>What the game has unlocked (files/unlocks); null when the record is missing or not understood.</summary>
+    public SaveUnlocks? Unlocks { get; init; }
 }
 
 /// <summary>Parse issues with the same severity, scope and message, as one line (a save can repeat one thousands of times).</summary>

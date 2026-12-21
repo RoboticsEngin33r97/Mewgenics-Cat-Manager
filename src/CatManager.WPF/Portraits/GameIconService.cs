@@ -17,6 +17,9 @@ public sealed record IconRef(GameIconKind Kind, string Name, IconFrame Frame = I
 {
     /// <summary>What the picture depends on (the cache key): not the title or description.</summary>
     internal (GameIconKind, string, IconFrame, string?, CatLook?) Art => (Kind, Name, Frame, Tint, Look);
+
+    /// <summary>The icon to draw when the game has none for this one (e.g. an enemy move without its own icon); null for none.</summary>
+    public IconRef? Next { get; init; }
 }
 
 /// <summary>
@@ -35,7 +38,7 @@ public sealed partial class GameIconService(SettingsService settings, PortraitSe
         ArgumentNullException.ThrowIfNull(icon);
         if (_cache.TryGetValue(icon.Art, out var cached))
         {
-            return cached;
+            return cached ?? (icon.Next is { } next ? await GetAsync(next).ConfigureAwait(false) : null);
         }
 
         var library = await LibraryAsync().ConfigureAwait(false);
@@ -47,7 +50,7 @@ public sealed partial class GameIconService(SettingsService settings, PortraitSe
         var composer = icon.Kind is GameIconKind.Item or GameIconKind.Mutation or GameIconKind.Crown ? await portraits.ComposerAsync().ConfigureAwait(false) : null;
         var image = await Task.Run(() => Render(library, composer, icon)).ConfigureAwait(false);
         _cache[icon.Art] = image;
-        return image;
+        return image ?? (icon.Next is { } fallback ? await GetAsync(fallback).ConfigureAwait(false) : null);
     }
 
     private DrawingImage? Render(GameIconLibrary library, CatArtComposer? composer, IconRef icon)

@@ -34,6 +34,13 @@ public enum GameIconKind
 
     /// <summary>The crown a retired cat wears (swfs/catparts.swf <c>housecrown</c>), by 0-based frame; drawn by the cat art, not this library.</summary>
     Crown,
+
+    /// <summary>
+    /// Art of the game's adventure map (swfs/map.swf), by "kind:name": "area:MapNodeExit_Sewers" (the picture of an exit into
+    /// that area, without its banner), "title:thecore" (an area's title by its world_name_frame label) or "node:MapNode_Boss"
+    /// (a map symbol at its first frame).
+    /// </summary>
+    MapArt,
 }
 
 /// <summary>The frame the game draws around an icon in its menus (swfs/ui.swf AbilityChooser).</summary>
@@ -68,17 +75,21 @@ public sealed class GameIconLibrary
     public const string ObjectsFile = "swfs/interactive_objects.swf";
     public const string Tombstone = "Tombstone";
     public const string PortraitsFile = "swfs/portraits.swf";
+    public const string MapFile = "swfs/map.swf";
 
     private readonly SwfDocument? _icons;
     private readonly SwfDocument? _ui;
     private readonly SwfDocument? _objects;
     private readonly SwfDocument? _portraits;
+    private readonly SwfDocument? _map;
     private readonly Dictionary<string, int> _ability = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _passive = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _status = new(StringComparer.OrdinalIgnoreCase);
 
-    public GameIconLibrary(SwfDocument? abilityIcons, SwfDocument? ui, GonObject? keywordTooltips, SwfDocument? objects = null, SwfDocument? portraits = null)
+    public GameIconLibrary(SwfDocument? abilityIcons, SwfDocument? ui, GonObject? keywordTooltips, SwfDocument? objects = null, SwfDocument? portraits = null,
+        SwfDocument? map = null)
     {
+        _map = map;
         _portraits = portraits;
         _icons = abilityIcons;
         _ui = ui;
@@ -99,17 +110,22 @@ public sealed class GameIconLibrary
         ArgumentNullException.ThrowIfNull(gpak);
         SwfDocument? Swf(string name) => gpak.Contains(name) ? SwfDocument.Load(gpak.Read(name)) : null;
         var keywords = gpak.Contains("data/keyword_tooltips.gon") ? GonParser.Parse(gpak.ReadText("data/keyword_tooltips.gon")) : null;
-        return new GameIconLibrary(Swf("swfs/ability_icons.swf"), Swf("swfs/ui.swf"), keywords, Swf(ObjectsFile), Swf(PortraitsFile));
+        return new GameIconLibrary(Swf("swfs/ability_icons.swf"), Swf("swfs/ui.swf"), keywords, Swf(ObjectsFile), Swf(PortraitsFile), Swf(MapFile));
     }
 
     /// <summary>True when the named icon exists in the game's files.</summary>
     public bool Has(GameIconKind kind, string name) =>
-        kind is GameIconKind.Collar or GameIconKind.Symbol or GameIconKind.WorldObject or GameIconKind.Portrait ? Draw(kind, name) is not null : Frame(kind, name) is not null;
+        kind is GameIconKind.Collar or GameIconKind.Symbol or GameIconKind.WorldObject or GameIconKind.Portrait or GameIconKind.MapArt ? Draw(kind, name) is not null : Frame(kind, name) is not null;
 
     /// <summary>The icon drawn from the game's art; null when the game has no icon by that name.</summary>
     public ArtNode? Draw(GameIconKind kind, string name)
     {
         ArgumentNullException.ThrowIfNull(name);
+        if (kind == GameIconKind.MapArt)
+        {
+            return MapArt(name);
+        }
+
         if (kind == GameIconKind.Portrait)
         {
             return _portraits is not null && _portraits.Symbols.TryGetValue(name, out var pid) ? CatArtComposer.DrawSymbol(_portraits, pid, 0) : null;
@@ -140,6 +156,51 @@ public sealed class GameIconLibrary
 
         var (doc, clip) = kind == GameIconKind.Status ? (_ui, StatusClip) : (_icons, kind == GameIconKind.Ability ? AbilityClip : PassiveClip);
         return doc is not null && doc.Symbols.TryGetValue(clip, out var id) ? CatArtComposer.DrawSymbol(doc, id, frame) : null;
+    }
+
+    /// <summary>The clip of the areas' title art in swfs/map.swf, one frame per world_name_frame label (alley … theinfinite).</summary>
+    public const string WorldNamePrefix = "map_fla.WorldName";
+
+    /// <summary>
+    /// <see cref="GameIconKind.MapArt"/>: "area:&lt;symbol&gt;" is the first sprite of an exit symbol (its picture; the banner,
+    /// the area name and the arrow to the next area are left out), "title:&lt;label&gt;" the title sprite of the WorldName clip
+    /// at that label (without the grey card behind it), "node:&lt;symbol&gt;" any map symbol at its first frame.
+    /// </summary>
+    private ArtNode? MapArt(string name)
+    {
+        if (_map is null || name.IndexOf(':', StringComparison.Ordinal) is var colon && colon < 0)
+        {
+            return null;
+        }
+
+        var (kind, what) = (name[..colon], name[(colon + 1)..]);
+        switch (kind)
+        {
+            case "node":
+                return _map.Symbols.TryGetValue(what, out var node) ? CatArtComposer.DrawSymbol(_map, node, 0) : null;
+            case "area":
+                if (!_map.Symbols.TryGetValue(what, out var exit))
+                {
+                    return null;
+                }
+
+                var picture = _map.DisplayList(exit, 0).Where(p => p.CharacterId is int c && _map.KindOf(c) == SwfCharacterKind.Sprite)
+                    .OrderBy(p => p.Depth).FirstOrDefault();
+                return picture is { CharacterId: int pic } ? CatArtComposer.DrawSymbol(_map, pic, 0) : null;
+            case "title":
+                var clip = _map.Symbols.Where(s => s.Key.StartsWith(WorldNamePrefix, StringComparison.Ordinal)).Select(s => (int?)s.Value).FirstOrDefault();
+                if (clip is not int id || _map.FrameLabels(id).FirstOrDefault(l => string.Equals(l.Label, what, StringComparison.OrdinalIgnoreCase)) is not { Label: not null } at)
+                {
+                    return null;
+                }
+
+                // The title is the clip's top sprite; the shape under it is a grey card.
+                var title = _map.DisplayList(id, at.Frame).Where(p => p.CharacterId is int c && _map.KindOf(c) == SwfCharacterKind.Sprite)
+                    .OrderByDescending(p => p.Depth).FirstOrDefault();
+                return title is { CharacterId: int t } && CatArtComposer.DrawSymbol(_map, t, 0) is { } art ? new ArtGroup(title.Matrix, [art]) : null;
+            default:
+                return null;
+        }
     }
 
     public const string ChooserClip = "AbilityChooser";

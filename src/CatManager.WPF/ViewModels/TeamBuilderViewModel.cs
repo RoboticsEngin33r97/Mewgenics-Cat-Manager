@@ -52,6 +52,8 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
     {
         _colony = colony;
         _settings = settings;
+        PathGuide = new PathGuideViewModel(settings);
+        SelectedTab = settings.Current.TeamBuilderTab is "PathGuide" or "HouseBoss" ? settings.Current.TeamBuilderTab : "Adventure";
         Size = Math.Clamp(settings.Current.TeamSize, 1, TeamPlanner.MaxTeamSize);
         LeaveBreeders = settings.Current.TeamLeaveBreeders;
         TeamWeighAbilities = settings.Current.TeamWeighAbilities;
@@ -71,6 +73,25 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
     }
 
     public event EventHandler<CatId>? DetailsRequested;
+
+    /// <summary>The Path Guide tab: a route on the game's map and the team for it.</summary>
+    public PathGuideViewModel PathGuide { get; }
+
+    /// <summary>The open tab: Adventure, PathGuide or HouseBoss (remembered).</summary>
+    [ObservableProperty] public partial string SelectedTab { get; set; }
+
+    partial void OnSelectedTabChanged(string value) => _settings.Update(s => s with { TeamBuilderTab = value });
+
+    /// <summary>The House Boss tab warns (a boss is announced in the save).</summary>
+    public bool BossWarning => Urgency != "None";
+
+    /// <summary>The House Boss tab header: "House Boss" with the days left while a boss is coming.</summary>
+    public string BossTabText => Urgency switch
+    {
+        "Due" => "House Boss · HERE",
+        "Soon" or "Coming" => Schedule.DaysLeft is { } d ? Inv($"House Boss · {d} day{(d == 1 ? "" : "s")}") : "House Boss · coming",
+        _ => "House Boss",
+    };
 
     public IReadOnlyList<int> Sizes { get; } = [1, 2, 3, 4];
     public ObservableCollection<TeamClassChoice> Classes { get; } = [];
@@ -181,10 +202,16 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         _ => "HOUSE BOSS  ·  ALL QUIET",
     };
 
-    partial void OnScheduleChanged(HouseBossSchedule value) => OnPropertyChanged(nameof(UrgencyHeader));
+    partial void OnScheduleChanged(HouseBossSchedule value)
+    {
+        OnPropertyChanged(nameof(UrgencyHeader));
+        OnPropertyChanged(nameof(BossTabText));
+    }
 
     partial void OnUrgencyChanged(string value)
     {
+        OnPropertyChanged(nameof(BossWarning));
+        OnPropertyChanged(nameof(BossTabText));
         OnPropertyChanged(nameof(UrgencyColor));
         OnPropertyChanged(nameof(UrgencyTint));
         OnPropertyChanged(nameof(UrgencyHeader));
@@ -257,6 +284,19 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
             case HouseDefenderRow d:
                 DetailsRequested?.Invoke(this, d.Id);
                 break;
+            case RouteCatRow r:
+                DetailsRequested?.Invoke(this, r.Id);
+                break;
+        }
+    }
+
+    /// <summary>Opens a tab (the House Boss alert's button).</summary>
+    [RelayCommand]
+    private void OpenTab(string? tab)
+    {
+        if (tab is "Adventure" or "PathGuide" or "HouseBoss")
+        {
+            SelectedTab = tab;
         }
     }
 
@@ -292,6 +332,7 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
 
             _breeders = KeepOrGiveAdvisor.Advise(colony, _colony.Kinship, _colony.IsFavorite).Cats
                 .Where(a => a.Verdict == KeepVerdict.Keep).Select(a => a.Cat.Id).ToHashSet();
+            PathGuide.Update(colony, TeamOptionsNow, compute: false);
             Schedule = HouseBossSchedule.Read(colony.Snapshot);
             RebuildBossChoices();
             var key = Schedule.Boss is { } coming ? colony.Snapshot.File.Path + "|" + coming.Id + "|" + Schedule.DaysLeft : null;
@@ -305,6 +346,7 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         {
             _breeders = new HashSet<CatId>();
             Schedule = HouseBossSchedule.None;
+            PathGuide.Update(null, TeamOptionsNow, compute: false);
             RebuildBossChoices();
         }
 
@@ -352,9 +394,10 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
             return;
         }
 
-        var chosen = Classes.Where(c => c.IsChecked).Select(c => c.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var result = TeamPlanner.Suggest(colony, new TeamOptions(chosen, Size, 2, LeaveBreeders ? _breeders : null, _breeders,
-            TeamAbilityWeights.Default with { WeighAbilities = TeamWeighAbilities }));
+        var options = TeamOptionsNow();
+        var chosen = options.Classes;
+        var result = TeamPlanner.Suggest(colony, options);
+        PathGuide.Refresh();
         var can = result.Candidates.Count + result.LeftHome;
         var summary = Inv($"{can} cat{(can == 1 ? "" : "s")} can take a class now (collarless, in the house, not retired, not a kitten)");
         summary += result.LeftHome > 0 ? Inv($", {result.LeftHome} left home as breeders") : "";
@@ -463,6 +506,10 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         BossSummary = summary;
         return r;
     }
+
+    /// <summary>The team settings as they are now (shared by the adventure team and the Path Guide).</summary>
+    private TeamOptions TeamOptionsNow() => new(Classes.Where(c => c.IsChecked).Select(c => c.Id).ToHashSet(StringComparer.OrdinalIgnoreCase), Size, 2,
+        LeaveBreeders ? _breeders : null, _breeders, TeamAbilityWeights.Default with { WeighAbilities = TeamWeighAbilities });
 
     private HouseDefenceWeights HouseWeights => HouseDefenceWeights.Default with { WeighAbilities = WeighAbilities };
 

@@ -83,6 +83,12 @@ public sealed record AppSettings
 
     /// <summary>Team Builder: the house boss last chosen for a boss-specific team (an id in data/house_boss_info.gon), or null.</summary>
     public string? HouseBoss { get; init; }
+
+    /// <summary>Team Builder, Path Guide: the route last chosen (chapter ids in order), or null for the suggested one.</summary>
+    public IReadOnlyList<string>? PathGuideRoute { get; init; }
+
+    /// <summary>Team Builder: the tab last open (Adventure, PathGuide, HouseBoss).</summary>
+    public string? TeamBuilderTab { get; init; }
 }
 
 /// <summary>Loads and saves <see cref="AppSettings"/>. A broken file is kept aside and defaults are used.</summary>

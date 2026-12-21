@@ -69,6 +69,7 @@ Selected `properties` (all are exported as-is):
 | `house_boss_countdown` | int | Days until it arrives. TESTED: 0 while none is announced, 7 (the fight's `lead_time`) on the day it is announced. It drops by one a day: 3 on day 38, 1 on day 40, and back to 0 after the fight on day 41 (TESTED) |
 | `house_boss_times_fought` | int | 0 before any fight; still 0 after winning the first fight (TESTED); meaning UNKNOWN |
 | `house_boss_difficulty` | int | -1 before any fight; meaning UNKNOWN |
+| `departed_first_real_adventure`, `mapflag_<Area>Unlocked` (e.g. `mapflag_SewersUnlocked`, `mapflag_DesertUnlocked`, `mapflag_MeatWorldUnlockedFull`) | int | Which map areas are unlocked: the flags the game lists in `data/chapter_id_enum.gon` (`pause_menu_completion_hints.map_areas`). A row is missing until the area is unlocked. TESTED on a day-41 save against the game's map: Alley, Sewers, Junkyard, Caves, Boneyard, Desert, Crater, Bunker and Moon set, the rest missing. Read by Path Guide (BREEDING_FORMULAS.md §26) |
 
 ## 3. Cat record (`cats.data`)
 
@@ -240,6 +241,27 @@ per character, in the order beanies, butch, tink, frank, jack, tracy, organ grin
 
 Strings are `u64 length + ASCII`. Reading stops at the first block that does not fit (an id outside `[a-z0-9_]` or
 longer than 64 characters). Cats sent = Σ favor of the reached steps + progress.
+
+## 7b. `files/unlocks` — TESTED
+
+What the game has unlocked. Worked out from our saves (day 27 and day 41 of one campaign) and checked against
+`data/adventure_progression_unlocks.gon` and the `sfunlockcounter_*` properties.
+
+```
+u32 version             3 in our saves
+lists to the end of the record (7 in our saves), each:
+  u64 count
+  count × String id     (u64 length + ASCII)
+```
+
+| List | Holds |
+|---|---|
+| 0 | Classes (collar ids: Colorless, Fighter, Medic, …). TESTED |
+| 4 | Bosses and minibosses unlocked by an `unlock_boss` (queenhippo, gambit, ratking, infestedduo on day 41; the same ids whose `sfunlockcounter_boss_unlock_<id>` reached the block's `repeat`). TESTED. Used by Path Guide |
+| 1, 2, 3, 5, 6 | Abilities, passives, items, events and level groups, judging by the ids (e.g. Suplex, ThrillOfTheHunt, eatin_rats, bigsharklevels). Kept, not interpreted |
+
+The properties `sfunlockcounter_<unlock id>` count how often an unlock's condition has been met (e.g.
+`sfunlockcounter_boss_unlock_queenhippo = 3`: the Alley completed three times). TESTED.
 
 ## 8. Consistency checks run on every read
 

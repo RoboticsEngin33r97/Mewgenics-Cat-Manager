@@ -195,3 +195,49 @@ public static class NpcProgressReader
     private static bool IsId(string s) =>
         s.Length is > 0 and <= 64 && s.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_');
 }
+
+/// <summary>
+/// <c>files/unlocks</c>: u32 version (3 on save 1.1), then lists to the end of the record, each u64 count and count ×
+/// string (u64 length + ASCII). Save 1.1 has seven. Worked out for this project; see <see cref="SaveUnlocks"/>.
+/// </summary>
+public static class UnlocksReader
+{
+    public const uint SupportedVersion = 3;
+    private const int MaxLists = 64;
+    private const int MaxItems = 4096;
+
+    public static SaveUnlocks Read(byte[] data)
+    {
+        var r = new SaveByteReader(data);
+        var version = r.ReadUInt32("unlocks.version");
+        if (version != SupportedVersion)
+        {
+            throw new SaveFormatException("unlocks.version", 0, $"unsupported version {version}");
+        }
+
+        var lists = new List<IReadOnlyList<string>>();
+        while (!r.AtEnd)
+        {
+            if (lists.Count >= MaxLists)
+            {
+                throw new SaveFormatException("unlocks", r.Position, "too many lists");
+            }
+
+            var count = r.ReadUInt64("unlocks.count");
+            if (count > MaxItems)
+            {
+                throw new SaveFormatException("unlocks.count", r.Position - 8, $"implausible count {count}");
+            }
+
+            var items = new List<string>((int)count);
+            for (var i = 0UL; i < count; i++)
+            {
+                items.Add(r.ReadString("unlocks.id"));
+            }
+
+            lists.Add(items);
+        }
+
+        return new SaveUnlocks(version, lists);
+    }
+}

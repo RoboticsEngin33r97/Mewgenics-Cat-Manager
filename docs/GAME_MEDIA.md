@@ -171,3 +171,15 @@ With **Class colours** on, a cat is drawn with the palette row its class names i
 instead of its own fur palette (`PaletteIndex`); both index the rows of `textures/palette.png`. For a class that lists
 several palettes (the Jester) the app picks one by the cat's id, so the cat keeps its colour (ESTIMATED). The app icon
 is not game art: it is drawn by `tools/IconGen`.
+
+## Path Guide map
+
+The Path Guide map uses the game's own map art from `swfs/map.swf`, drawn from the user's installation and kept only in
+memory: each area's picture is the first sprite in its exit node `MapNodeExit_<Area>` (the symbol a chapter's exit names
+in `override_art`); the area titles are the frames of `map_fla.WorldName_370`, labelled by chapter (`alley` … `theinfinite`),
+of which only the title sprite is drawn; the start area, the lock and the boss marker are `MapNode_Home`,
+`MapNode_Locked` and `MapNode_Boss`. The layout of the areas (columns by chapter, one row per branch) and the paper
+background are the app's own; the game's `WorldMap` symbol is a placeholder layout and is not used. The fights show the
+enemies' portraits from `swfs/portraits.swf` (`<Enemy>Portrait`), as the House Boss cards do. In a fight's detail card the
+enemy's abilities, passives and statuses carry the game's ability, passive and status icons where the game data names one
+(BREEDING_FORMULAS.md §26, Icons); the others get a plain text symbol, not game art.

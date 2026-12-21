@@ -137,6 +137,12 @@ public sealed partial class SaveFileReader : ISaveReader
             npcs = Try(issues, "npc_progress", null, () => NpcProgressReader.Read(npc)) ?? [];
         }
 
+        SaveUnlocks? unlocks = null;
+        if (files.TryGetValue("unlocks", out var unl))
+        {
+            unlocks = Try(issues, "unlocks", null, () => UnlocksReader.Read(unl));
+        }
+
         AdventureParty? adventure = null;
         if (files.TryGetValue("adventure_state", out var adv))
         {
@@ -226,6 +232,7 @@ public sealed partial class SaveFileReader : ISaveReader
             Properties = properties,
             Issues = issues,
             NpcProgress = npcs,
+            Unlocks = unlocks,
         };
     }
 

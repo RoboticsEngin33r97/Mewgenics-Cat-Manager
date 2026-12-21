@@ -148,6 +148,18 @@ public interface IGameCatalog
 
     /// <summary>The house NPCs' tips (text keys NPC_&lt;npc&gt;_&lt;npc&gt;_TIPS_&lt;topic&gt;_&lt;n&gt;), each a short dialogue.</summary>
     IReadOnlyList<NpcTip> Tips => [];
+
+    /// <summary>The adventure chapters (data/maps), in the game's chapter order; empty without game data.</summary>
+    IReadOnlyList<ChapterInfo> Chapters => [];
+
+    /// <summary>An enemy character (data/characters), or null.</summary>
+    EnemyInfo? Enemy(string id) => null;
+
+    /// <summary>Every ability in the game data.</summary>
+    IEnumerable<AbilityInfo> AllAbilities => [];
+
+    /// <summary>A keyword of the game's tooltips (data/keyword_tooltips.gon): passives and statuses such as Brace, Trample, Burn; null when unknown.</summary>
+    KeywordInfo? Keyword(string id) => null;
 }
 
 /// <summary>Catalog used when no game installation is available.</summary>
@@ -224,4 +236,23 @@ public sealed record NpcTip(string Npc, string Topic, IReadOnlyList<string> Line
 public sealed record ClassInfo(string Id, string Name, IReadOnlyDictionary<StatKind, int> StatModifiers, IReadOnlyList<StatKind> LevelUpStats, bool Advanced, string? IdleAnimation = null, IReadOnlyList<int>? Palettes = null, IReadOnlyList<string>? Colors = null)
 {
     public override string ToString() => Name;
+}
+
+/// <summary>
+/// A keyword of the game's tooltips (data/keyword_tooltips.gon): the name and text the game shows for a passive or status,
+/// e.g. Brace "Takes {stacks} less damage from all sources". Read as the game data states it (aliases followed).
+/// </summary>
+/// <param name="WithStacks">The text for a value (<c>tooltip_stacks</c>), with {stacks} where the value goes; null when none.</param>
+/// <param name="Stackless">The text without a value (<c>tooltip_stackless</c>, else <c>tooltip</c>); null when none.</param>
+public sealed record KeywordInfo(string Id, string Name, string? WithStacks, string? Stackless)
+{
+    /// <summary>The text for a value (or without one when <paramref name="stacks"/> is null or there is no such text).</summary>
+    public string? Describe(string? stacks) =>
+        stacks is { Length: > 0 } && WithStacks is { } w ? Fill(w, stacks)
+        : Stackless ?? WithStacks?.Replace("{stacks}", stacks ?? "", StringComparison.Ordinal);
+
+    /// <summary>Puts the value in: the {stacks} placeholder, or the X the game's text table shows in its place.</summary>
+    private static string Fill(string text, string stacks) =>
+        text.Contains("{stacks}", StringComparison.Ordinal) ? text.Replace("{stacks}", stacks, StringComparison.Ordinal)
+        : System.Text.RegularExpressions.Regex.Replace(text, @"\bX\b", stacks);
 }

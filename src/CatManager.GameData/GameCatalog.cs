@@ -26,6 +26,18 @@ public sealed partial class GameCatalog : IGameCatalog
     private readonly Dictionary<string, IReadOnlyList<string>> _disorderPools = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ClassInfo> _classes = new(StringComparer.Ordinal);
     private readonly List<string> _issues = [];
+    private IReadOnlyList<ChapterInfo> _chapters = [];
+    private IReadOnlyDictionary<string, EnemyInfo> _enemies = new Dictionary<string, EnemyInfo>();
+
+    public IReadOnlyList<ChapterInfo> Chapters => _chapters;
+
+    public EnemyInfo? Enemy(string id) => _enemies.GetValueOrDefault(id);
+
+    private readonly Dictionary<string, KeywordInfo> _keywords = new(StringComparer.OrdinalIgnoreCase);
+
+    public KeywordInfo? Keyword(string id) => _keywords.GetValueOrDefault(id);
+
+    public IEnumerable<AbilityInfo> AllAbilities => _abilities.Values;
 
     private GameCatalog(GameTextTable text) => _text = text;
 
@@ -49,12 +61,13 @@ public sealed partial class GameCatalog : IGameCatalog
                      && (n.StartsWith("data/abilities/", StringComparison.Ordinal) || n.StartsWith("data/passives/", StringComparison.Ordinal)
                          || n.StartsWith("data/items/", StringComparison.Ordinal) || n.StartsWith("data/mutations/", StringComparison.Ordinal)
                          || n.StartsWith("data/classes/", StringComparison.Ordinal)
+                         || n == "data/keyword_tooltips.gon"
                          || n is "data/furniture_effects.gon" or "data/passive_pools.gon" or "data/catquotes.gon" or "data/npc_favor_unlocks.gon"))
                      .Order(StringComparer.Ordinal))
         {
             try
             {
-                gons.Add((name, GonParser.Parse(gpak.ReadText(name))));
+                gons.Add((name, GonParser.Parse(gpak.ReadText(name), lenient: name == "data/keyword_tooltips.gon")));
             }
             catch (FormatException ex)
             {
@@ -63,6 +76,9 @@ public sealed partial class GameCatalog : IGameCatalog
         }
 
         catalog.Build(gons);
+        var adventure = AdventureData.Load(gpak, catalog._text, catalog._issues);
+        catalog._chapters = adventure.Chapters;
+        catalog._enemies = adventure.Enemies;
         if (gpak.Contains("textures/palette.png"))
         {
             catalog.ApplyPalette(CatArt.PalettePng.ReadRows(gpak.Read("textures/palette.png")));
@@ -77,6 +93,36 @@ public sealed partial class GameCatalog : IGameCatalog
         var c = new GameCatalog(text);
         c.Build(gons);
         return c;
+    }
+
+    /// <summary>data/keyword_tooltips.gon: name, tooltip_stacks, tooltip_stackless / tooltip (None = no text), alias.</summary>
+    private void ReadKeywords(GonObject root)
+    {
+        var aliases = new List<(string Id, string Target)>();
+        foreach (var (id, value) in root.Entries)
+        {
+            if (value is not GonObject o)
+            {
+                continue;
+            }
+
+            if (o.Str("alias") is { Length: > 0 } alias)
+            {
+                aliases.Add((id, alias));
+                continue;
+            }
+
+            string? Text(string key) => o.Str(key) is { Length: > 0 } k && k != "None" ? _text.Get(k) : null;
+            _keywords[id] = new KeywordInfo(id, Text("name") ?? id, Text("tooltip_stacks"), Text("tooltip_stackless") ?? Text("tooltip"));
+        }
+
+        foreach (var (id, target) in aliases)
+        {
+            if (_keywords.TryGetValue(target, out var k))
+            {
+                _keywords.TryAdd(id, k with { Id = id });
+            }
+        }
     }
 
     private void Build(IEnumerable<(string Name, GonObject Root)> gons)
@@ -107,6 +153,10 @@ public sealed partial class GameCatalog : IGameCatalog
             else if (name.StartsWith("data/classes/", StringComparison.Ordinal))
             {
                 BuildClasses(root, advanced: name.Contains("advanced", StringComparison.Ordinal));
+            }
+            else if (name == "data/keyword_tooltips.gon")
+            {
+                ReadKeywords(root);
             }
             else if (name == "data/catquotes.gon")
             {
