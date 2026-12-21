@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+### 0.12.0: Path Guide, House Boss tab, boss details (2026-12-21)
+
 #### Team Builder in tabs, and Path Guide (2026-12-21)
 
 - Team Builder now has three tabs: Adventure team, Path Guide and House Boss. The tab you used last opens again.
