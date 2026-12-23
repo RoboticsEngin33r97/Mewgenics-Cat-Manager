@@ -66,9 +66,43 @@
             </Border>
             <Border Style="{StaticResource Card}">
                 <StackPanel>
+                    <TextBlock Text="Phone sync" Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                               Text="Lets the Cat Manager app on your own phone read the open save while both are on the same home network, and sends notes, tags and favourites both ways. The phone also gets the game files it needs to draw and voice your cats (about 100 MB) and keeps them in one encrypted file only that app can read. The connection is encrypted, only phones you pair are let in, and the save is never changed. Windows may ask to let the app through its firewall: allow private networks." />
+                    <CheckBox Content="Let paired phones connect" IsChecked="{Binding PhoneSync}" Margin="0,8,0,0" />
+                    <TextBlock Text="{Binding PhoneStatus}" Style="{StaticResource FilterLabel}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0" IsEnabled="{Binding PhoneSync}">
+                        <Button Content="Pair a phone…" Command="{Binding ShowPairingCodeCommand}" Margin="0,0,8,0" />
+                        <Button Content="Hide code" Command="{Binding HidePairingCodeCommand}" Visibility="{Binding PairingCode, Converter={StaticResource NullToVis}}" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding PairingCode, Converter={StaticResource NullToVis}}" Margin="0,10,0,0">
+                        <!-- Black on white in both themes, with the quiet border scanners need. -->
+                        <Border Background="White" Padding="16" HorizontalAlignment="Left">
+                            <Path Data="{Binding PairingCode}" Fill="Black" Stretch="Uniform" Width="240" Height="240" SnapsToDevicePixels="True"
+                                  AutomationProperties.Name="QR code for pairing a phone" />
+                        </Border>
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="Scan with the phone. The code works once, for five minutes. Or copy the link:" />
+                        <TextBox Text="{Binding PairingLink, Mode=OneWay}" IsReadOnly="True" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Phones}" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,2">
+                                    <Button DockPanel.Dock="Right" Content="Remove" CommandParameter="{Binding}"
+                                            Command="{Binding DataContext.RemovePhoneCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            ToolTip="The phone can no longer sync. What it already has stays on it." />
+                                    <TextBlock VerticalAlignment="Center"><Run Text="{Binding Name, Mode=OneWay}" /> <Run Text="{Binding PairedUtc, Mode=OneWay, StringFormat='paired {0:yyyy-MM-dd}'}" /></TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
                     <TextBlock Text="Your data" Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
                     <TextBlock Style="{StaticResource Muted}"
-                               Text="Notes, tags, favourites, filter presets, settings and logs are stored locally in this folder. Nothing is sent anywhere." />
+                               Text="Notes, tags, favourites, filter presets, settings and logs are stored locally in this folder. Nothing is sent anywhere, except to phones you pair yourself under Phone sync." />
                     <TextBox Text="{Binding DataDirectory, Mode=OneWay}" IsReadOnly="True" Margin="0,6,0,0" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <Button Content="Open data folder" Command="{Binding OpenDataFolderCommand}" Margin="0,0,8,0" />

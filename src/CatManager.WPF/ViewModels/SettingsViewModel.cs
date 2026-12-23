@@ -1,4 +1,6 @@
+using System.Windows.Media;
 using CatManager.Infrastructure;
+using CatManager.Sync;
 using CatManager.WPF.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -10,12 +12,17 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly SettingsService _settings;
     private readonly DialogService _dialogs;
     private readonly GameCatalogService _catalogs;
+    private readonly PhoneSyncService _phones;
 
-    public SettingsViewModel(SettingsService settings, DialogService dialogs, GameCatalogService catalogs)
+    public SettingsViewModel(SettingsService settings, DialogService dialogs, GameCatalogService catalogs, PhoneSyncService phones)
     {
         _settings = settings;
         _dialogs = dialogs;
         _catalogs = catalogs;
+        _phones = phones;
+        PhoneSync = settings.Current.PhoneSync;
+        phones.Changed += (_, _) => RefreshPhones();
+        RefreshPhones();
         var s = settings.Current;
         IsDarkTheme = s.Theme == AppTheme.Dark;
         GamePackagePath = s.GamePackagePath ?? "";
@@ -26,6 +33,78 @@ public sealed partial class SettingsViewModel : ObservableObject
         Humor = s.Humor;
         ShowRadio = s.ShowRadio;
         CatSoundVolume = Math.Round(s.CatSoundVolume * 100);
+    }
+
+    [ObservableProperty] public partial bool PhoneSync { get; set; }
+    [ObservableProperty] public partial IReadOnlyList<PairedPhone> Phones { get; private set; } = [];
+    [ObservableProperty] public partial string PhoneStatus { get; private set; } = "";
+
+    /// <summary>The QR code to scan, drawn as one shape; null when no pairing is under way.</summary>
+    [ObservableProperty] public partial Geometry? PairingCode { get; private set; }
+
+    /// <summary>The same link as text, for a phone that cannot scan it.</summary>
+    [ObservableProperty] public partial string? PairingLink { get; private set; }
+
+    partial void OnPhoneSyncChanged(bool value)
+    {
+        if (value != _settings.Current.PhoneSync)
+        {
+            _phones.SetEnabled(value);
+        }
+    }
+
+    private void RefreshPhones()
+    {
+        if (Phones.Count < _phones.Phones.Count || !_phones.IsRunning)
+        {
+            HidePairingCode(); // the code was used
+        }
+
+        Phones = _phones.Phones;
+        PhoneStatus = _phones.Error ?? (!_phones.IsRunning ? "Off: nothing on the network can reach the app."
+            : Phones.Count == 0 ? "On. No phone is paired yet." : "On.");
+    }
+
+    [RelayCommand]
+    private void ShowPairingCode()
+    {
+        if (_phones.NewPairingLink() is not { } link)
+        {
+            return;
+        }
+
+        PairingLink = link.ToString();
+        using var qr = QRCoder.QRCodeGenerator.GenerateQrCode(PairingLink, QRCoder.QRCodeGenerator.ECCLevel.M);
+        var shape = new GeometryGroup { FillRule = FillRule.Nonzero };
+        for (var y = 0; y < qr.ModuleMatrix.Count; y++)
+        {
+            for (var x = 0; x < qr.ModuleMatrix[y].Count; x++)
+            {
+                if (qr.ModuleMatrix[y][x])
+                {
+                    shape.Children.Add(new RectangleGeometry(new System.Windows.Rect(x, y, 1, 1)));
+                }
+            }
+        }
+
+        shape.Freeze();
+        PairingCode = shape;
+    }
+
+    [RelayCommand]
+    private void HidePairingCode()
+    {
+        PairingCode = null;
+        PairingLink = null;
+    }
+
+    [RelayCommand]
+    private void RemovePhone(PairedPhone? phone)
+    {
+        if (phone is not null)
+        {
+            _phones.Remove(phone);
+        }
     }
 
     public IReadOnlyList<string> Languages { get; } = ["en", "de", "fr", "sp", "it", "pt-br", "ru", "ko", "ja", "zh-cn"];

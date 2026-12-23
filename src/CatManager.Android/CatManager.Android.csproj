@@ -1,0 +1,39 @@
+<!--
+  The phone app. Not part of MewgenicsCatManager.slnx: it needs the "maui-android" workload, a JDK and the Android SDK
+  (docs/PHONE_SYNC.md), which building the desktop app must not require.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <RootNamespace>CatManager.Phone</RootNamespace>
+    <ApplicationTitle>Cat Manager</ApplicationTitle>
+    <ApplicationId>org.mewgenicscatmanager.phone</ApplicationId>
+    <ApplicationDisplayVersion>0.9.0</ApplicationDisplayVersion>
+    <ApplicationVersion>10</ApplicationVersion>
+    <SupportedOSPlatformVersion>29.0</SupportedOSPlatformVersion>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- A debuggable app lets a computer on USB into its private folder. Only Release builds go on a phone with game data. -->
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" Color="#20242C" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="SkiaSharp.Views.Maui.Controls" Version="3.119.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CatManager.Skia\CatManager.Skia.csproj" />
+    <ProjectReference Include="..\CatManager.SaveParser\CatManager.SaveParser.csproj" />
+    <ProjectReference Include="..\CatManager.Sync\CatManager.Sync.csproj" />
+  </ItemGroup>
+
+</Project>

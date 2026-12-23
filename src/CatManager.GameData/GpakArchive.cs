@@ -11,10 +11,26 @@ public sealed class GpakArchive
 {
     private readonly Dictionary<string, (long Offset, uint Size)> _entries;
 
-    private GpakArchive(string path, Dictionary<string, (long, uint)> entries)
+    private readonly Func<string, byte[]>? _read;
+
+    private GpakArchive(string path, Dictionary<string, (long, uint)> entries, Func<string, byte[]>? read = null)
     {
         Path = path;
         _entries = entries;
+        _read = read;
+    }
+
+    /// <summary>
+    /// The same view over entries kept somewhere other than a resources.gpak (the phone's encrypted copy).
+    /// </summary>
+    /// <param name="source">What to call the source in messages.</param>
+    /// <param name="sizes">Every entry and its size.</param>
+    /// <param name="read">Reads an entry's bytes.</param>
+    public static GpakArchive Over(string source, IEnumerable<KeyValuePair<string, long>> sizes, Func<string, byte[]> read)
+    {
+        ArgumentNullException.ThrowIfNull(sizes);
+        ArgumentNullException.ThrowIfNull(read);
+        return new GpakArchive(source, sizes.ToDictionary(s => s.Key, s => (0L, checked((uint)s.Value)), StringComparer.Ordinal), read);
     }
 
     public string Path { get; }
@@ -60,6 +76,9 @@ public sealed class GpakArchive
     /// <summary>True when the archive has an entry with exactly this name.</summary>
     public bool Contains(string name) => _entries.ContainsKey(name);
 
+    /// <summary>The size of an entry in bytes.</summary>
+    public long Size(string name) => _entries.TryGetValue(name, out var e) ? e.Size : throw new KeyNotFoundException($"gpak has no entry '{name}'");
+
     /// <summary>Largest single entry read into memory; the biggest real entry is far smaller.</summary>
     public const uint MaxEntryBytes = 1u << 30;
 
@@ -72,6 +91,11 @@ public sealed class GpakArchive
         if (!_entries.TryGetValue(name, out var e))
         {
             throw new KeyNotFoundException($"gpak has no entry '{name}'");
+        }
+
+        if (_read is not null)
+        {
+            return _read(name);
         }
 
         if (e.Size > MaxEntryBytes)

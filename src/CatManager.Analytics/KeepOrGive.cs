@@ -114,6 +114,10 @@ public static class KeepOrGiveAdvisor
 
     private static readonly StatKind[] Stats = Enum.GetValues<StatKind>();
 
+    /// <summary>The cats worth keeping for breeding: those with the verdict Keep.</summary>
+    public static IReadOnlySet<CatId> Breeders(ColonyModel colony, KinshipCalculator? kinship, Func<CatId, bool>? isFavourite = null) =>
+        Advise(colony, kinship, isFavourite).Cats.Where(a => a.Verdict == KeepVerdict.Keep).Select(a => a.Cat.Id).ToHashSet();
+
     /// <summary>Keep, consider or give-away verdict for every living cat, with its breeding value, the reasons and the characters who would take it (BREEDING_FORMULAS.md §22, ESTIMATED weights).</summary>
     public static KeepOrGiveResult Advise(ColonyModel colony, KinshipCalculator? kinship, Func<CatId, bool>? isFavourite = null)
     {

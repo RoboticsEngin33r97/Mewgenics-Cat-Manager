@@ -167,6 +167,25 @@ public sealed class SaveWorkingCopy : IDisposable
         return ms.ToArray();
     }
 
+    /// <summary>
+    /// The save as the bytes of one database file: the write-ahead log is folded into this private copy first. For
+    /// handing the save to the phone app; the original is not touched.
+    /// </summary>
+    public async Task<byte[]> ToSingleFileAsync(CancellationToken ct = default)
+    {
+        if (HasWal)
+        {
+            var builder = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = DatabasePath, Mode = Microsoft.Data.Sqlite.SqliteOpenMode.ReadWrite, Pooling = false };
+            await using var c = new Microsoft.Data.Sqlite.SqliteConnection(builder.ToString());
+            await c.OpenAsync(ct).ConfigureAwait(false);
+            await using var cmd = c.CreateCommand();
+            cmd.CommandText = "PRAGMA journal_mode = DELETE";
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        return await File.ReadAllBytesAsync(DatabasePath, ct).ConfigureAwait(false);
+    }
+
     /// <summary>Deletes the private copy. Failures are ignored: the OS cleans the temp folder later.</summary>
     public void Dispose()
     {

@@ -66,6 +66,9 @@ public sealed record AppSettings
     /// <summary>Draw the items cats wear (head, face, neck, weapon) on them.</summary>
     public bool ShowItems { get; init; }
 
+    /// <summary>Share the open save with paired phones on the home network. Off until the user switches it on.</summary>
+    public bool PhoneSync { get; init; }
+
     /// <summary>Team Builder: ids of the classes the player can choose; null = the basic classes.</summary>
     public IReadOnlyList<string>? TeamClasses { get; init; }
 

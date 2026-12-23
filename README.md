@@ -5,7 +5,8 @@ and plan your colony: every cat that has ever lived in it, complete family trees
 kittens are likely to inherit.
 
 **It never changes your save.** The save is copied to a private temporary file and only read. Everything runs locally
-on your PC: no accounts, no cloud services, no telemetry and no network calls.
+on your PC: no accounts, no cloud services, no telemetry and no calls to
+the internet. Phone sync, off by default, talks only to phones you pair yourself on your home network.
 
 > **Made with AI, checked by a human.** This application was written with an AI coding assistant (Claude Code by
 > Anthropic). A human checked the results against real Mewgenics game data: a real campaign save (59 cats, 18 save

@@ -56,6 +56,7 @@ public partial class App
         services.AddSingleton<PhotoStudioViewModel>();
         services.AddSingleton<LifecycleViewModel>();
         services.AddSingleton<ColonyService>();
+        services.AddSingleton<PhoneSyncService>();
         services.AddSingleton<DialogService>();
         services.AddSingleton<SaveWatcher>();
         services.AddSingleton<DashboardViewModel>();
@@ -79,6 +80,7 @@ public partial class App
         MainWindow = window;
         window.Show();
         await vm.InitializeAsync();
+        _services.GetRequiredService<PhoneSyncService>().StartIfEnabled();
     }
 
     protected override void OnExit(ExitEventArgs e)

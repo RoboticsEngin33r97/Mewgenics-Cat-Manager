@@ -134,7 +134,7 @@ public class CatArtTests
         Assert.False(c.CanDrawBody);
         var pic = c.Face(Look(ear: 2))!;
         var ids = Shapes(pic.Root).Select(s => s.Shape.Id).ToList();
-        Assert.Equal([1, 11, 12], ids);
+        Assert.Equal([11, 1, 12], ids); // the ear lies behind the head, the mouth on it
         Assert.All(Shapes(pic.Root), s => Assert.True(s.Paletted));
         Assert.Equal(16, pic.Palette.Count);
     }
@@ -145,7 +145,7 @@ public class CatArtTests
         var c = MiniComposer();
         Assert.Equal([1, 12], Shapes(c.Face(Look(ear: 0))!.Root).Select(s => s.Shape.Id));
         Assert.Equal([1, 12], Shapes(c.Face(Look(ear: 3))!.Root).Select(s => s.Shape.Id));
-        Assert.Equal([1, 10], Shapes(c.Face(Look(mouth: -2))!.Root).Select(s => s.Shape.Id));
+        Assert.Equal([10, 1], Shapes(c.Face(Look(mouth: -2))!.Root).Select(s => s.Shape.Id));
     }
 
     [Fact]
@@ -154,6 +154,59 @@ public class CatArtTests
         var c = MiniComposer();
         Assert.Equal([1], Shapes(c.Face(Look(head: 2))!.Root).Select(s => s.Shape.Id));
         Assert.Null(c.Body(Look()));
+    }
+
+    /// <summary>Where the first drawing of a shape puts its own origin.</summary>
+    private static SwfMatrix? Place(ArtNode n, int shape, SwfMatrix at) => n switch
+    {
+        ArtShape s => s.Shape.Id == shape ? at : null,
+        ArtGroup g => g.Children.Select(c => Place(c, shape, SwfMatrix.Multiply(at, g.Matrix))).FirstOrDefault(m => m is not null),
+        ArtClip c => c.Children.Select(x => Place(x, shape, at)).FirstOrDefault(m => m is not null),
+        _ => null,
+    };
+
+    [Fact]
+    public void Face_expressions_are_read_from_the_games_data()
+    {
+        var faces = FaceExpression.Read(GonParser.Parse("""
+            faces {
+                default { eyebrow_up 15 eyebrow_rotation 0 mouth closed eyes open face_offset [10 0] }
+                shock { eyebrow_up 25 mouth open }
+                wink { eyes [closed open] eyebrow_up [15 25] face_offset [-10, 5] }
+                hardblink { eyebrow_up 0 eyes closed eyebrow_rotation 22.5 }
+            }
+            """));
+        Assert.Equal(FaceExpression.Default, faces["default"]);
+        Assert.Equal(FaceExpression.Default with { BrowUp = (25, 25), Face = CatFace.MouthOpen }, faces["shock"]);
+        Assert.Equal(new FaceExpression(-10, 5, (15, 25), (0, 0), CatFace.Normal), faces["wink"]);
+        Assert.Equal(new FaceExpression(10, 0, (0, 0), (22.5, 22.5), CatFace.EyesClosed), faces["hardblink"]);
+        Assert.Empty(FaceExpression.Read(GonParser.Parse("num_eyes 250")));
+    }
+
+    [Fact]
+    public void Eyebrows_sit_above_the_eyes_and_the_face_and_fur_turn_to_the_side()
+    {
+        var parts = SwfDocument.Load(new SwfBuilder()
+            .Shape(1, (128, 128, 128, 255), Triangle)
+            .Shape(2, (128, 128, 128, 255), Triangle)
+            .Shape(10, (0, 0, 0, 255), Triangle)
+            .Shape(11, (0, 0, 0, 255), Triangle)
+            .Shape(12, (0, 0, 0, 255), Triangle)
+            .Sprite(19, [(1, 2, null, 0, 0)])
+            .Sprite(20, [(1, 10, null, 0, 0)])
+            .Sprite(21, [(1, 11, null, 0, 0)])
+            .Sprite(22, [(1, 12, null, 0, 0)])
+            .Sprite(30, [(1, 1, null, 0, 0), (2, 19, "tex", 0, 0), (3, 20, "leye", -500, 40), (4, 22, "mouth", 0, 300)])
+            .Symbols((30, CatArtComposer.Placements), (20, "CatEye"), (21, "CatEyebrow"), (22, "CatMouth"))
+            .Build(false));
+        var root = new CatArtComposer(parts, null, []).Face(Look() with { LeftEyebrow = 1 })!.Root;
+        (double, double) At(int shape) => Place(root, shape, SwfMatrix.Identity) is { } m ? (m.Tx, m.Ty) : throw new InvalidOperationException();
+
+        Assert.Equal((0, 0), At(1)); // the head itself stays
+        Assert.Equal((200, 0), At(2)); // face_offset [10 0], 20 twips to the pixel
+        Assert.Equal((-300, 40), At(10));
+        Assert.Equal((-300, 40 - 300), At(11)); // eyebrow_up 15
+        Assert.Equal((200, 300), At(12));
     }
 
     [GameInstalledFact]

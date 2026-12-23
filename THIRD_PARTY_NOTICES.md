@@ -66,6 +66,9 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 | CommunityToolkit.Mvvm | MIT |
 | NAudio.Core, NAudio.WinMM (audio output and mixing) | MIT |
 | NVorbis (Ogg Vorbis decoding of the radio songs, in memory) | MIT |
+| SkiaSharp, SkiaSharp.Views.Maui (drawing in the phone app) | MIT |
+| Microsoft.Maui.Controls (the phone app) | MIT |
+| QRCoder (QR code for pairing a phone) | MIT |
 | xunit, Microsoft.NET.Test.Sdk, coverlet.collector | Apache-2.0 / MIT |
 
 ## Consulted but not used as code

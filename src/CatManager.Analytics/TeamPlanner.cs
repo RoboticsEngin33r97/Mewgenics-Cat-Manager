@@ -201,6 +201,30 @@ public static class TeamPlanner
         return new TeamResult(teams, cats, [.. classes.Select(c => c.Info)], leftHome, kittens);
     }
 
+    /// <summary>How many cats can go and what keeps others home, and what is missing for a full team.</summary>
+    public static string Summary(TeamResult result, TeamOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(options);
+        var can = result.Candidates.Count + result.LeftHome;
+        var size = options.Size;
+        var text = string.Create(CultureInfo.InvariantCulture, $"{can} cat{(can == 1 ? "" : "s")} can take a class now (collarless, in the house, not retired, not a kitten)");
+        text += result.LeftHome > 0 ? string.Create(CultureInfo.InvariantCulture, $", {result.LeftHome} left home as breeders") : "";
+        text += result.Kittens > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"; {result.Kittens} kitten{(result.Kittens == 1 ? " is" : "s are")} too young to go (at most {KittenMaxAgeDays} day old).")
+            : ".";
+        if (options.Classes.Count == 0)
+        {
+            text += " Tick the classes you have unlocked.";
+        }
+        else if (result.Teams.Count > 0 && result.Teams[0].Members.Count is var has && has < size)
+        {
+            text += string.Create(CultureInfo.InvariantCulture, $" A team of {size} needs {size} cats and {size} classes; this one has {has}.");
+        }
+
+        return text;
+    }
+
     /// <summary>
     /// A cat's ability bonus for a class: <see cref="TeamAbilityWeights.Active"/> for each active ability of that class
     /// (an upgraded "+" ability without its own class takes its base ability's), <see cref="TeamAbilityWeights.Passive"/>

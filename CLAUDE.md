@@ -784,6 +784,20 @@ All calculations must run locally.
 
 User notes, tags, preferences and favorites should be stored in a separate local application database.
 
+### Exception: the user's own phone (approved 2026-12-23)
+
+An Android companion app may sync with the desktop app over the home network. The computer is the source of truth for the save; the phone keeps a copy so that it works away from home.
+
+- Off by default. The user switches it on and pairs each phone with a one-time QR code.
+- Home network only, encrypted, paired phones only. No cloud, no relay, no account.
+- The phone may read the save. It may change only notes, tags and favorites, and those are merged so that no text is lost.
+- The phone may keep the game data it needs (art, animations, sounds, texts), copied from the user's own installation, under these conditions:
+  - Kept only in an encrypted file in the app's private storage, which only the app can read. The key stays in the Android Keystore.
+  - Never visible in a file manager, the gallery or another app, and left out of backups and device transfers.
+  - No function may export, share or save game data out of the app.
+  - The user can delete it in the app.
+- The APK contains no game data.
+
 ---
 
 ## 16. Development Workflow

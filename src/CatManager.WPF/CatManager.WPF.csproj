@@ -7,7 +7,7 @@
     <AssemblyName>MewgenicsCatManager</AssemblyName>
     <RootNamespace>CatManager.WPF</RootNamespace>
     <Product>Mewgenics Cat Manager</Product>
-    <Version>0.12.0</Version>
+    <Version>0.13.0</Version>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <!-- WPF0001: Fluent ThemeMode is marked experimental; it is the supported way to get native dark/light styling. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
@@ -19,6 +19,7 @@
     <ProjectReference Include="..\CatManager.GameData\CatManager.GameData.csproj" />
     <ProjectReference Include="..\CatManager.Breeding\CatManager.Breeding.csproj" />
     <ProjectReference Include="..\CatManager.Analytics\CatManager.Analytics.csproj" />
+    <ProjectReference Include="..\CatManager.Sync\CatManager.Sync.csproj" />
     <ProjectReference Include="..\CatManager.Infrastructure\CatManager.Infrastructure.csproj" />
   </ItemGroup>
 
@@ -32,6 +33,7 @@
     <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
     <PackageReference Include="NAudio.Core" Version="2.2.1" />
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+    <PackageReference Include="QRCoder" Version="1.10.0" />
   </ItemGroup>
 
 </Project>

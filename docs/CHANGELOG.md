@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### 0.13.0: Phone sync, cats that look like the game's (2026-12-23)
+
+#### Phone sync (2026-12-23)
+
+- New in Settings: Phone sync. Off by default. It lets the Android app read the open save over the home network, and merges notes, tags and favourites both ways. Pair a phone with a QR code that works once, for five minutes; remove it again in the same place. The Android app is built from source (docs/PHONE_SYNC.md); it is not part of this release.
+- The app starts again when phone sync was left on. It crashed at every start after sync had been switched on.
+- Phone app 0.9.0: House Boss, with the days left on the button.
+- Phone app 0.8.0: Team Builder for the next adventure.
+- Phone app 0.7.0: Colony Statistics with charts and filters.
+- Colony Statistics: "Births per day" also shows the days without births.
+- Phone app 0.6.0: Pair Ranking, class colours, and the game's frames around abilities, passives, mutations and items. The desktop app must be this version too, since it hands out the art of the frames.
+- Phone app 0.5.0: Breeding Planner: choose two cats and a room and see what a kitten can inherit.
+- Phone app 0.4.0: family tree, for one cat or the whole colony, with drag, zoom and tap.
+- Phone app 0.3.0: favourites, tags and notes can be edited on the phone, also away from home. The app syncs by itself after an edit and when it is opened again.
+- Phone app 0.2.0: a list of every cat with its face, with search, filter and sorting, and a page per cat with stats, abilities, passives, disorders, mutations, items, injuries and family.
+- Phone app 0.1.1: leafing through the cats no longer crashes (a cat was thrown away while the phone's drawing thread was still drawing it).
+- When the same note was changed on the phone and on the computer, both texts are kept.
+- Cat Details shows a note, tag or favourite changed elsewhere at once, and keeps what is being typed.
+- How it works and what protects it: docs/PHONE_SYNC.md.
+
+#### Cats look like they do in the game (2026-12-22)
+
+- Eyebrows sit above the eyes instead of on top of them; bushy eyebrows used to hide the eyes.
+- Eyes, eyebrows, mouth and the head's fur pattern are turned slightly to the side, as in the game, and the ears are drawn behind the head.
+- Animated faces (angry, scared, wincing and so on) take their eyebrows, direction and closed eyes from the game's own list of faces (data/catgen.gon). Turned ears and smiling mouths are not drawn yet.
+
 ### 0.12.0: Path Guide, House Boss tab, boss details (2026-12-21)
 
 #### Team Builder in tabs, and Path Guide (2026-12-21)

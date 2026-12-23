@@ -169,8 +169,15 @@ public static class ColonyStatistics
         });
         var deathsByClass = Group(dead, c => colony.Catalog.ClassName(c.Record.Collar) ?? c.Record.Collar).OrderByDescending(p => p.Value).ToList();
         var lifespans = dead.Where(c => c.Record.DeathdayHouse is not null).Select(c => (double)(c.Record.DeathdayHouse!.Value - c.Record.Birthday)).ToList();
-        var births = cats.Where(c => c.Record.Birthday >= 0).GroupBy(c => c.Record.Birthday).OrderBy(g => g.Key)
-            .Select(g => new DataPoint($"Day {g.Key}", g.Count())).ToList();
+        var born = cats.Where(c => c.Record.Birthday >= 0).GroupBy(c => c.Record.Birthday).ToDictionary(g => g.Key, g => g.Count());
+
+        // Days without births count too, or the days would not be evenly spaced in the chart.
+        var births = new List<DataPoint>();
+        for (var d = born.Count == 0 ? 0 : born.Keys.Min(); born.Count > 0 && d <= born.Keys.Max(); d++)
+        {
+            births.Add(new DataPoint($"Day {d}", born.GetValueOrDefault(d)));
+        }
+
         var prolific = cats.Where(c => c.Children.Count > 0).OrderByDescending(c => c.Children.Count).ThenBy(c => c.Name, StringComparer.Ordinal).Take(10)
             .Select(c => new DataPoint(c.Name, c.Children.Count, $"#{c.Id}")).ToList();
         var bloodlines = colony.Cats.Values.Where(c => colony.Graph.IsFounder(c.Id))

@@ -44,6 +44,17 @@ src/
     SqliteUserMetadataStore  userdata.db: notes, tags, favourites per (save key, cat id)
     SettingsStore/AppSettings settings.json: theme, last save, gpak path, text language, hidden columns, filter presets
     FileLoggerProvider       logs\catmanager-yyyyMMdd.log, 14 days
+  CatManager.Sync            Sharing with the user's phone; used by both the desktop app and the phone app (PHONE_SYNC.md)
+    SyncServer/SyncIdentity  TLS server on the home network, certificate, one-time pairing, paired phones
+    SyncClient/PhoneLibrary  The phone's side: pairing, sync, offline copy of saves, notes and game files
+    SecurePack               One encrypted file with named entries (AES-256-GCM)
+    PhoneGameData            Which game files a phone gets
+    NotesMerge               Three-way merge of notes, tags and favourites
+  CatManager.Skia            Draws and animates cats with SkiaSharp for the phone app (SkiaArt, CatStage, CatDrawings), its family
+                             tree (FamilyTreeScene, PanZoom), and what its pages say
+                             (CatList, CatSheet, PairPlanner, ColonySheet with ChartDrawing, TeamSheet, BossSheet). Rankings and class colours are shared with the
+                             desktop (RankingGoals in Analytics, ClassColours in GameData)
+  CatManager.Android         net10.0-android (MAUI). The phone app, a prototype; not in the solution (PHONE_SYNC.md)
   CatManager.WPF             net10.0-windows, CommunityToolkit.Mvvm, Microsoft.Extensions.DependencyInjection
     App                      DI composition root, Fluent theme (dark default), unhandled-exception logging
     Services/                ColonyService (load + metadata), GameCatalogService, SettingsService,

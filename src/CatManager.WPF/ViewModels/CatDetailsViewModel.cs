@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CatManager.Core.Colony;
 using CatManager.Core.Models;
+using CatManager.Sync;
 using CatManager.WPF.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -45,6 +46,7 @@ public sealed partial class CatDetailsViewModel : ObservableObject
                 NextQuote();
             }
         };
+        _colony.MetadataChanged += (_, id) => OnMetadataChanged(id);
         _colony.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ColonyService.Colony))
@@ -353,8 +355,40 @@ public sealed partial class CatDetailsViewModel : ObservableObject
         Note = m?.Note ?? "";
         TagsText = m is null ? "" : string.Join(", ", m.Tags);
         IsFavorite = m?.IsFavorite ?? false;
+        _loadedNotes = new CatNotes(Note, m?.Tags ?? [], IsFavorite);
         MetadataDirty = false;
         _loadingMetadata = false;
+    }
+
+    /// <summary>The notes as they were when shown, to tell the user's typing from a change made elsewhere.</summary>
+    private CatNotes _loadedNotes = CatNotes.Empty;
+    private bool _savingMetadata;
+
+    private List<string> TypedTags => [.. TagsText.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+
+    /// <summary>The notes shown were changed elsewhere (the registry, a phone): show them, and keep what is being typed here.</summary>
+    private void OnMetadataChanged(CatId id)
+    {
+        if (_savingMetadata || id != CurrentId)
+        {
+            return;
+        }
+
+        if (!MetadataDirty)
+        {
+            LoadMetadata(id);
+            return;
+        }
+
+        var common = _loadedNotes;
+        var typed = new CatNotes(Note, TypedTags, IsFavorite);
+        LoadMetadata(id);
+        var merged = NotesMerge.Merge(common, typed, _loadedNotes);
+        _loadingMetadata = true;
+        Note = merged.Note;
+        TagsText = string.Join(", ", merged.Tags);
+        _loadingMetadata = false;
+        MetadataDirty = true;
     }
 
     partial void OnNoteChanged(string value) => MarkDirty();
@@ -384,9 +418,22 @@ public sealed partial class CatDetailsViewModel : ObservableObject
             return;
         }
 
-        var tags = TagsText.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-        await _colony.UpdateMetadataAsync(_colony.MetadataOf(id) with { Note = Note, Tags = tags, IsFavorite = IsFavorite });
-        MetadataDirty = false;
+        var saved = new CatNotes(Note, TypedTags, IsFavorite);
+        _savingMetadata = true;
+        try
+        {
+            await _colony.UpdateMetadataAsync(_colony.MetadataOf(id) with { Note = saved.Note, Tags = saved.Tags, IsFavorite = saved.Favorite });
+        }
+        finally
+        {
+            _savingMetadata = false;
+        }
+
+        if (CurrentId == id)
+        {
+            _loadedNotes = saved;
+            MetadataDirty = false;
+        }
     }
 
     [RelayCommand]

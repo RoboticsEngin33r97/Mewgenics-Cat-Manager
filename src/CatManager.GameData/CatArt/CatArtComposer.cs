@@ -123,6 +123,7 @@ public sealed class CatArtComposer
     private readonly Dictionary<string, int> _labels = new(StringComparer.Ordinal);
     private readonly HashSet<int> _markers = [];
     private readonly IReadOnlyList<IReadOnlyList<SwfColor>> _palette;
+    private readonly IReadOnlyDictionary<string, FaceExpression> _expressions = new Dictionary<string, FaceExpression>();
 
     /// <summary>Where the far front paw (arm2) holds a weapon: the weapon marker relative to the paw; null when unknown.</summary>
     private SwfMatrix? _grip;
@@ -147,7 +148,8 @@ public sealed class CatArtComposer
         return new CatArtComposer(doc).Draw(doc, id, frame, new Dictionary<string, Override>(StringComparer.Ordinal), 0, SwfColorTransform.Identity, null);
     }
 
-    public CatArtComposer(SwfDocument parts, SwfDocument? familyTree, IReadOnlyList<IReadOnlyList<SwfColor>> paletteRows, SwfDocument? animations = null, string animationRoot = AnimationRoot)
+    public CatArtComposer(SwfDocument parts, SwfDocument? familyTree, IReadOnlyList<IReadOnlyList<SwfColor>> paletteRows, SwfDocument? animations = null, string animationRoot = AnimationRoot,
+        IReadOnlyDictionary<string, FaceExpression>? expressions = null)
     {
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(paletteRows);
@@ -159,6 +161,7 @@ public sealed class CatArtComposer
         _parts = parts;
         _tree = familyTree is not null && familyTree.Symbols.ContainsKey(TreeRig) ? familyTree : null;
         _palette = paletteRows;
+        _expressions = expressions ?? _expressions;
         if (animations is not null && animations.Symbols.TryGetValue(animationRoot, out var root))
         {
             _anis = animations;
@@ -234,7 +237,7 @@ public sealed class CatArtComposer
             BodyPartSlot.LeftEar => ("CatEar", look.LeftEar),
             BodyPartSlot.RightEar => ("CatEar", look.RightEar),
             BodyPartSlot.LeftEye => ("CatEye", look.LeftEye),
-            BodyPartSlot.RightEye => ("CatEye", look.RightEye),
+            BodyPartSlot.RightEye => (RightEye("CatEye"), look.RightEye),
             BodyPartSlot.LeftEyebrow => ("CatEyebrow", look.LeftEyebrow),
             BodyPartSlot.RightEyebrow => ("CatEyebrow", look.RightEyebrow),
             BodyPartSlot.Mouth => ("CatMouth", look.Mouth),
@@ -265,7 +268,8 @@ public sealed class CatArtComposer
             && _parts.Symbols.TryGetValue("CatEyebrow", out var browId) && brow <= _parts.FrameCount(browId)
             && Draw(_parts, browId, brow - 1, ov, 0, SwfColorTransform.Identity, null) is { } b)
         {
-            root = new ArtGroup(SwfMatrix.Identity, [root, b]);
+            var x = Expression(FaceExpression.DefaultName);
+            root = new ArtGroup(SwfMatrix.Identity, [root, new ArtGroup(BrowAt(x.BrowUp.Left, x.BrowRotation.Left), [b])]);
         }
 
         return new CatPicture(root, PaletteRow(look.Palette));
@@ -380,7 +384,7 @@ public sealed class CatArtComposer
     public void AddHouseRig(SwfDocument houseAnimations)
     {
         ArgumentNullException.ThrowIfNull(houseAnimations);
-        var house = new CatArtComposer(_parts, null, _palette, houseAnimations, HouseRoot);
+        var house = new CatArtComposer(_parts, null, _palette, houseAnimations, HouseRoot, _expressions);
         if (!house.CanAnimate || PartAt("idleF", 0, "body") is not { } body || house.PartAt("standingIdle", 0, "body") is not { } houseBody)
         {
             return;
@@ -398,7 +402,7 @@ public sealed class CatArtComposer
         var parts = SwfDocument.Load(gpak.Read("swfs/catparts.swf"));
         var tree = gpak.Contains("swfs/familytree.swf") ? SwfDocument.Load(gpak.Read("swfs/familytree.swf")) : null;
         var anis = gpak.Contains("swfs/catanis.swf") ? SwfDocument.Load(gpak.Read("swfs/catanis.swf")) : null;
-        var composer = new CatArtComposer(parts, tree, PalettePng.ReadRows(gpak.Read("textures/palette.png")), anis) { SleepZs = SleepZs.Load(gpak) };
+        var composer = new CatArtComposer(parts, tree, PalettePng.ReadRows(gpak.Read("textures/palette.png")), anis, expressions: Expressions(gpak)) { SleepZs = SleepZs.Load(gpak) };
         if (anis is not null && gpak.Contains("swfs/2d_catanis.swf"))
         {
             composer.AddHouseRig(SwfDocument.Load(gpak.Read("swfs/2d_catanis.swf")));
@@ -406,6 +410,24 @@ public sealed class CatArtComposer
 
         return composer;
     }
+
+    /// <summary>The game's face layouts; null (the built-in default is used) when the file is missing or damaged.</summary>
+    private static IReadOnlyDictionary<string, FaceExpression>? Expressions(GpakArchive gpak)
+    {
+        try
+        {
+            return gpak.Contains("data/catgen.gon")
+                ? FaceExpression.Read(GonParser.Parse(System.Text.Encoding.UTF8.GetString(gpak.Read("data/catgen.gon")), lenient: true))
+                : null;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    private FaceExpression Expression(string name) =>
+        _expressions.TryGetValue(name, out var e) || _expressions.TryGetValue(FaceExpression.DefaultName, out e) ? e : FaceExpression.Default;
 
     private IReadOnlyList<SwfColor> PaletteRow(int index) =>
         _palette.Count == 0 ? [] : _palette[index >= 0 && index < _palette.Count ? index : 0];
@@ -471,18 +493,19 @@ public sealed class CatArtComposer
             return null;
         }
 
-        var cache = new Dictionary<CatFace, Dictionary<string, Override>>();
-        Dictionary<string, Override> Overrides(CatFace f) => cache.TryGetValue(f, out var d) ? d : cache[f] = BodyOverrides(look, f);
-        var root = Draw(_anis, _root, at, Overrides(face), 0, SwfColorTransform.Identity, new Animate(Math.Max(0, frame), face, Overrides));
+        var cache = new Dictionary<(CatFace, string), Dictionary<string, Override>>();
+        Dictionary<string, Override> Overrides(CatFace f, string expression) =>
+            cache.TryGetValue((f, expression), out var d) ? d : cache[(f, expression)] = BodyOverrides(look, f, expression);
+        var root = Draw(_anis, _root, at, Overrides(face, FaceExpression.DefaultName), 0, SwfColorTransform.Identity, new Animate(Math.Max(0, frame), face, Overrides));
         return root is null ? null : new CatPicture(root, PaletteRow(look.Palette));
     }
 
     /// <summary>Animation state passed down while drawing: frames since the root label (only at the root), and the face.</summary>
-    private sealed record Animate(int RootElapsed, CatFace Face, Func<CatFace, Dictionary<string, Override>> Overrides);
+    private sealed record Animate(int RootElapsed, CatFace Face, Func<CatFace, string, Dictionary<string, Override>> Overrides);
 
-    private Dictionary<string, Override> BodyOverrides(CatLook look, CatFace face)
+    private Dictionary<string, Override> BodyOverrides(CatLook look, CatFace face, string expression = FaceExpression.DefaultName)
     {
-        var ov = FaceOverrides(look, face);
+        var ov = FaceOverrides(look, face, expression);
         ov["tail"] = Part("CatTail", look.Tail);
         ov["body"] = Part("CatBody", look.Body);
         ov["leg1"] = Part("CatLeg", look.Leg1);
@@ -496,9 +519,11 @@ public sealed class CatArtComposer
     }
 
     /// <param name="Back">A second symbol drawn at the same place behind everything else of the parent (an item's back half).</param>
-    /// <param name="Behind">Draw the symbol itself behind everything else of the parent too (a neck item sits under the head).</param>
+    /// <param name="Behind">Draw the symbol itself behind everything else of the parent too (the ears and a neck item sit under the head).</param>
+    /// <param name="Extra">A second symbol drawn over this one, placed relative to it (an eye's eyebrow).</param>
+    /// <param name="Shift">A move in the parent's space on top of the marker's place (the face's offset).</param>
     /// <param name="Plain">Draw the symbol as it is, without the cat's overrides (items have parts of their own named like the cat's).</param>
-    private sealed record Override(bool Hide = false, string? Symbol = null, int Frame = 0, bool PositionOnly = false, (int Id, int Frame)? Extra = null, string? Back = null, bool Plain = false, bool Behind = false)
+    private sealed record Override(bool Hide = false, string? Symbol = null, int Frame = 0, bool PositionOnly = false, (int Id, int Frame, SwfMatrix At)? Extra = null, string? Back = null, bool Plain = false, bool Behind = false, SwfMatrix? Shift = null)
     {
         public static Override Hidden { get; } = new(Hide: true);
     }
@@ -545,30 +570,51 @@ public sealed class CatArtComposer
             ? new Override(Symbol: front, Frame: frame - 1, Back: back is not null && _parts.Symbols.ContainsKey(back) ? back : null, Plain: true, Behind: behind)
             : Override.Hidden;
 
-    private Dictionary<string, Override> FaceOverrides(CatLook look, CatFace face) => new(StringComparer.Ordinal)
+    private Dictionary<string, Override> FaceOverrides(CatLook look, CatFace face, string expression = FaceExpression.DefaultName)
     {
-        ["tex"] = new Override(Frame: Math.Max(0, look.Texture - 1)),
-        ["scars"] = Override.Hidden,
-        ["greyhair"] = Override.Hidden,
-        ["wrinkles"] = Override.Hidden,
-        ["lear"] = Part("CatEar", look.LeftEar),
-        ["rear"] = Part("CatEar", look.RightEar),
-        ["leye"] = Part((face & CatFace.EyesClosed) != 0 ? "CatEyeClosed" : "CatEye", look.LeftEye, positionOnly: true, brow: look.LeftEyebrow),
-        ["reye"] = Part((face & CatFace.EyesClosed) != 0 ? "CatEyeClosed" : "CatEye", look.RightEye, positionOnly: true, brow: look.RightEyebrow),
-        ["mouth"] = Part((face & CatFace.MouthOpen) != 0 ? "CatMouthOpen" : "CatMouth", look.Mouth, positionOnly: true),
-        ["ahead"] = Item("HeadItemF", "HeadItemB", look.Worn?.Head ?? 0),
-        ["aface"] = Item("FaceItemF", "FaceItemB", look.Worn?.Face ?? 0),
-        ["aneck"] = Item("NeckItemF", "NeckItemB", look.Worn?.Neck ?? 0, behind: true),
-    };
+        var x = Expression(expression);
+        var shift = SwfMatrix.Identity with { Tx = x.OffsetX * TwipsPerPixel, Ty = x.OffsetY * TwipsPerPixel };
+        return new(StringComparer.Ordinal)
+        {
+            ["tex"] = new Override(Frame: Math.Max(0, look.Texture - 1)),
+            [HeadTexture] = new Override(Frame: Math.Max(0, look.Texture - 1), Shift: shift),
+            ["scars"] = Override.Hidden,
+            ["greyhair"] = Override.Hidden,
+            ["wrinkles"] = Override.Hidden,
+            ["lear"] = Part("CatEar", look.LeftEar) with { Behind = true },
+            ["rear"] = Part("CatEar", look.RightEar) with { Behind = true },
+            ["leye"] = Part((face & CatFace.EyesClosed) != 0 ? "CatEyeClosed" : "CatEye", look.LeftEye, positionOnly: true, brow: look.LeftEyebrow, browAt: BrowAt(x.BrowUp.Left, x.BrowRotation.Left)) with { Shift = shift },
+            ["reye"] = Part(RightEye((face & CatFace.EyesClosed) != 0 ? "CatEyeClosed" : "CatEye"), look.RightEye, positionOnly: true, brow: look.RightEyebrow, browAt: BrowAt(x.BrowUp.Right, x.BrowRotation.Right)) with { Shift = shift },
+            ["mouth"] = Part((face & CatFace.MouthOpen) != 0 ? "CatMouthOpen" : "CatMouth", look.Mouth, positionOnly: true) with { Shift = shift },
+            ["ahead"] = Item("HeadItemF", "HeadItemB", look.Worn?.Head ?? 0),
+            ["aface"] = Item("FaceItemF", "FaceItemB", look.Worn?.Face ?? 0) with { Shift = shift },
+            ["aneck"] = Item("NeckItemF", "NeckItemB", look.Worn?.Neck ?? 0, behind: true),
+        };
+    }
 
-    private Override Part(string symbol, int index, bool positionOnly = false, int brow = 0)
+    /// <summary>The fur texture on the head, which the game moves along with the face; the fur of other parts stays put.</summary>
+    private const string HeadTexture = "head tex";
+
+    /// <summary>The game's clip for the right eye, which differs from the left one for a few eyes.</summary>
+    private string RightEye(string symbol) => _parts.Symbols.ContainsKey(symbol + "_Right") ? symbol + "_Right" : symbol;
+
+    private const double TwipsPerPixel = 20;
+
+    /// <summary>An eyebrow relative to its eye. The right eye is mirrored, so the same turn lowers the nose end on both sides.</summary>
+    private static SwfMatrix BrowAt(double up, double degrees)
+    {
+        var (sin, cos) = Math.SinCos(degrees * Math.PI / 180);
+        return new SwfMatrix(cos, sin, -sin, cos, 0, -up * TwipsPerPixel);
+    }
+
+    private Override Part(string symbol, int index, bool positionOnly = false, int brow = 0, SwfMatrix? browAt = null)
     {
         if (index <= 0 || !_parts.Symbols.TryGetValue(symbol, out var id) || index > _parts.FrameCount(id))
         {
             return Override.Hidden;
         }
 
-        (int, int)? extra = brow > 0 && _parts.Symbols.TryGetValue("CatEyebrow", out var browId) ? (browId, brow - 1) : null;
+        (int, int, SwfMatrix)? extra = brow > 0 && _parts.Symbols.TryGetValue("CatEyebrow", out var browId) ? (browId, brow - 1, browAt ?? SwfMatrix.Identity) : null;
         return new Override(Symbol: symbol, Frame: index - 1, PositionOnly: positionOnly, Extra: extra);
     }
 
@@ -608,7 +654,7 @@ public sealed class CatArtComposer
             var child = cid;
             var childFrame = 0;
             var m = e.Matrix;
-            (int Id, int Frame)? extra = null;
+            (int Id, int Frame, SwfMatrix At)? extra = null;
             var d = doc;
             var name = e.Name;
             var childOv = ov;
@@ -624,10 +670,11 @@ public sealed class CatArtComposer
                 // The clips name the head after a face of data/catgen.gon (head_eyes_closed, head_shock, ...).
                 if (name.StartsWith("head_", StringComparison.Ordinal))
                 {
-                    var f = anim.Face;
+                    var expression = name["head_".Length..];
+                    var f = anim.Face | Expression(expression).Face;
                     f |= name.Contains("eyes_closed", StringComparison.Ordinal) ? CatFace.EyesClosed : CatFace.Normal;
                     f |= name.Contains("mouth_open", StringComparison.Ordinal) || name.Contains("shock", StringComparison.Ordinal) ? CatFace.MouthOpen : CatFace.Normal;
-                    childOv = anim.Overrides(f);
+                    childOv = anim.Overrides(f, expression);
                     name = "head";
                 }
                 else if (name is "arm1" + ClawsSuffix or "arm2" + ClawsSuffix)
@@ -645,6 +692,11 @@ public sealed class CatArtComposer
                 }
             }
 
+            if (name == "tex" && ReferenceEquals(doc, _parts) && _parts.Symbols.TryGetValue(Placements, out var placements) && id == placements)
+            {
+                name = HeadTexture;
+            }
+
             if (childOv.TryGetValue(name.Length > 0 ? name : "#" + cid, out var o))
             {
                 if (o.Hide)
@@ -659,6 +711,11 @@ public sealed class CatArtComposer
                     {
                         continue;
                     }
+                }
+
+                if (o.Shift is { } shift)
+                {
+                    m = SwfMatrix.Multiply(shift, m);
                 }
 
                 childFrame = o.Frame;
@@ -700,7 +757,7 @@ public sealed class CatArtComposer
 
             if (extra is { } x && Draw(d, x.Id, x.Frame, childOv, depth + 1, childCx, childAnim) is { } n2)
             {
-                drawn.Add(n2);
+                drawn.Add(new ArtGroup(x.At, [n2]));
             }
 
             if (drawn.Count > 0)

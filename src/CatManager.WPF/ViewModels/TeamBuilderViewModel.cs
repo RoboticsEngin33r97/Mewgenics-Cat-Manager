@@ -330,8 +330,7 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
                 Classes.Add(new TeamClassChoice(c.Id, c.Name, c.Advanced, saved?.Contains(c.Id) ?? !c.Advanced, ClassesChanged));
             }
 
-            _breeders = KeepOrGiveAdvisor.Advise(colony, _colony.Kinship, _colony.IsFavorite).Cats
-                .Where(a => a.Verdict == KeepVerdict.Keep).Select(a => a.Cat.Id).ToHashSet();
+            _breeders = KeepOrGiveAdvisor.Breeders(colony, _colony.Kinship, _colony.IsFavorite);
             PathGuide.Update(colony, TeamOptionsNow, compute: false);
             Schedule = HouseBossSchedule.Read(colony.Snapshot);
             RebuildBossChoices();
@@ -395,25 +394,9 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         }
 
         var options = TeamOptionsNow();
-        var chosen = options.Classes;
         var result = TeamPlanner.Suggest(colony, options);
         PathGuide.Refresh();
-        var can = result.Candidates.Count + result.LeftHome;
-        var summary = Inv($"{can} cat{(can == 1 ? "" : "s")} can take a class now (collarless, in the house, not retired, not a kitten)");
-        summary += result.LeftHome > 0 ? Inv($", {result.LeftHome} left home as breeders") : "";
-        summary += result.Kittens > 0
-            ? Inv($"; {result.Kittens} kitten{(result.Kittens == 1 ? " is" : "s are")} too young to go (at most {TeamPlanner.KittenMaxAgeDays} day old).")
-            : ".";
-        if (chosen.Count == 0)
-        {
-            summary += " Tick the classes you have unlocked.";
-        }
-        else if (result.Teams.Count > 0 && result.Teams[0] is { } best && best.Members.Count < Size)
-        {
-            summary += Inv($" A team of {Size} needs {Size} cats and {Size} classes; this one has {best.Members.Count}.");
-        }
-
-        Summary = summary;
+        Summary = TeamPlanner.Summary(result, options);
         for (var i = 0; i < result.Teams.Count; i++)
         {
             var t = result.Teams[i];
@@ -458,12 +441,11 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
             : coming is not null
                 ? Inv($"You are looking at {(any ? "no particular boss" : boss.Name)}. The boss that is coming is {coming.Name} ({Schedule.When}).")
                 : "No boss is announced in your save: pick the one you will fight, or Any boss.";
-        BossDescription = any ? boss.Summary : Inv($"{boss.Name} (act {boss.Act}, {boss.Health} HP on Normal). {boss.Summary}");
+        BossDescription = HouseBossGuide.Description(boss);
 
-        foreach (var c in boss.Counters.OrderByDescending(c => c.Points))
+        foreach (var c in HouseBossGuide.Counters(boss))
         {
-            BossCounters.Add(new PairReason(c.Points > 0 ? ReasonKind.Good : ReasonKind.Bad, CounterLabel(c),
-                Inv($"{CounterLabel(c)} {c.Points:+0.#;-0.#}: {c.Why}."), Math.Abs(c.Points)));
+            BossCounters.Add(c);
         }
 
         var r = HouseDefence.Suggest(colony, _breeders, HouseWeights, boss);
@@ -477,33 +459,7 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
             BossReserves.Add(DefenderRow(d));
         }
 
-        var summary = r.Candidates switch
-        {
-            0 => r.SuperRetired > 0 ? "No retired cats in the house that can still fight." : "No retired cats in the house. A cat retires when it comes back from an adventure.",
-            < HouseDefence.PartySize => Inv($"Only {r.Candidates} retired cat{(r.Candidates == 1 ? "" : "s")} in the house can fight; the fight is meant for four."),
-            _ => Inv($"{r.Candidates} retired cats in the house can fight. Team score {r.Score:0.#} for the four below."),
-        };
-        if (r.SuperRetired > 0)
-        {
-            summary += Inv($" {r.SuperRetired} Super Retired cat{(r.SuperRetired == 1 ? " has" : "s have")} already beaten a house boss and cannot defend the house again (they can still breed).");
-        }
-
-        if (r.Candidates > 0)
-        {
-            if (WeighAbilities)
-            {
-                summary += r.Covered == TeamRole.None ? " Nobody covers front line, healer or ranged damage." : Inv($" Covers {HouseDefence.RoleNames(r.Covered)}.");
-                summary += r.Missing != TeamRole.None ? $" No {HouseDefence.RoleNames(r.Missing)} among them." : "";
-            }
-
-            if (!any)
-            {
-                var matched = r.Defenders.Count(d => d.Boss.Helps.Count > 0);
-                summary += Inv($" {matched} of the {r.Defenders.Count} have something that helps against {boss.Name}.");
-            }
-        }
-
-        BossSummary = summary;
+        BossSummary = HouseBossGuide.Summary(r, boss, WeighAbilities);
         return r;
     }
 
@@ -517,11 +473,11 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
     private void ComputeSchedule(Core.Colony.ColonyModel colony, HouseDefenceResult? forSelected)
     {
         var s = Schedule;
+        ScheduleTitle = HouseBossGuide.Title(s);
+        ScheduleText = HouseBossGuide.Text(s);
         if (!s.Announced)
         {
             Urgency = "None";
-            ScheduleTitle = "No house boss announced yet";
-            ScheduleText = "The save names no coming boss. The first one, Guillotina, comes after you clear The Boneyard for the first time, and then you get a week to prepare (wiki: House Boss). This card fills in by itself when the save says a boss is coming.";
             CountdownNumber = "–";
             CountdownUnit = "no boss";
             return;
@@ -530,32 +486,12 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         Urgency = s.DaysLeft switch { <= 0 => "Due", <= 3 => "Soon", _ => "Coming" };
         CountdownNumber = s.DaysLeft switch { null => "?", <= 0 => "!", var d => d.Value.ToString(CultureInfo.CurrentCulture) };
         CountdownUnit = s.DaysLeft switch { null => "days left", <= 0 => "due now", 1 => "day left", _ => "days left" };
-        var name = s.Boss?.Name ?? s.NextId;
-        ScheduleTitle = s.Due ? Inv($"{name} is here") : Inv($"{name} is coming {s.When}");
-        ScheduleText = (s.Boss is { } b ? Inv($"Act {b.Act}, {b.Health} HP on Normal. {b.Summary} ") : "")
-            + Inv($"Read from your save: day {s.Today?.ToString(CultureInfo.InvariantCulture) ?? "?"}, the game's countdown at {s.DaysLeft?.ToString(CultureInfo.InvariantCulture) ?? "?"}")
-            + (s.TimesFought is > 0 ? Inv($", fought {s.TimesFought} time{(s.TimesFought == 1 ? "" : "s")} before") : "")
-            + ". The day is an estimate (today plus the days left).";
         var team = s.Boss is null ? null : !OtherBossSelected ? forSelected : HouseDefence.Suggest(colony, _breeders, HouseWeights, s.Boss);
-        foreach (var t in HouseBossTips.For(s, team))
+        foreach (var t in HouseBossGuide.Tips(s, team))
         {
-            var kind = t.Kind switch { BossTipKind.Do => ReasonKind.Good, BossTipKind.Warning => ReasonKind.Bad, _ => ReasonKind.Mixed };
-            BossTips.Add(new PairReason(kind, t.Source, Inv($"{t.Text} ({t.Source})")));
+            BossTips.Add(t);
         }
     }
-
-    /// <summary>A counter in a few words, e.g. "Water abilities", "Butcher", "Mountain Form".</summary>
-    private static string CounterLabel(BossCounter c) => c.Kind switch
-    {
-        CounterKind.Element => $"{c.Value} abilities",
-        CounterKind.Effect => $"{c.Value} abilities",
-        CounterKind.Knockback => "Knockback abilities",
-        CounterKind.Function => c.Value switch { "RangedDamage" => "Ranged attacks", "Spawn" => "Summons", _ => c.Value },
-        CounterKind.Class => $"{c.Value} class",
-        CounterKind.Ability => $"{c.Value} (ability)",
-        CounterKind.Passive => $"{c.Value} (passive)",
-        _ => c.Value,
-    };
 
     private static HouseDefenderRow DefenderRow(HouseDefender d) =>
         new(d.Cat.Id, d.Cat.Name, d.Class?.Id ?? d.Cat.Record.Collar, d.Class?.Name ?? "Collarless",

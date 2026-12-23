@@ -2,6 +2,7 @@ using CatManager.Core.Abstractions;
 using CatManager.Core.Colony;
 using CatManager.Core.Models;
 using CatManager.Infrastructure;
+using CatManager.Sync;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 
@@ -123,6 +124,40 @@ public sealed partial class ColonyService(
         await metadataStore.SaveAsync(key, metadata);
         _metadata[metadata.Cat] = metadata with { UpdatedUtc = DateTimeOffset.UtcNow };
         MetadataChanged?.Invoke(this, metadata.Cat);
+    }
+
+    /// <summary>
+    /// Merges notes edited on a phone into those of a campaign, open or not, and returns all of that campaign's notes.
+    /// Call on the UI thread.
+    /// </summary>
+    public async Task<Dictionary<long, CatNotes>> MergeFromPhoneAsync(string saveKey, IReadOnlyList<NotesEdit> edits, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(edits);
+        var stored = (await metadataStore.LoadAsync(saveKey, ct)).ToDictionary();
+        foreach (var e in edits)
+        {
+            var id = new CatId(e.Cat);
+            var now = saveKey == SaveKey ? MetadataOf(id) : stored.GetValueOrDefault(id) ?? CatUserMetadata.Empty(id);
+            var mine = new CatNotes(now.Note, now.Tags, now.IsFavorite);
+            var merged = NotesMerge.Merge(e.Common, mine, e.Phone);
+            if (merged.SameAs(mine))
+            {
+                continue;
+            }
+
+            var next = now with { Note = merged.Note, Tags = merged.Tags, IsFavorite = merged.Favorite };
+            stored[id] = next;
+            if (saveKey == SaveKey)
+            {
+                await UpdateMetadataAsync(next);
+            }
+            else
+            {
+                await metadataStore.SaveAsync(saveKey, next, ct);
+            }
+        }
+
+        return stored.ToDictionary(m => m.Key.Value, m => new CatNotes(m.Value.Note, m.Value.Tags, m.Value.IsFavorite));
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Could not read the user metadata in {Directory}")]

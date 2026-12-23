@@ -43,9 +43,6 @@ public sealed record PairRow(
     public Sex? SexB { get; init; }
 }
 
-/// <summary>A preset of objective weights.</summary>
-public sealed record ObjectivePreset(string Name, IReadOnlyDictionary<string, double> Weights);
-
 /// <summary>
 /// Pair Ranking: every eligible pair is run through the breeding engine, scored on the chosen objectives with the
 /// chosen weights, and listed with the reason for its score. Scores compare pairs within one run; they are not an
@@ -67,13 +64,6 @@ public sealed partial class PairRankingViewModel : ObservableObject
                 Summary = "";
             }
         };
-        Presets =
-        [
-            new("Balanced", new Dictionary<string, double> { ["Expected total base stats"] = 40, ["Low inbreeding"] = 30, ["Low disorder risk"] = 20, ["Few birth defects"] = 10 }),
-            new("Tank bloodline", new Dictionary<string, double> { ["Tank stats"] = 60, ["Low inbreeding"] = 20, ["Low disorder risk"] = 10, ["Few birth defects"] = 10 }),
-            new("Mutation collector", new Dictionary<string, double> { ["Many mutations"] = 50, ["Low inbreeding"] = 20, ["Few birth defects"] = 30 }),
-            new("Safe outcross", new Dictionary<string, double> { ["Low inbreeding"] = 60, ["Low disorder risk"] = 20, ["Few birth defects"] = 20 }),
-        ];
         BuildObjectives();
     }
 
@@ -82,7 +72,7 @@ public sealed partial class PairRankingViewModel : ObservableObject
 
     public ObservableCollection<ObjectiveRow> Objectives { get; } = [];
     public ObservableCollection<PairRow> Results { get; } = [];
-    public IReadOnlyList<ObjectivePreset> Presets { get; }
+    public IReadOnlyList<ObjectivePreset> Presets { get; } = RankingGoals.Presets;
     public ObservableCollection<string> TraitTargets { get; } = [];
 
     [ObservableProperty] public partial ObjectivePreset? SelectedPreset { get; set; }
@@ -119,7 +109,7 @@ public sealed partial class PairRankingViewModel : ObservableObject
             return;
         }
 
-        Objectives.Add(new ObjectiveRow(objective with { Weight = 30 }, "Specific trait"));
+        Objectives.Add(new ObjectiveRow(objective with { Weight = RankingGoals.TraitWeight }, "Specific trait"));
     }
 
     [RelayCommand]
@@ -223,55 +213,24 @@ public sealed partial class PairRankingViewModel : ObservableObject
     private void BuildObjectives()
     {
         Objectives.Clear();
-        Objectives.Add(new ObjectiveRow(new PairObjective(ObjectiveKind.ExpectedTotal, 40), "Stats"));
-        foreach (var k in Enum.GetValues<StatKind>())
+        foreach (var (objective, group) in RankingGoals.Standard)
         {
-            Objectives.Add(new ObjectiveRow(new PairObjective(ObjectiveKind.ExpectedStat, 0, k.ToString(), k.ToString()), "Stats"));
+            Objectives.Add(new ObjectiveRow(objective, group));
         }
-
-        foreach (var role in RoleProfile.Defaults)
-        {
-            Objectives.Add(new ObjectiveRow(new PairObjective(ObjectiveKind.RoleFit, 0, Role: role), "Bloodline"));
-        }
-
-        Objectives.Add(new ObjectiveRow(new PairObjective(ObjectiveKind.ManyMutations, 0), "Mutations"));
-        Objectives.Add(new ObjectiveRow(new PairObjective(ObjectiveKind.LowInbreeding, 30), "Risk"));
-        Objectives.Add(new ObjectiveRow(new PairObjective(ObjectiveKind.LowDisorderRisk, 20), "Risk"));
-        Objectives.Add(new ObjectiveRow(new PairObjective(ObjectiveKind.LowBirthDefects, 10), "Risk"));
 
         _targets.Clear();
         TraitTargets.Clear();
         if (_colony.Colony is { } colony)
         {
-            var living = colony.Cats.Values.Where(ColonyStatistics.IsLiving).ToList();
-            foreach (var (key, label) in PairRanker.MutationTargets(living))
+            foreach (var (label, objective) in RankingGoals.Traits(colony))
             {
-                Register(new PairObjective(ObjectiveKind.KeepMutation, 0, key, label), "Mutation: " + label);
-            }
-
-            foreach (var id in living.SelectMany(c => c.Passives.Select(p => p.Id)).Distinct().Order(StringComparer.Ordinal))
-            {
-                var name = colony.Catalog.Passive(id)?.Name ?? id;
-                Register(new PairObjective(ObjectiveKind.InheritPassive, 0, id, name), "Passive: " + name);
-            }
-
-            foreach (var id in living.SelectMany(c => c.ActiveAbilities).Distinct().Order(StringComparer.Ordinal))
-            {
-                var name = colony.Catalog.Ability(id)?.Name ?? id;
-                Register(new PairObjective(ObjectiveKind.InheritActive, 0, id, name), "Ability: " + name);
+                _targets.Add(label, objective);
+                TraitTargets.Add(label);
             }
 
             RoomsText = _colony.Rooms is { } rooms && rooms.Rooms.Count > 0
                 ? "Rooms: " + string.Join(", ", rooms.Rooms.Select(r => $"{r.DisplayName} Stimulation {r.Stimulation}"))
                 : "No room data.";
-        }
-
-        void Register(PairObjective o, string label)
-        {
-            if (_targets.TryAdd(label, o))
-            {
-                TraitTargets.Add(label);
-            }
         }
     }
 }

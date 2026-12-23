@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CatManager.GameData\CatManager.GameData.csproj" />
+    <ProjectReference Include="..\CatManager.Breeding\CatManager.Breeding.csproj" />
+    <ProjectReference Include="..\CatManager.Analytics\CatManager.Analytics.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="3.119.0" />
+    <InternalsVisibleTo Include="CatManager.Tests" />
+  </ItemGroup>
+
+</Project>

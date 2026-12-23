@@ -1,24 +1,24 @@
 using System.Globalization;
-using CatManager.Core.Colony;
 using CatManager.Core.Models;
+using CatManager.Core.Save;
 
-namespace CatManager.WPF.ViewModels;
+namespace CatManager.Core.Colony;
 
-/// <summary>Display text for enum values and numbers. All UI text is English, like the game data shown next to it.</summary>
+/// <summary>Display text for enum values and numbers. Shared by the desktop and the phone app. All UI text is English, like the game data shown next to it.</summary>
 public static class Formatting
 {
     public static string Sex(Sex s) => s switch
     {
-        Core.Models.Sex.Male => "Male",
-        Core.Models.Sex.Female => "Female",
-        Core.Models.Sex.Neutral => "Neutral",
+        Models.Sex.Male => "Male",
+        Models.Sex.Female => "Female",
+        Models.Sex.Neutral => "Neutral",
         _ => $"Unknown ({(uint)s})",
     };
 
     public static string SexGlyph(Sex s) => s switch
     {
-        Core.Models.Sex.Male => "♂",
-        Core.Models.Sex.Female => "♀",
+        Models.Sex.Male => "♂",
+        Models.Sex.Female => "♀",
         _ => "⚲",
     };
 

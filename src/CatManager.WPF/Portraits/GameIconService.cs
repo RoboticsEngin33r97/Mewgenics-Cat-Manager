@@ -193,7 +193,7 @@ public static class TraitIcons
 
     /// <summary>The colour of the class an ability or passive belongs to; null for none (or one without a colour).</summary>
     public static string? ClassTint(CatManager.Core.GameData.IGameCatalog? catalog, string? classId) =>
-        classId is null ? null : catalog?.Classes.FirstOrDefault(c => string.Equals(c.Id, classId, StringComparison.OrdinalIgnoreCase))?.Colors is [var first, ..] ? first : null;
+        ClassColours.Tint(catalog, classId);
 
     /// <summary>Injury slot (index-aligned with injuries.gon) → the game's injury or curse status icon.</summary>
     public static IconRef Injury(int index) => new(GameIconKind.Status, GameIconLibrary.InjuryKeyword(index), Title: index == 10 ? "Cursed" : "Injury");

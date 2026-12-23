@@ -28,6 +28,17 @@ Confidence labels as in `BREEDING_FORMULAS.md`.
 | A class swaps its idle: `graphics.alt_animations [idle, TankIdle]` in `data/classes/*.gon` → label `TankIdleF` | Class GON files | DOCUMENTED |
 | Editor markers in the clips (`*MARKER*`, `*PLACEHOLDER*`, `PointMarker`) are not drawn | Symbol names | ESTIMATED |
 
+## Faces — `data/catgen.gon` `faces`
+
+| What | Source | Confidence |
+|---|---|---|
+| Each named face sets `eyebrow_up`, `eyebrow_rotation`, `face_offset`, `mouth` and `eyes`; a value left out is that of `default` (15 up, no turn, offset [10 0]) | catgen.gon | VERIFIED (data); the fallback to `default` is ESTIMATED |
+| Eyebrows sit `eyebrow_up` pixels (20 twips each) above the eye, and eyes, eyebrows, mouth and the head's fur texture move by `face_offset` | Compared with an in-game picture of one cat (Irma, default face) | TESTED for `default`; ESTIMATED for the other faces |
+| The ears are drawn behind the head | The same picture; the order of the part names in the game's program (`CatEar`, `HeadItemB`, `FaceItemB`) | TESTED (one cat) |
+| A face item moves with the face; a positive `eyebrow_rotation` lowers the end at the nose; a pair is left, right | Names of the faces (`angry`, `worried`) | ESTIMATED |
+| The right eye uses `CatEye_Right` / `CatEyeClosed_Right`, which differ from the left for eye 750 only | catparts.swf | VERIFIED (data) |
+| `ear_rotation` and `mouth smile` are not drawn | | Known limitation |
+
 ## Behaviour — `CatBehaviour`
 
 When the game plays an idle activity, how often a cat meows and which sound goes with which activity is decided by the
@@ -107,7 +118,7 @@ Sounds, pictures, icons and animations are read from the user's `resources.gpak`
 - Sounds are decoded from the gpak bytes, resampled and mixed in memory (`WavReader`, `Resampler`, `CatVoiceService`).
 - Art is turned into in-memory drawings (`CatArtComposer`, `PortraitService`, `GameIconService`).
 
-None of them is written to disk, cached as a file or exported. The only exception is the diagnostic tool's `gpak`
+On the computer, none of them is written to disk, cached as a file or exported. The only exception is the diagnostic tool's `gpak`
 command, which may write plain text game data (GON, CSV, TXT, JSON) and nothing else (`GameMediaPolicy`). The repository
 contains no game media. `.gitignore` blocks such files, and the test `The_project_sources_contain_no_game_media` enforces
 it.
@@ -183,3 +194,7 @@ background are the app's own; the game's `WorldMap` symbol is a placeholder layo
 enemies' portraits from `swfs/portraits.swf` (`<Enemy>Portrait`), as the House Boss cards do. In a fight's detail card the
 enemy's abilities, passives and statuses carry the game's ability, passive and status icons where the game data names one
 (BREEDING_FORMULAS.md §26, Icons); the others get a plain text symbol, not game art.
+
+## On the phone
+
+The phone app (approved exception, CLAUDE.md §15) keeps the files it needs in one encrypted file. See `PHONE_SYNC.md`.

@@ -6,6 +6,8 @@
     <Project Path="src/CatManager.Analytics/CatManager.Analytics.csproj" />
     <Project Path="src/CatManager.GameData/CatManager.GameData.csproj" />
     <Project Path="src/CatManager.Infrastructure/CatManager.Infrastructure.csproj" />
+    <Project Path="src/CatManager.Sync/CatManager.Sync.csproj" />
+    <Project Path="src/CatManager.Skia/CatManager.Skia.csproj" />
     <Project Path="src/CatManager.WPF/CatManager.WPF.csproj" />
     <Project Path="src/CatManager.DiagnosticCli/CatManager.DiagnosticCli.csproj" />
   </Folder>
