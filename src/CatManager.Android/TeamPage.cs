@@ -159,11 +159,25 @@ internal sealed class TeamPage : ContentPage
             _tabs.Add(tab, i);
         }
 
-        var team = sheet.Teams[_shown];
-        _team.Add(Look.Label($"Class score {Number(team.Score)} in all, {Number(team.Mean)} per cat. The score is an estimate.", 13, Look.Muted));
+        var (team, answers, warnings) = sheet.Teams[_shown];
+        _team.Add(Look.Label(AdventureGuide.Explain(team), 13, Look.Muted));
+        foreach (var w in warnings)
+        {
+            _team.Add(MemberCard.Reason(w.Kind, w.Brief, w.Text));
+        }
+
         foreach (var member in team.Members)
         {
             _team.Add(Member(member, [.. team.Members.Select(m => m.Cat)], cats));
+        }
+
+        if (answers.Count > 0)
+        {
+            _team.Add(Look.Label("What helps in most fights", 16, bold: true));
+            foreach (var a in answers)
+            {
+                _team.Add(MemberCard.Reason(a.Kind, null, a.Text));
+            }
         }
     }
 

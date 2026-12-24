@@ -95,6 +95,27 @@ public sealed record AbilityInfo(string Id, string Name, string? Description, st
 
     /// <summary>It knocks targets back (a positive <c>knockback</c> somewhere in it or up its variant_of chain).</summary>
     public bool Knockback { get; init; }
+
+    /// <summary>
+    /// It hurts from a distance: an attack whose template (<c>template</c> → data/ability_templates/ability_templates.gon) is a
+    /// ranged one, or another damaging ability with a <c>max_range</c> of 3 or more; dashes and jumps are not.
+    /// </summary>
+    public bool HitsFromAfar { get; init; }
+
+    /// <summary>It does damage and can hit several tiles (<c>target.max_aoe</c> of 1 or more).</summary>
+    public bool HitsArea { get; init; }
+
+    /// <summary>It only affects the cat itself (<c>max_range</c> 0 and no area): a status it applies is the cat's own, e.g. the sleep of Cat Nap.</summary>
+    public bool SelfOnly { get; init; }
+}
+
+/// <summary>What one level of a passive does, as far as the game data says it with plain keys (data/passives).</summary>
+/// <param name="Keys">Every effect key in the level's block (HealthRegenUp, Shield, DodgeChance, …).</param>
+/// <param name="Inflicts">Statuses it adds to the cat's attacks or gives back to attackers (AddStatusToBasicAttack, CritsApplyStatus, PoisonThorns, …).</param>
+/// <param name="ImmuneTo">Statuses and elements it protects from (StatusImmunity, ElementImmune).</param>
+public sealed record PassiveTraits(IReadOnlySet<string> Keys, IReadOnlySet<string> Inflicts, IReadOnlySet<string> ImmuneTo)
+{
+    public static PassiveTraits None { get; } = new(new HashSet<string>(), new HashSet<string>(), new HashSet<string>());
 }
 
 /// <param name="IconByLevel">Per-level <c>icon</c> of the passive file (e.g. DejaVu2); levels without one use the id.</param>
@@ -102,6 +123,13 @@ public sealed record PassiveInfo(string Id, string Name, string? Class, bool IsD
 {
     /// <summary>Frame label of the PassiveIcon clip (swfs/ability_icons.swf) for this level.</summary>
     public string IconFor(int level) => IconByLevel?.GetValueOrDefault(level) ?? IconByLevel?.GetValueOrDefault(0) ?? Id;
+
+    /// <summary>What each level does (data/passives).</summary>
+    public IReadOnlyDictionary<int, PassiveTraits> TraitsByLevel { get; init; } = new Dictionary<int, PassiveTraits>();
+
+    /// <summary>What the passive does at this level (or the nearest level below it that the data has); <see cref="PassiveTraits.None"/> when the data does not say.</summary>
+    public PassiveTraits Traits(int level) =>
+        TraitsByLevel.Where(t => t.Key <= Math.Max(1, level)).OrderByDescending(t => t.Key).Select(t => t.Value).FirstOrDefault() ?? PassiveTraits.None;
 
     public string? Describe(int level) => DescriptionByLevel.TryGetValue(level, out var d) ? d
         : DescriptionByLevel.TryGetValue(0, out var any) ? any : null;
@@ -235,6 +263,21 @@ public sealed record NpcTip(string Npc, string Topic, IReadOnlyList<string> Line
 /// </param>
 public sealed record ClassInfo(string Id, string Name, IReadOnlyDictionary<StatKind, int> StatModifiers, IReadOnlyList<StatKind> LevelUpStats, bool Advanced, string? IdleAnimation = null, IReadOnlyList<int>? Palettes = null, IReadOnlyList<string>? Colors = null)
 {
+    /// <summary>The basic attack comes with the collar: the one in <c>attack_pool</c>, or one of several at random (the Jester).</summary>
+    public IReadOnlyList<string> AttackPool { get; init; } = [];
+
+    /// <summary>A second attack the class always has (the Tinkerer throws its crafted weapon); empty for the others.</summary>
+    public IReadOnlyList<string> ExtraAttacks { get; init; } = [];
+
+    /// <summary>The abilities a cat can get with the collar (<c>starter_abilities</c>); empty when the class has no such list.</summary>
+    public IReadOnlyList<string> StarterAbilities { get; init; } = [];
+
+    /// <summary>The abilities the class is offered later (<c>ability_pool</c>).</summary>
+    public IReadOnlyList<string> AbilityPool { get; init; } = [];
+
+    /// <summary>The passives of the class (<c>passive_pool</c>); a cat gets one with the collar.</summary>
+    public IReadOnlyList<string> PassivePool { get; init; } = [];
+
     public override string ToString() => Name;
 }
 

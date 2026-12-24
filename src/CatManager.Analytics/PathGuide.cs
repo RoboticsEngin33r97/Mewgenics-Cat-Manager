@@ -200,14 +200,23 @@ public sealed record RouteProfile(IReadOnlyList<string> Route, IReadOnlyList<Rou
 /// <param name="Cats">The best cats for it outside the team, with their scores, best first.</param>
 public sealed record RouteRoleOption(ClassInfo Class, double Relevance, string Need, bool InTeam, IReadOnlyList<RouteCatOption> Cats);
 
-/// <param name="Score">Class score + abilities + route points, as in the team.</param>
-public sealed record RouteCatOption(CatOverview Cat, double Score, BossFit Route);
+/// <param name="Score">Class score + abilities + route points + what the cat alone would answer in the fights.</param>
+public sealed record RouteCatOption(CatOverview Cat, double Score, BossFit Route)
+{
+    /// <summary>What it brings to the route's fights (<see cref="FightPlan.Brings"/>).</summary>
+    public IReadOnlyList<string> Brings { get; init; } = [];
+}
 
-/// <param name="Team">The suggested team (the planner's best by class scores, route points and the roles the route needs).</param>
-/// <param name="Covered">Roles the team covers (class and abilities); <paramref name="RoleBonus"/> what they add.</param>
+/// <param name="Team">The suggested team: the best by class scores, route points and what the team answers in every fight.</param>
+/// <param name="Covered">Roles the team covers (class and abilities), for display.</param>
+/// <param name="FightPoints">What the team's answers in the fights add (<see cref="FightPlan.Points"/>).</param>
 /// <param name="Others">Every unlocked class with the best cats outside the team, the classes that matter most first.</param>
-public sealed record PathGuideResult(RouteProfile Profile, TeamResult Planner, TeamSuggestion? Team, TeamRole Covered, double RoleBonus,
-    IReadOnlyList<RouteRoleOption> Others);
+public sealed record PathGuideResult(RouteProfile Profile, TeamResult Planner, TeamSuggestion? Team, TeamRole Covered, double FightPoints,
+    IReadOnlyList<RouteRoleOption> Others)
+{
+    /// <summary>How the team is prepared for each fight that can be met, and who answers what.</summary>
+    public IReadOnlyList<FightReadiness> Readiness { get; init; } = [];
+}
 
 /// <summary>
 /// Path Guide: the four cats to take on a chosen route, from what the route's bosses and minibosses are (game data) and
@@ -226,9 +235,6 @@ public static class PathGuide
 
     /// <summary>Passives that make more enemies appear during the fight.</summary>
     private static readonly string[] SpawnPassives = ["SpawnThingOnDamage", "Divide4OnDeath", "SpawnOnDeath", "MotherTumorSpawnInCapture"];
-
-    /// <summary>Weight of one role point in the team's score (one stat point of a class score = 1).</summary>
-    public const double RoleWeight = 0.75;
 
     /// <summary>Counter totals are kept within this range, so one route cannot outweigh the cats' stats.</summary>
     public const double CounterCap = 2.5;
@@ -292,6 +298,16 @@ public static class PathGuide
                 var w = e.Chance * (i == 0 ? 1 : 0.5);
                 var who = $"{enemy.Name} ({e.Chapter.Name})";
                 Read(enemy, w, who);
+            }
+        }
+
+        // What the wiki says does nothing against a fight.
+        foreach (var e in encounters.Where(e => e.Chance > 0))
+        {
+            foreach (var s in WikiNeeds.Useless(e.Chapter.Id, e.Encounter.Id))
+            {
+                var knock = s == "Knockback";
+                Counter(knock ? CounterKind.Knockback : CounterKind.Effect, knock ? "" : s, -0.5 * e.Chance, $"{e.Encounter.Name} ({e.Chapter.Name})", $"immune to {(knock ? "knockback" : Status(s))}");
             }
         }
 
@@ -434,7 +450,7 @@ public static class PathGuide
     }
 
     /// <summary>"Charmed" → "Charm", "GenericDebuff" → "debuffs", others as the game names them.</summary>
-    private static string Status(string s) => s switch
+    internal static string Status(string s) => s switch
     {
         "GenericDebuff" => "debuffs",
         "SpecificInjury" => "injuries",
@@ -444,10 +460,22 @@ public static class PathGuide
 
     private static string Names(List<string> who) => who.Count <= 3 ? string.Join(", ", who) : string.Join(", ", who.Take(3)) + string.Create(CultureInfo.InvariantCulture, $" and {who.Count - 3} more");
 
+    /// <summary>Health per point of CON. DOCUMENTED: the wiki's Stats page (last edited 11 Dec 2026), max health = CON × 4.</summary>
+    public const int HealthPerCon = 4;
+
+    /// <summary>The CON (24 health) below which a cat loses points for being frail, and what each missing point costs. ESTIMATED.</summary>
+    public const int SafeCon = 6;
+
+    public const double FrailPenalty = 0.7;
+
+    /// <summary>Points per passive that makes the cat harder to kill, at most two. ESTIMATED.</summary>
+    public const double ToughBonus = 0.5;
+
     /// <summary>
-    /// A cat's points in a class on this route: the route's counters (<see cref="HouseBosses.Fit"/>, at most two of the cat's
-    /// abilities per counter), plus 0.6 per role point above 1 that the class plays (<see cref="HouseDefence.ClassRole"/>),
-    /// plus each stat emphasis × (the stat it fights with − 5).
+    /// A cat's own points in a class on this route, before what it answers in each fight (<see cref="FightPlan"/>): minus the
+    /// abilities the route's enemies are immune to (<see cref="HouseBosses.Fit"/>), plus each stat emphasis × (the stat it fights
+    /// with − 5), and how much it can take: −<see cref="FrailPenalty"/> per CON below <see cref="SafeCon"/>, +0.2 per CON above it (at
+    /// most 4), +<see cref="ToughBonus"/> per passive that gives health, shields, dodging or regeneration (at most two).
     /// </summary>
     public static BossFit Fit(CatOverview cat, ClassInfo cls, RouteProfile profile, IGameCatalog catalog)
     {
@@ -455,18 +483,11 @@ public static class PathGuide
         ArgumentNullException.ThrowIfNull(cls);
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(catalog);
-        var fit = HouseBosses.Fit(cat, cls, profile.Counters, catalog);
+        var fit = HouseBosses.Fit(cat, cls, profile.Counters with { Counters = [.. profile.Counters.Counters.Where(c => c.Points < 0)] }, catalog);
         var points = fit.Points;
         var parts = fit.Parts.ToList();
         var helps = fit.Helps.ToList();
-        foreach (var (role, need) in profile.RoleNeeds.Where(r => r.Value > 1 && HouseDefence.ClassRole(cls.Id).HasFlag(r.Key)))
-        {
-            var p = 0.6 * (need - 1);
-            points += p;
-            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{cls.Name} as {HouseDefence.RoleName(role)} {p:+0.##}"));
-            helps.Add($"{cls.Name} plays {HouseDefence.RoleName(role)}, which this route calls for");
-        }
-
+        var hurts = fit.Hurts.ToList();
         foreach (var (k, e) in profile.StatEmphasis.Where(x => x.Value > 0.005))
         {
             var v = HouseDefence.FightStat(cat, k, cls);
@@ -478,14 +499,35 @@ public static class PathGuide
             }
         }
 
-        return new BossFit(points, parts, helps, fit.Hurts);
+        var con = HouseDefence.FightStat(cat, StatKind.Constitution, cls);
+        var take = con < SafeCon ? -FrailPenalty * (SafeCon - con) : 0.2 * Math.Min(4, con - SafeCon);
+        if (take != 0)
+        {
+            points += take;
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"about {Math.Max(1, con * HealthPerCon)} health {take:+0.##;-0.##}"));
+        }
+
+        if (con < SafeCon - 1)
+        {
+            hurts.Add(string.Create(CultureInfo.InvariantCulture, $"Frail: CON {con} is about {Math.Max(1, con * HealthPerCon)} health, so keep it at the back"));
+        }
+
+        var tough = cat.Passives.Select(s => (Info: catalog.Passive(s.Id), s.Level)).Where(s => s.Info is not null && FightPlan.IsTough(s.Info, s.Level))
+            .Select(s => s.Info!.Name).Distinct().Take(2).ToList();
+        if (tough.Count > 0)
+        {
+            points += ToughBonus * tough.Count;
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{string.Join(", ", tough)} (toughness) {ToughBonus * tough.Count:+0.##}"));
+            helps.Add($"{string.Join(" and ", tough)} {(tough.Count == 1 ? "makes" : "make")} it harder to kill");
+        }
+
+        return new BossFit(points, parts, helps, hurts);
     }
 
     /// <summary>
-    /// The team for the route: the planner's best teams with each cat's route points (<see cref="Fit"/>), and of those the
-    /// one with the highest sum plus <see cref="RoleWeight"/> × the route's need for each role the team covers (from the
-    /// classes and the cats' abilities, <see cref="HouseDefence.RolesOf"/>). Then, per unlocked class, the best cats
-    /// outside the team.
+    /// The team for the route: the team with the highest Σ (class score + abilities + <see cref="Fit"/>) + what the team as a
+    /// whole can answer in every fight (<see cref="FightPlan.Points"/>), searched from the planner's best teams. Then, per unlocked
+    /// class, the best cats outside the team, by their own score plus what they alone would answer.
     /// </summary>
     public static PathGuideResult Suggest(ColonyModel colony, RouteProfile profile, TeamOptions options, int othersPerClass = 3)
     {
@@ -493,15 +535,29 @@ public static class PathGuide
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(options);
         var catalog = colony.Catalog;
-        var opts = options with { Alternatives = Math.Max(options.Alternatives, 8), Against = (cat, cls) => Fit(cat, cls, profile, catalog) };
+        var plan = new FightPlan(profile.Encounters, catalog);
+        var opts = options with
+        {
+            Alternatives = Math.Max(options.Alternatives, 8),
+            Against = (cat, cls) => Fit(cat, cls, profile, catalog),
+            TeamBonus = plan.Points,
+        };
         var planner = TeamPlanner.Suggest(colony, opts);
-        var best = planner.Teams
-            .Select(t => (Team: t, Roles: Roles(t)))
-            .Select(x => (x.Team, x.Roles, Bonus: Bonus(x.Roles)))
-            .OrderByDescending(x => x.Team.Score + x.Bonus)
-            .FirstOrDefault();
+        var team = planner.Teams.Count > 0 ? planner.Teams[0] : null;
+        var readiness = team is null ? [] : plan.Readiness([.. team.Members.Select(m => (m.Cat, m.Class))]);
+        if (team is not null)
+        {
+            // Say per member what it brings to which fight.
+            team = team with
+            {
+                Members = [.. team.Members.Select(m => m with
+                {
+                    Notes = [.. plan.Brings(m.Cat, m.Class).Select(b => new PairReason(ReasonKind.Good, "Against the bosses", b + ".", 0.9)), .. m.Notes],
+                })],
+            };
+        }
 
-        var team = best.Team;
+        var covered = team?.Members.Aggregate(TeamRole.None, (r, m) => r | HouseDefence.RolesOf(m.Cat, m.Class, catalog).Roles) ?? TeamRole.None;
         var inTeam = team?.Members.Select(m => m.Cat.Id).ToHashSet() ?? [];
         var usedClasses = team?.Members.Select(m => m.Class.Id).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
         var able = colony.Cats.Values.Where(TeamPlanner.CanGo).Where(c => options.LeaveHome?.Contains(c.Id) != true && !inTeam.Contains(c.Id)).ToList();
@@ -512,8 +568,11 @@ public static class PathGuide
             var classProfile = ClassProfile.FromGameData(cls);
             var cats = ClassAdvisor.RankCats(able, classProfile)
                 .Select(c => (c, Route: Fit(c.Cat, cls, profile, catalog)))
-                .Select(x => new RouteCatOption(x.c.Cat, x.c.Score + TeamPlanner.AbilityFit(x.c.Cat, cls, catalog, weights).Bonus + x.Route.Points, x.Route))
-                .OrderByDescending(o => o.Score).ThenBy(o => o.Cat.Id)
+                .Select(x => new RouteCatOption(x.c.Cat, x.c.Score + TeamPlanner.AbilityFit(x.c.Cat, cls, catalog, weights).Bonus + x.Route.Points, x.Route)
+                {
+                    Brings = plan.Brings(x.c.Cat, cls),
+                })
+                .OrderByDescending(o => o.Score + plan.Points([(o.Cat, cls)])).ThenBy(o => o.Cat.Id)
                 .Take(othersPerClass)
                 .ToList();
             var (relevance, need) = Relevance(cls, profile, catalog);
@@ -521,11 +580,59 @@ public static class PathGuide
         }
 
         others = [.. others.OrderBy(o => o.InTeam).ThenByDescending(o => o.Relevance).ThenByDescending(o => o.Cats.Count > 0 ? o.Cats[0].Score : 0)];
-        return new PathGuideResult(profile, planner, team, best.Roles, best.Bonus, others);
+        return new PathGuideResult(profile, planner, team, covered, team?.Bonus ?? 0, others) { Readiness = readiness };
+    }
 
-        TeamRole Roles(TeamSuggestion t) => t.Members.Aggregate(TeamRole.None, (r, m) => r | HouseDefence.RolesOf(m.Cat, m.Class, catalog).Roles);
+    /// <summary>The warnings that need no route: a short team, no cats to choose between, frail cats.</summary>
+    /// <param name="able">How many cats could go.</param>
+    public static IReadOnlyList<PairReason> TeamWarnings(TeamSuggestion team, int able, TeamOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(team);
+        ArgumentNullException.ThrowIfNull(options);
+        var list = new List<PairReason>();
+        if (team.Members.Count < options.Size)
+        {
+            list.Add(new PairReason(ReasonKind.Bad, "Short team", string.Create(CultureInfo.InvariantCulture,
+                $"Only {team.Members.Count} of {options.Size}: no more cats can go now. Waiting a day or more for kittens to grow up, or taking in strays, is safer than going short."), 1));
+        }
+        else if (able <= options.Size)
+        {
+            list.Add(new PairReason(ReasonKind.Bad, "No choice", string.Create(CultureInfo.InvariantCulture,
+                $"Only {able} cats can go now, so all of them are in the team and the guide can only choose their classes, not better cats."), 0.9));
+        }
 
-        double Bonus(TeamRole covered) => profile.RoleNeeds.Where(r => covered.HasFlag(r.Key)).Sum(r => r.Value * RoleWeight);
+        var frail = team.Members.Select(m => (m.Cat.Name, Con: HouseDefence.FightStat(m.Cat, StatKind.Constitution, m.Class))).Where(m => m.Con < SafeCon - 1).ToList();
+        if (frail.Count > 0)
+        {
+            list.Add(new PairReason(frail.Count > 1 ? ReasonKind.Bad : ReasonKind.Mixed, "Frail cats",
+                $"{string.Join(", ", frail.Select(f => string.Create(CultureInfo.InvariantCulture, $"{f.Name} (about {Math.Max(1, f.Con * HealthPerCon)} health)")))}: keep {(frail.Count == 1 ? "it" : "them")} behind the others.", 0.8));
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// What the player should know before sending the team: too few cats to choose from, a short team, frail cats, and the fights
+    /// the team is least prepared for. Facts about the team and the save; how much they matter is ESTIMATED.
+    /// </summary>
+    public static IReadOnlyList<PairReason> Warnings(PathGuideResult result, TeamOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(options);
+        var list = new List<PairReason>();
+        if (result.Team is not { } team)
+        {
+            return list;
+        }
+
+        list.AddRange(TeamWarnings(team, result.Planner.Candidates.Count, options));
+        foreach (var r in result.Readiness.Where(r => r.Share < 0.5).OrderByDescending(r => r.Fight.Encounter.Kind == EncounterKind.Boss).ThenBy(r => r.Share).Take(3))
+        {
+            var missing = r.Answers.Where(a => a.Coverage < 0.5).OrderByDescending(a => a.Need.Weight).Select(a => a.Need.Label).Take(3).ToList();
+            list.Add(new PairReason(ReasonKind.Bad, "Weak point", $"{r.Fight.Encounter.Name} ({r.Fight.Chapter.Name}): the team lacks {string.Join("; ", missing)}. Take it if a cat is offered it on the way.", 0.7));
+        }
+
+        return list;
     }
 
     /// <summary>

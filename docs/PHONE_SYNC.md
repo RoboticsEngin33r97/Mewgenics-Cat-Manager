@@ -3,7 +3,7 @@
 How the desktop app shares a save with the user's own phone. Rules: CLAUDE.md §15. Status 2026-12-23: the computer's
 side and the shared libraries are built and tested. The Android app (`CatManager.Android`) works on a real phone: pairing, sync, fetching the game files over wifi and leafing
 through animated cats (0.1.1), the cat list and detail page (0.2.0), editing of notes (0.3.0) the family tree (0.4.0), the Breeding Planner (0.5.0), Pair Ranking with class colours (0.6.0), Colony Statistics (0.7.0) and the Team Builder (0.8.0).
-0.9.0 adds House Boss; it is built but not yet tried on a phone.
+0.9.0 adds House Boss and 0.10.0 the new Adventure Team; they are built but not yet tried on a phone.
 
 ## The app
 
@@ -22,7 +22,7 @@ through animated cats (0.1.1), the cat list and detail page (0.2.0), editing of 
 - **Best pairs**: the desktop's Pair Ranking (`PairRanker`) with the same goals, presets and weights (`RankingGoals`), and why each pair has its points.
 - **Statistics**: the desktop's Colony Statistics (`ColonyStatistics`) in three parts, filtered by status, class, sex and generation
   (`ColonySheet`, `ChartDrawing`). What the save cannot tell is listed as such. Role scores are only on the desktop.
-- **Team Builder**: the desktop's adventure teams (`TeamPlanner`, through `TeamSheet`): the suggested team, two alternatives, and why each cat takes its
+- **Team Builder**: the desktop's adventure teams (`AdventureGuide`, through `TeamSheet`): the suggested team, two alternatives, and why each cat takes its
   class. The unlocked classes are ticked on the phone and stay there; they are not synced. Path Guide is only on the desktop.
 - **House Boss**: the boss the save announces, how to prepare, and the retired cats to send against it or another boss (`HouseDefence`, `HouseBossGuide`,
   through `BossSheet`). The button on the list counts the days down. The portraits are in `swfs/portraits.swf`, offered from desktop 0.13.0 on.

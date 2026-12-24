@@ -61,6 +61,7 @@ public sealed partial class GameCatalog : IGameCatalog
                      && (n.StartsWith("data/abilities/", StringComparison.Ordinal) || n.StartsWith("data/passives/", StringComparison.Ordinal)
                          || n.StartsWith("data/items/", StringComparison.Ordinal) || n.StartsWith("data/mutations/", StringComparison.Ordinal)
                          || n.StartsWith("data/classes/", StringComparison.Ordinal)
+                         || n.StartsWith("data/ability_templates/", StringComparison.Ordinal)
                          || n == "data/keyword_tooltips.gon"
                          || n is "data/furniture_effects.gon" or "data/passive_pools.gon" or "data/catquotes.gon" or "data/npc_favor_unlocks.gon"))
                      .Order(StringComparer.Ordinal))
@@ -128,6 +129,7 @@ public sealed partial class GameCatalog : IGameCatalog
     private void Build(IEnumerable<(string Name, GonObject Root)> gons)
     {
         var abilityBlocks = new Dictionary<string, GonObject>(StringComparer.Ordinal);
+        var templates = new Dictionary<string, GonObject>(StringComparer.Ordinal);
         foreach (var (name, root) in gons)
         {
             if (name.StartsWith("data/abilities/", StringComparison.Ordinal))
@@ -137,6 +139,16 @@ public sealed partial class GameCatalog : IGameCatalog
                     if (v is GonObject o)
                     {
                         abilityBlocks[k] = o;
+                    }
+                }
+            }
+            else if (name.StartsWith("data/ability_templates/", StringComparison.Ordinal))
+            {
+                foreach (var (k, v) in root.Entries)
+                {
+                    if (v is GonObject o)
+                    {
+                        templates[k] = o;
                     }
                 }
             }
@@ -198,11 +210,11 @@ public sealed partial class GameCatalog : IGameCatalog
 
         foreach (var (k, o) in abilityBlocks)
         {
-            _abilities[k] = BuildAbility(k, o, abilityBlocks);
+            _abilities[k] = BuildAbility(k, o, abilityBlocks, templates);
         }
     }
 
-    private AbilityInfo BuildAbility(string id, GonObject block, Dictionary<string, GonObject> all)
+    private AbilityInfo BuildAbility(string id, GonObject block, Dictionary<string, GonObject> all, Dictionary<string, GonObject> templates)
     {
         var meta = block.Obj("meta");
         var variantOf = block.Str("variant_of") ?? meta?.Str("variant_of");
@@ -238,12 +250,119 @@ public sealed partial class GameCatalog : IGameCatalog
             at2 = parent is not null ? all.GetValueOrDefault(parent) : null;
         }
 
+        var shape = Shape(block, all, templates, functions.HasFlag(AbilityFunction.Damage));
         return new AbilityInfo(id, name ?? Humanize(id), _text.Get(meta?.Str("desc")), meta?.Str("class"), variantOf, icon, functions)
         {
             Elements = traits.Elements,
             Effects = traits.Effects,
             Knockback = traits.Knockback,
+            HitsFromAfar = shape.Afar,
+            HitsArea = shape.Area,
+            SelfOnly = shape.Self,
         };
+    }
+
+    /// <summary>Templates (data/ability_templates/ability_templates.gon) that are attacks, and whether they strike from a distance.</summary>
+    private static readonly Dictionary<string, bool> AttackTemplates = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["melee_attack"] = false, ["dash_attack"] = false, ["trample_dash"] = false, ["jump_attack"] = false,
+        ["ranged_attack"] = true, ["lobbed_attack"] = true, ["straightshot_attack"] = true,
+    };
+
+    /// <summary>
+    /// How an ability reaches its targets: <c>target.max_range</c> and <c>target.max_aoe</c>, each from the nearest block up
+    /// the variant_of chain that has it, else from the chain's <c>template</c>. For a line (every plain melee attack) the area is
+    /// its length, so one tile is a single target; for a straight shot it is the reach.
+    /// </summary>
+    private static (bool Afar, bool Area, bool Self) Shape(GonObject block, Dictionary<string, GonObject> all, Dictionary<string, GonObject> templates, bool damages)
+    {
+        string? range = null, aoe = null, template = null, mode = null;
+        int? custom = null;
+        GonObject? at = block;
+        for (var hops = 0; at is not null && hops < 8; hops++)
+        {
+            range ??= at.Obj("target")?.Str("max_range");
+            aoe ??= at.Obj("target")?.Str("max_aoe");
+            mode ??= at.Obj("target")?.Str("aoe_mode");
+            custom ??= (at.Obj("target")?["custom_aoe"] as GonList)?.Items.Count;
+            template ??= at.Str("template");
+            at = (at.Str("variant_of") ?? at.Obj("meta")?.Str("variant_of")) is { } parent ? all.GetValueOrDefault(parent) : null;
+        }
+
+        if (template is not null && templates.GetValueOrDefault("template_" + template)?.Obj("target") is { } t)
+        {
+            range ??= t.Str("max_range");
+            aoe ??= t.Str("max_aoe");
+            mode ??= t.Str("aoe_mode");
+        }
+
+        var attack = AttackTemplates.TryGetValue(template ?? "", out var ranged);
+        var far = LeadingNumber(range ?? "") is >= 3;
+        var size = LeadingNumber(aoe ?? "") ?? 0;
+        var wide = mode switch
+        {
+            "all" => true,
+            "custom" => custom is null or > 1,
+            "line" or "cone" => size >= 2,
+            null when template == "straightshot_attack" => false, // max_aoe is how far the shot flies
+            _ => size >= 1,
+        };
+        return ((attack && ranged) || (damages && !attack && far), (attack || damages) && wide, !attack && !wide && LeadingNumber(range ?? "") is 0);
+    }
+
+    /// <summary>Passive effects whose block names statuses that land on an enemy.</summary>
+    private static readonly HashSet<string> InflictingKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "AddStatusToBasicAttack", "AddTemporaryEffectsToBasicAttack", "AddStatusToExplosions", "AddStatusToElementDamage", "CritsApplyStatus",
+    };
+
+    /// <summary>The effect keys of one passive level, the statuses it inflicts and what it is immune to.</summary>
+    public static PassiveTraits ReadPassiveTraits(GonObject level)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var inflicts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var immune = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Walk(level, false, 0);
+        return new PassiveTraits(keys, inflicts, immune);
+
+        void Walk(GonObject o, bool onEnemy, int depth)
+        {
+            if (depth > 16)
+            {
+                return;
+            }
+
+            foreach (var (key, value) in o.Entries)
+            {
+                keys.Add(key);
+                if (onEnemy)
+                {
+                    inflicts.Add(key);
+                }
+
+                if (key == "PoisonThorns")
+                {
+                    inflicts.Add("Poison");
+                }
+
+                if (key is "StatusImmunity" or "ElementImmune")
+                {
+                    IEnumerable<string> names = value switch
+                    {
+                        GonList l => l.Items.OfType<GonScalar>().Select(x => x.Value),
+                        GonScalar x => x.Value.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries),
+                        _ => [],
+                    };
+                    immune.UnionWith(names.Select(n => n.Trim(' ', ',')));
+                }
+
+                if (value is GonObject child)
+                {
+                    Walk(child, onEnemy || InflictingKeys.Contains(key), depth + 1);
+                }
+            }
+        }
     }
 
     private sealed class AbilityTraits
@@ -398,7 +517,16 @@ public sealed partial class GameCatalog : IGameCatalog
         }
 
         var cls = block.Str("class");
-        return new PassiveInfo(id, _text.Get(block.Str("name")) ?? Humanize(id), cls, cls == "Disorder", desc, icons);
+        var traits = new Dictionary<int, PassiveTraits>();
+        foreach (var (k, v) in block.Entries)
+        {
+            if (v is GonObject lvl && int.TryParse(k, NumberStyles.Integer, CultureInfo.InvariantCulture, out var level))
+            {
+                traits[level] = ReadPassiveTraits(lvl);
+            }
+        }
+
+        return new PassiveInfo(id, _text.Get(block.Str("name")) ?? Humanize(id), cls, cls == "Disorder", desc, icons) { TraitsByLevel = traits };
     }
 
     private ItemInfo BuildItem(string id, GonObject block)
@@ -521,7 +649,16 @@ public sealed partial class GameCatalog : IGameCatalog
             var palette = block.Obj("graphics")?["palette"];
             var palettes = (palette is GonList pl ? pl.Items : palette is null ? [] : [palette]).OfType<GonScalar>()
                 .Select(s => int.TryParse(s.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var row) ? row : -1).Where(r => r >= 0).ToList();
-            _classes[id] = new ClassInfo(id, ClassName(id) ?? Humanize(id), mods, stats, advanced, idle, palettes);
+            _classes[id] = new ClassInfo(id, ClassName(id) ?? Humanize(id), mods, stats, advanced, idle, palettes)
+            {
+                AttackPool = Names("attack_pool"),
+                ExtraAttacks = block.Obj("innate_passives")?.Obj("TinkererBasicAttackSwitching")?.Str("throw_ability") is { } thrown ? [thrown] : [],
+                StarterAbilities = Names("starter_abilities"),
+                AbilityPool = Names("ability_pool"),
+                PassivePool = Names("passive_pool"),
+            };
+
+            IReadOnlyList<string> Names(string key) => block[key] is GonList l ? [.. l.Items.OfType<GonScalar>().Select(s => s.Value).Distinct()] : [];
         }
     }
 

@@ -11,8 +11,8 @@ namespace CatManager.Skia;
 /// <param name="Classes">Ids of the unlocked classes; null for the basic ones, until the user has ticked any.</param>
 public sealed record TeamWishes(IReadOnlySet<string>? Classes = null, int Size = TeamPlanner.MaxTeamSize, bool LeaveBreeders = false, bool WeighAbilities = true);
 
-/// <summary>The phone's Team Builder: the desktop's suggestions (<see cref="TeamPlanner"/>) for a small screen.</summary>
-public sealed record TeamSheet(string Summary, IReadOnlyList<TeamSuggestion> Teams)
+/// <summary>The phone's Team Builder: the desktop's suggestions (<see cref="AdventureGuide"/>) for a small screen.</summary>
+public sealed record TeamSheet(string Summary, IReadOnlyList<AdventureTeam> Teams)
 {
     /// <summary>The classes a collar can give, the basic ones first.</summary>
     public static IReadOnlyList<ClassInfo> Classes(IGameCatalog catalog)
@@ -35,8 +35,8 @@ public sealed record TeamSheet(string Summary, IReadOnlyList<TeamSuggestion> Tea
         var breeders = KeepOrGiveAdvisor.Breeders(colony, kinship, isFavourite);
         var options = new TeamOptions(Ticked(colony.Catalog, wishes), wishes.Size, LeaveHome: wishes.LeaveBreeders ? breeders : null, Breeders: breeders,
             Abilities: TeamAbilityWeights.Default with { WeighAbilities = wishes.WeighAbilities });
-        var result = TeamPlanner.Suggest(colony, options);
-        return new TeamSheet(TeamPlanner.Summary(result, options), result.Teams);
+        var result = AdventureGuide.Suggest(colony, options);
+        return new TeamSheet(AdventureGuide.Summary(result, options), result.Teams);
     }
 
     /// <summary>The collar of a class, as the game draws it.</summary>

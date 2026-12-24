@@ -35,7 +35,10 @@ public sealed record HouseDefenderRow(CatId Id, string Name, string ClassId, str
 }
 
 /// <summary>A suggested team.</summary>
-public sealed record TeamCard(string Title, string Summary, IReadOnlyList<TeamMemberRow> Members);
+public sealed record TeamCard(string Title, string Summary, IReadOnlyList<TeamMemberRow> Members, IReadOnlyList<PairReason> Answers, IReadOnlyList<PairReason> Warnings)
+{
+    public bool HasAnswers => Answers.Count > 0;
+}
 
 /// <summary>
 /// Team Builder: the team for the next adventure and the class each cat should take, from the collarless cats in the
@@ -394,16 +397,16 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         }
 
         var options = TeamOptionsNow();
-        var result = TeamPlanner.Suggest(colony, options);
+        var result = AdventureGuide.Suggest(colony, options);
         PathGuide.Refresh();
-        Summary = TeamPlanner.Summary(result, options);
+        Summary = AdventureGuide.Summary(result, options);
         for (var i = 0; i < result.Teams.Count; i++)
         {
-            var t = result.Teams[i];
+            var (t, answers, warnings) = result.Teams[i];
             Teams.Add(new TeamCard(i == 0 ? "Suggested adventure team" : Inv($"Alternative adventure team {i}"),
-                Inv($"Class score {t.Score:0.00} in all, {t.Mean:0.00} per cat"),
+                AdventureGuide.Explain(t),
                 [.. t.Members.Select(m => new TeamMemberRow(m.Cat.Id, m.Cat.Name, m.Class.Id, m.Class.Name,
-                    m.Total.ToString("0.00", CultureInfo.CurrentCulture), Inv($"#{m.Rank} of {m.Candidates} for {m.Class.Name}"), m.Explain(), m.Notes) { Sex = m.Cat.Record.Sex })]));
+                    m.Total.ToString("0.00", CultureInfo.CurrentCulture), Inv($"#{m.Rank} of {m.Candidates} for {m.Class.Name}"), m.Explain(), m.Notes) { Sex = m.Cat.Record.Sex })], answers, warnings));
         }
 
         var forSelected = ComputeBoss(colony);

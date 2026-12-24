@@ -17,6 +17,9 @@ public sealed record TeamMember(CatOverview Cat, ClassInfo Class, ClassProfile P
     /// <summary>Points against what the team will face (<see cref="TeamOptions.Against"/>); <see cref="BossFit.None"/> without.</summary>
     public BossFit Against { get; init; } = BossFit.None;
 
+    /// <summary>What <see cref="Against"/> is called in the explanation.</summary>
+    public string AgainstLabel { get; init; } = "route";
+
     /// <summary>The member's score for its class: the stat score plus the ability bonus, plus its points against the route.</summary>
     public double Total => Candidate.Score + Abilities.Bonus + Against.Points;
 
@@ -31,7 +34,7 @@ public sealed record TeamMember(CatOverview Cat, ClassInfo Class, ClassProfile P
 
         if (Against.Parts.Count > 0)
         {
-            text += string.Create(CultureInfo.InvariantCulture, $"; route {Against.Points:+0.##;-0.##;0} ({string.Join(", ", Against.Parts)})");
+            text += string.Create(CultureInfo.InvariantCulture, $"; {AgainstLabel} {Against.Points:+0.##;-0.##;0} ({string.Join(", ", Against.Parts)})");
         }
 
         return Abilities.Parts.Count + Against.Parts.Count == 0 ? text : text + string.Create(CultureInfo.InvariantCulture, $" → {Total:0.00}");
@@ -63,6 +66,9 @@ public sealed record ClassAbilityFit(double Bonus, IReadOnlyList<string> Parts, 
 public sealed record TeamSuggestion(IReadOnlyList<TeamMember> Members, double Score)
 {
     public double Mean => Members.Count == 0 ? 0 : Score / Members.Count;
+
+    /// <summary>Points for the team as a whole (<see cref="TeamOptions.TeamBonus"/>), not part of <see cref="Score"/>.</summary>
+    public double Bonus { get; init; }
 }
 
 /// <summary>What the team may use.</summary>
@@ -77,7 +83,17 @@ public sealed record TeamSuggestion(IReadOnlyList<TeamMember> Members, double Sc
 /// </param>
 public sealed record TeamOptions(IReadOnlySet<string> Classes, int Size = TeamPlanner.MaxTeamSize, int Alternatives = 2,
     IReadOnlySet<CatId>? LeaveHome = null, IReadOnlySet<CatId>? Breeders = null, TeamAbilityWeights? Abilities = null,
-    Func<CatOverview, ClassInfo, BossFit>? Against = null);
+    Func<CatOverview, ClassInfo, BossFit>? Against = null)
+{
+    /// <summary>What <see cref="Against"/> stands for in the explanations: "route", or "health" without a route.</summary>
+    public string AgainstLabel { get; init; } = "route";
+
+    /// <summary>
+    /// Points for the team as a whole (the Path Guide's fights, <see cref="FightPlan.Points"/>), added to the members' scores when
+    /// teams are compared. Null: none.
+    /// </summary>
+    public Func<IReadOnlyList<(CatOverview Cat, ClassInfo Class)>, double>? TeamBonus { get; init; }
+}
 
 /// <param name="Candidates">Cats that can take a class now (collarless, in the house, not retired, not a kitten), minus those left home.</param>
 /// <param name="LeftHome">Cats that could go but were left home.</param>
@@ -189,16 +205,112 @@ public static class TeamPlanner
         }
 
         var members = states.Keys.Max(m => BitOperations.PopCount((uint)m));
-        var teams = states.Where(kv => BitOperations.PopCount((uint)kv.Key) == members)
+        // The whole team counts too (TeamOptions.TeamBonus): the search above cannot see it, so improve its best teams by
+        // swapping a cat, a class, or both, until nothing helps.
+        var found = states.Where(kv => BitOperations.PopCount((uint)kv.Key) == members)
             .SelectMany(kv => kv.Value)
             .OrderByDescending(p => p.Score).ThenBy(p => p.Key, StringComparer.Ordinal)
             .Take(keep)
-            .Select(p => new TeamSuggestion([.. p.Picks
+            .Select(p => (Partial: p, Bonus: 0.0))
+            .ToList();
+        if (options.TeamBonus is { } teamBonus)
+        {
+            found = Improve(found.Select(f => f.Partial).ToList(), cats, classes.Select(c => c.Info).ToList(), score, teamBonus)
+                .Take(keep).ToList();
+        }
+
+        var teams = found
+            .Select(f => new TeamSuggestion([.. f.Partial.Picks
                 .Select(pick => Member(cats[pick.Cat], classes[pick.Class].Info, classes[pick.Class].Profile, score[pick.Cat][pick.Class], ranked[pick.Class], options,
                     OtherClassAbilities(cats[pick.Cat], classes[pick.Class].Info, colony.Catalog, weights)))
-                .OrderBy(m => m.Class.Advanced).ThenBy(m => m.Class.Name, StringComparer.Ordinal)], p.Score))
+                .OrderBy(m => m.Class.Advanced).ThenBy(m => m.Class.Name, StringComparer.Ordinal)], f.Partial.Score) { Bonus = f.Bonus })
             .ToList();
         return new TeamResult(teams, cats, [.. classes.Select(c => c.Info)], leftHome, kittens);
+    }
+
+    /// <summary>
+    /// Local search from each of <paramref name="starts"/>: take the single change (another cat, another class, both, or two
+    /// members trading classes) that raises Σ scores + team bonus the most, until none does. Not a proof of the best team, but it
+    /// starts from the best teams by scores. The order is fixed, so the result is the same every time.
+    /// </summary>
+    private static List<(Partial Partial, double Bonus)> Improve(List<Partial> starts, List<CatOverview> cats, List<ClassInfo> classes,
+        List<List<Fit>> score, Func<IReadOnlyList<(CatOverview Cat, ClassInfo Class)>, double> teamBonus)
+    {
+        const int options = 160;
+        var all = Enumerable.Range(0, cats.Count).SelectMany(i => Enumerable.Range(0, classes.Count).Select(j => (Cat: i, Class: j)))
+            .OrderByDescending(x => score[x.Cat][x.Class].Total + teamBonus([(cats[x.Cat], classes[x.Class])]))
+            .ThenBy(x => x.Cat).ThenBy(x => x.Class)
+            .Take(options)
+            .ToList();
+        var known = new Dictionary<string, (Partial Partial, double Bonus)>(StringComparer.Ordinal);
+
+        // One more start: the options in order, each cat and class once.
+        var greedy = new List<(int Cat, int Class)>();
+        foreach (var o in all.Where(_ => starts.Count > 0))
+        {
+            if (greedy.Count < starts[0].Picks.Count && greedy.All(g => g.Cat != o.Cat && g.Class != o.Class))
+            {
+                greedy.Add(o);
+            }
+        }
+
+        var from = starts.Select(s => s.Picks).ToList();
+        if (starts.Count > 0 && greedy.Count == starts[0].Picks.Count)
+        {
+            from.Add(greedy);
+        }
+
+        foreach (var start in from)
+        {
+            var at = Value(start);
+            for (var step = 0; step < 50; step++)
+            {
+                var best = at;
+                var picks = at.Partial.Picks;
+                for (var m = 0; m < picks.Count; m++)
+                {
+                    foreach (var o in all)
+                    {
+                        if (picks.Where((p, i) => i != m).All(p => p.Cat != o.Cat && p.Class != o.Class))
+                        {
+                            Try([.. picks.Select((p, i) => i == m ? o : p)]);
+                        }
+                    }
+
+                    for (var n = m + 1; n < picks.Count; n++)
+                    {
+                        Try([.. picks.Select((p, i) => i == m ? (p.Cat, picks[n].Class) : i == n ? (p.Cat, picks[m].Class) : p)]);
+                    }
+                }
+
+                if (Sum(best) <= Sum(at) + 1e-9)
+                {
+                    break;
+                }
+
+                at = best;
+
+                void Try(IReadOnlyList<(int Cat, int Class)> next)
+                {
+                    var v = Value(next);
+                    if (Sum(v) > Sum(best) + 1e-9)
+                    {
+                        best = v;
+                    }
+                }
+            }
+        }
+
+        return [.. known.Values.OrderByDescending(Sum).ThenBy(v => v.Partial.Key, StringComparer.Ordinal)];
+
+        static double Sum((Partial Partial, double Bonus) v) => v.Partial.Score + v.Bonus;
+
+        (Partial Partial, double Bonus) Value(IReadOnlyList<(int Cat, int Class)> picks)
+        {
+            var p = new Partial(picks.Sum(x => score[x.Cat][x.Class].Total), [.. picks.OrderBy(x => x.Cat)]);
+            return known.TryGetValue(p.Key, out var v) ? v
+                : known[p.Key] = (p, teamBonus([.. p.Picks.Select(x => (cats[x.Cat], classes[x.Class]))]));
+        }
     }
 
     /// <summary>How many cats can go and what keeps others home, and what is missing for a full team.</summary>
@@ -348,14 +460,15 @@ public static class TeamPlanner
                     $"{string.Join("; ", fit.Abilities.Parts)}. A class is offered more of its own abilities after fights, so these build on what the cat has (estimated weight)."), 0.8));
         }
 
+        var against = options.AgainstLabel == "route" ? "On this route" : "Health";
         foreach (var h in fit.Against.Helps)
         {
-            notes.Add(new PairReason(ReasonKind.Good, "On this route", h + ".", 0.85));
+            notes.Add(new PairReason(ReasonKind.Good, against, h + ".", 0.85));
         }
 
         foreach (var h in fit.Against.Hurts)
         {
-            notes.Add(new PairReason(ReasonKind.Bad, "On this route", h + ".", 0.7));
+            notes.Add(new PairReason(ReasonKind.Bad, against, h + ".", 0.7));
         }
 
         if (otherClasses.Count > 0)
@@ -382,7 +495,7 @@ public static class TeamPlanner
                 "Suggested to keep for breeding (Keep or Give Away). A cat can die on an adventure; it still breeds when it comes home retired.", 0.3));
         }
 
-        return new TeamMember(cat, cls, profile, me, rank, ranking.Count, notes, better, fit.Abilities) { Against = fit.Against };
+        return new TeamMember(cat, cls, profile, me, rank, ranking.Count, notes, better, fit.Abilities) { Against = fit.Against, AgainstLabel = options.AgainstLabel };
     }
 
     private static string Join(List<string> names) => names.Count switch

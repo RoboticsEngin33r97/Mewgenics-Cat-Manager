@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### 0.14.0: Teams chosen fight by fight (2026-12-24)
+
+#### Path Guide (2026-12-24)
+
+- Path Guide now chooses the team fight by fight. It reads what each cat's own abilities and passives do and matches them with every boss and miniboss on the route: their traits, the statuses they apply and the wiki's advice. The fight the team is least prepared for counts extra.
+- Cats with little health lose points; passives that keep a cat alive give some.
+- Each fight shows how many of the answers the team has. Click it to see who has which, what a class may be offered, and what nobody has.
+- Warnings before you go: a short team, no cats to choose between, frail cats, and the fights with the weakest preparation.
+- Fixed: abilities that hit from afar or hit an area are now recognised (the reach is in the game's ability templates, which were not read); before, one of the Hunter's 60 abilities was known as ranged.
+- The numbers are estimates and show preparation, not a chance of winning (BREEDING_FORMULAS.md §26a).
+- Path Guide and the Adventure Team count what a class brings: its basic attack (a Necromancer hits from afar, a Cleric's attack heals), and the chance of the ability and the passive a cat gets with the collar, from the game's own lists.
+- Fixed: a plain melee hit was counted as area damage, a holy heal as Holy damage; raising the dead now counts as summons.
+
+#### Adventure Team (2026-12-24)
+
+- The Adventure Team now looks at more than stats and class: cats with little health lose points, and the team as a whole gets points for what it can answer in the bosses and minibosses of all areas you have unlocked.
+- Each team shows what helps in most fights (healing, Cleanse, a front line, ranged and area damage, stuns), who has it and what is missing, with the same warnings as Path Guide.
+- "Weigh the cats' abilities" off still gives a team from stats alone.
+- House Boss: abilities that hit from afar now give the ranged role, and a heal a cat can only give itself no longer makes it a healer.
+- Phone app 0.10.0: the same teams, warnings and answers in its Team Builder.
+
 ### 0.13.0: Phone sync, cats that look like the game's (2026-12-23)
 
 #### Phone sync (2026-12-23)

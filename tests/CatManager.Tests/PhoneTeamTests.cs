@@ -31,14 +31,15 @@ public class PhoneTeamTests
         foreach (var wishes in asked)
         {
             var sheet = TeamSheet.Of(phone, kinship, id => id == favourite, wishes);
-            var expected = TeamPlanner.Suggest(desktop, new TeamOptions(wishes.Classes ?? basic, wishes.Size, 2, wishes.LeaveBreeders ? breeders : null, breeders,
+            var expected = AdventureGuide.Suggest(desktop, new TeamOptions(wishes.Classes ?? basic, wishes.Size, 2, wishes.LeaveBreeders ? breeders : null, breeders,
                 TeamAbilityWeights.Default with { WeighAbilities = wishes.WeighAbilities }));
-            static IEnumerable<string> Lines(IEnumerable<TeamSuggestion> teams) =>
-                teams.SelectMany(t => t.Members.Select(m => $"{t.Score:0.000} {m.Cat.Id} {m.Class.Id} {m.Rank}/{m.Candidates} {m.Explain()} | {string.Join(" | ", m.Notes)}"));
+            static IEnumerable<string> Lines(IEnumerable<AdventureTeam> teams) =>
+                teams.SelectMany(t => t.Team.Members.Select(m => $"{t.Team.Score:0.000} {t.Team.Bonus:0.000} {string.Join(" | ", t.Answers.Concat(t.Warnings))} {m.Cat.Id} {m.Class.Id} {m.Rank}/{m.Candidates} {m.Explain()} | {string.Join(" | ", m.Notes)}"));
             Assert.Equal(Lines(expected.Teams), Lines(sheet.Teams));
-            Assert.All(sheet.Teams, t => Assert.InRange(t.Members.Count, 1, wishes.Size));
+            Assert.All(sheet.Teams, t => Assert.InRange(t.Team.Members.Count, 1, wishes.Size));
         }
 
+        Assert.Contains(asked, w => TeamSheet.Of(phone, kinship, _ => false, w).Teams.Any(t => t.Answers.Count > 0 && t.Team.Bonus > 0));
         Assert.NotEmpty(TeamSheet.Of(phone, kinship, _ => false, new()).Teams);
         var none = TeamSheet.Of(phone, kinship, _ => false, new(new HashSet<string>()));
         Assert.Empty(none.Teams);

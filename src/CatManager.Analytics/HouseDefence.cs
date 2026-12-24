@@ -142,8 +142,8 @@ public static class HouseDefence
         ArgumentNullException.ThrowIfNull(ability);
         var r = TeamRole.None;
         r |= ability.Functions.HasFlag(AbilityFunction.Defense) ? TeamRole.FrontLine : TeamRole.None;
-        r |= ability.Functions.HasFlag(AbilityFunction.Heal) ? TeamRole.Healer : TeamRole.None;
-        r |= ability.Functions.HasFlag(AbilityFunction.RangedDamage) ? TeamRole.Ranged : TeamRole.None;
+        r |= ability.Functions.HasFlag(AbilityFunction.Heal) && !ability.SelfOnly ? TeamRole.Healer : TeamRole.None;
+        r |= ability.HitsFromAfar || ability.Functions.HasFlag(AbilityFunction.RangedDamage) ? TeamRole.Ranged : TeamRole.None;
         return r;
     }
 

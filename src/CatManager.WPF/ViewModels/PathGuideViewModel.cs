@@ -122,6 +122,17 @@ public sealed partial class RouteFightRow(string chapter, string name, string ki
     /// <summary>What the wiki says works against it and what to watch out for (DOCUMENTED); null when there is no note.</summary>
     public EnemyNote? Note { get; init; }
 
+    /// <summary>What helps in this fight and who in the team has it; empty when the fight cannot be met or there is no team.</summary>
+    public IReadOnlyList<PairReason> Answers { get; init; } = [];
+
+    /// <summary>"Team has 3 of 4 answers", or empty.</summary>
+    public string Prepared { get; init; } = "";
+
+    /// <summary>How well the team is prepared: <see cref="ReasonKind.Good"/> from three quarters, <see cref="ReasonKind.Bad"/> below half.</summary>
+    public ReasonKind PreparedKind { get; init; }
+
+    public bool HasAnswers => Answers.Count > 0;
+
     /// <summary>Its enemies, main one first, for the detail card.</summary>
     public IReadOnlyList<EnemyDetailRow> Enemies { get; init; } = [];
 }
@@ -228,6 +239,9 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
     public ObservableCollection<PairReason> Threats { get; } = [];
 
     public ObservableCollection<TeamMemberRow> Team { get; } = [];
+
+    /// <summary>What to know before sending the team (<see cref="PathGuide.Warnings"/>).</summary>
+    public ObservableCollection<PairReason> Warnings { get; } = [];
 
     public ObservableCollection<RouteRoleRow> Others { get; } = [];
 
@@ -415,6 +429,7 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
         Fights.Clear();
         Threats.Clear();
         Team.Clear();
+        Warnings.Clear();
         Others.Clear();
         HasRoute = Route.Count > 0;
         if (_colony is not { } colony || _options is null)
@@ -452,10 +467,18 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
         Status = Inv($"Act {_map.Find(Route[0])?.Act}, {Route.Count} area{(Route.Count == 1 ? "" : "s")}. Click another area to change the route; areas you have not unlocked are greyed out and locked.");
         var catAbilities = colony.Catalog.AllAbilities.Where(a => a.Class is not null)
             .GroupBy(a => a.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var options = _options();
+        var result = PathGuide.Suggest(colony, profile, options);
+        foreach (var w in PathGuide.Warnings(result, options))
+        {
+            Warnings.Add(w);
+        }
+
         foreach (var e in profile.Encounters)
         {
             var enemies = e.Encounter.Enemies.Select(id => colony.Catalog.Enemy(id)).OfType<EnemyInfo>().ToList();
             var hp = enemies.Where(x => x.Health is not null).Select(x => Inv($"{x.Name} {x.Health} HP")).ToList();
+            var ready = result.Readiness.FirstOrDefault(r => r.Fight.Chapter.Id == e.Chapter.Id && r.Fight.Encounter.Id == e.Encounter.Id);
             var pool = profile.Encounters.Count(o => o.Chapter == e.Chapter && o.Encounter.Kind == e.Encounter.Kind && o.Available);
             Fights.Add(new RouteFightRow(e.Chapter.Name, e.Encounter.Name, e.Encounter.Kind == EncounterKind.Boss ? "Boss" : "Miniboss",
                 !e.Available ? "not unlocked yet" : e.Chance >= 0.999 ? "always" : Inv($"{e.Chance:P0}"), string.Join(", ", hp), e.Portraits)
@@ -465,6 +488,9 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
                 Enemies = [.. enemies.Select(x => Detail(x, colony.Catalog, catAbilities))],
                 Quote = e.Encounter.Quotes.Count > 0 ? "“" + e.Encounter.Quotes[0] + "”" : null,
                 Note = EnemyNotes.For(e.Chapter.Id, e.Encounter.Id),
+                Answers = ready is null ? [] : [.. ready.Answers.Select(Answer)],
+                Prepared = ready is null ? "" : Inv($"Team has {ready.Answers.Count(a => a.Sure)} of {ready.Answers.Count} answers"),
+                PreparedKind = ready is null || ready.Share >= 0.75 ? ReasonKind.Good : ready.Share < 0.5 ? ReasonKind.Bad : ReasonKind.Mixed,
             });
         }
 
@@ -475,14 +501,8 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
             Threats.Add(t);
         }
 
-        ThreatSummary = Inv($"Boss health on this route: up to {profile.BossHealth} HP in all. The team above is weighed for: ")
-            + string.Join(", ", profile.RoleNeeds.Where(r => r.Value > 1.05).OrderByDescending(r => r.Value)
-                .Select(r => Inv($"{HouseDefence.RoleName(r.Key)} ({r.Value:0.#} of 3)")).DefaultIfEmpty("no role above the others"))
-            + (profile.Counters.Counters.Count == 0 ? "." : "; " + string.Join(", ", profile.Counters.Counters.Take(4)
-                .Select(c => Inv($"{c.Value} {(c.Points > 0 ? "helps" : "hurts")} ({c.Points:+0.#;-0.#})"))) + ".");
+        ThreatSummary = Inv($"Boss health on this route: up to {profile.BossHealth} HP in all. The team above is chosen to answer each of these fights, the one it is least prepared for counted extra.");
 
-        var options = _options();
-        var result = PathGuide.Suggest(colony, profile, options);
         if (result.Team is { } team)
         {
             foreach (var m in team.Members)
@@ -493,13 +513,8 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
                     Inv($"#{m.Rank} of {m.Candidates} for {m.Class.Name}"), m.Explain(), m.Notes) { Sex = m.Cat.Record.Sex });
             }
 
-            TeamSummary = Inv($"Score {team.Score + result.RoleBonus:0.00}: class scores with route points {team.Score:0.00}, plus {result.RoleBonus:0.00} for the roles covered (")
-                + (result.Covered == TeamRole.None ? "none" : HouseDefence.RoleNames(result.Covered)) + ")."
-                + (HouseDefence.AllRoles & ~result.Covered) switch
-                {
-                    TeamRole.None => "",
-                    var missing => $" Nobody plays {HouseDefence.RoleNames(missing)}.",
-                };
+            TeamSummary = Inv($"Score {team.Score + team.Bonus:0.00}: the cats in their classes {team.Score:0.00} (stats, abilities, passives, health), plus {team.Bonus:0.00} of {FightPlan.ReadinessWeight + FightPlan.WeakestWeight:0} for what they can answer in the fights below.")
+                + (result.Readiness.Count == 0 ? "" : Inv($" They have {result.Readiness.Sum(r => r.Answers.Count(a => a.Sure))} of {result.Readiness.Sum(r => r.Answers.Count)} answers already."));
         }
         else
         {
@@ -512,8 +527,15 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
         {
             Others.Add(new RouteRoleRow(o.Class.Id, o.Class.Name, o.InTeam ? (o.Need.Length > 0 ? o.Need + ". In the team above." : "In the team above.") : o.Need,
                 o.InTeam, [.. o.Cats.Select(c => new RouteCatRow(c.Cat.Id, c.Cat.Name, c.Score.ToString("0.00", CultureInfo.CurrentCulture),
-                    c.Route.Parts.Count == 0 ? "" : string.Join(", ", c.Route.Parts)) { Sex = c.Cat.Record.Sex })]));
+                    string.Join(Environment.NewLine, c.Brings.Append(string.Join(", ", c.Route.Parts)).Where(x => x.Length > 0))) { Sex = c.Cat.Record.Sex })]));
         }
+    }
+
+    /// <summary>One thing that helps in a fight: green when a cat has it, amber when a class may be offered it, red when nobody can.</summary>
+    private static PairReason Answer(NeedAnswer a)
+    {
+        var from = a.Need.FromWiki ? " (wiki)" : "";
+        return a.Describe(a.Need.Label + from);
     }
 
     /// <summary>How the fight gets into its chapter's pool and how likely it is, for the detail card.</summary>
