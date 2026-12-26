@@ -47,6 +47,9 @@ public sealed record BossCounter(CounterKind Kind, string Value, double Points, 
 public sealed record HouseBossProfile(string Id, string Name, int Act, string Health, string Summary, string Source,
     IReadOnlyDictionary<StatKind, double> StatWeights, IReadOnlyList<BossCounter> Counters, IReadOnlyDictionary<TeamRole, double> RoleWeights)
 {
+    /// <summary>The numbers of <see cref="Health"/> added up ("250 head + 250 body" = 500); 400, the first boss's, when no boss is chosen.</summary>
+    public int TotalHealth => Health.Split(' ').Sum(w => int.TryParse(w, out var n) ? n : 0) is > 0 and var sum ? sum : HouseBosses.UsualHealth;
+
     public double StatWeight(StatKind k) => StatWeights.GetValueOrDefault(k, 1);
 
     /// <summary>The boss's portraits in swfs/portraits.swf (two for the kaiju fight), drawn from the user's installation.</summary>
@@ -64,6 +67,9 @@ public sealed record BossFit(double Points, IReadOnlyList<string> Parts, IReadOn
 /// <summary>The nine house boss fights in the game (data/house_boss_info.gon) and their counters (wiki).</summary>
 public static class HouseBosses
 {
+    /// <summary>Health to measure a team against when no boss is chosen: Guillotina's.</summary>
+    public const int UsualHealth = 400;
+
     private static readonly IReadOnlyDictionary<StatKind, double> Even = new Dictionary<StatKind, double>();
     private static readonly IReadOnlyDictionary<TeamRole, double> DefaultRoles = new Dictionary<TeamRole, double>();
 

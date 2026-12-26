@@ -259,8 +259,65 @@ public sealed partial class GameCatalog : IGameCatalog
             HitsFromAfar = shape.Afar,
             HitsArea = shape.Area,
             SelfOnly = shape.Self,
+            Attack = Attack(block, all, templates),
         };
     }
+
+    /// <summary>
+    /// The damage of one use: <c>damage_instance.damage</c>, <c>target.multihit</c> and <c>cost</c>, each from the nearest block up the
+    /// variant_of chain that has it, else from the chain's <c>template</c>. Null for no damage, for heals and summons, and for sums this does not read (X, a stat).
+    /// </summary>
+    private static AttackDamage? Attack(GonObject block, Dictionary<string, GonObject> all, Dictionary<string, GonObject> templates)
+    {
+        var chain = new List<GonObject>();
+        for (var at = block; at is not null && chain.Count < 8; at = (at.Str("variant_of") ?? at.Obj("meta")?.Str("variant_of")) is { } parent ? all.GetValueOrDefault(parent) : null)
+        {
+            chain.Add(at);
+        }
+
+        var template = chain.Select(b => b.Str("template")).FirstOrDefault(t => t is not null);
+        if (chain.All(b => b.Obj("damage_instance")?.Str("damage") is null)
+            && (template == "spawn" || chain.Any(b => b.Obj("damage_instance") is { } d && (d.Str("heal") ?? d.Str("raw_damage")) is not null)))
+        {
+            return null; // it places something, or it heals: the template's damage does not apply
+        }
+
+        if (template is not null && templates.GetValueOrDefault("template_" + template) is { } basis)
+        {
+            chain.Add(basis);
+        }
+
+        string? Nearest(string section, string key) => chain.Select(b => b.Obj(section)?.Str(key)).FirstOrDefault(v => v is not null);
+        bool Yes(string key) => Nearest("cost", key) == "true";
+        if (DamageSum().Match((Nearest("damage_instance", "damage") ?? "").Replace(" ", "", StringComparison.Ordinal)) is not { Success: true } sum)
+        {
+            return null;
+        }
+
+        var scale = sum.Groups["bonus"].Value switch
+        {
+            "melee_damage" => DamageScale.Melee,
+            "melee_ability_damage" => DamageScale.MeleeAbility,
+            "ranged_damage" => DamageScale.Ranged,
+            _ => DamageScale.None,
+        };
+        var amount = int.Parse(sum.Groups["base"].Value, CultureInfo.InvariantCulture);
+        if (amount == 0 && scale == DamageScale.None)
+        {
+            return null;
+        }
+
+        var hits = LeadingNumber(Nearest("target", "multihit") ?? "") is { } n and > 0 ? n
+            : LeadingNumber(Nearest("target", "multihit_min") ?? "") is { } min && LeadingNumber(Nearest("target", "multihit_max") ?? "") is { } max ? (min + max) / 2.0 : 1;
+        var mana = Nearest("cost", "mana") ?? "";
+        return new AttackDamage(amount, scale, hits, sum.Groups["half"].Success, LeadingNumber(mana) ?? 0,
+            TakesAction: !Yes("infcantrip") && !Yes("cantrip"),
+            OncePerTurn: !Yes("infcantrip") || mana.Contains('X', StringComparison.Ordinal), // a cost that grows with each cast
+            OncePerFight: Yes("once_per_fight"));
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^""?\(?(?<base>\d+)(\+bonus_(?<bonus>\w+?))?(?<half>\+1\)/2)?""?$")]
+    private static partial System.Text.RegularExpressions.Regex DamageSum();
 
     /// <summary>Templates (data/ability_templates/ability_templates.gon) that are attacks, and whether they strike from a distance.</summary>
     private static readonly Dictionary<string, bool> AttackTemplates = new(StringComparer.OrdinalIgnoreCase)

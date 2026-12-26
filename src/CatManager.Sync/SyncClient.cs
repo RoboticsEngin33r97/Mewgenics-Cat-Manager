@@ -15,7 +15,8 @@ public sealed class SyncRefusedException(string message, bool notPaired) : Excep
 /// <summary>A connection from the phone to its computer. Speaks only to the machine whose certificate it was given.</summary>
 public sealed class SyncClient : IAsyncDisposable
 {
-    private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(3), AnswerTime = TimeSpan.FromSeconds(60);
+    // An address where nobody answers is given up soon. A computer that did answer may be busy, so its handshake gets longer.
+    private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(3), HandshakeTime = TimeSpan.FromSeconds(15), AnswerTime = TimeSpan.FromSeconds(60);
     private readonly TcpClient _tcp;
     private readonly SslStream _tls;
 
@@ -51,6 +52,7 @@ public sealed class SyncClient : IAsyncDisposable
             try
             {
                 await tcp.ConnectAsync(address, port, cts.Token).ConfigureAwait(false);
+                cts.CancelAfter(HandshakeTime);
                 tls = new SslStream(tcp.GetStream());
 
                 // The certificate is self-signed on purpose. It is trusted for one reason only: it is the very one shown in the QR code.

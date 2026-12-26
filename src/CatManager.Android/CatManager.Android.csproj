@@ -12,8 +12,8 @@
     <RootNamespace>CatManager.Phone</RootNamespace>
     <ApplicationTitle>Cat Manager</ApplicationTitle>
     <ApplicationId>org.mewgenicscatmanager.phone</ApplicationId>
-    <ApplicationDisplayVersion>0.10.0</ApplicationDisplayVersion>
-    <ApplicationVersion>11</ApplicationVersion>
+    <ApplicationDisplayVersion>0.11.0</ApplicationDisplayVersion>
+    <ApplicationVersion>12</ApplicationVersion>
     <SupportedOSPlatformVersion>29.0</SupportedOSPlatformVersion>
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
     <AndroidPackageFormat>apk</AndroidPackageFormat>

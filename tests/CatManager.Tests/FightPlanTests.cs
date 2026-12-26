@@ -119,6 +119,28 @@ public class FightPlanTests
     }
 
     [Fact]
+    public void Damage_adds_up_over_the_team_and_is_measured_against_health_and_brace()
+    {
+        AbilityInfo[] abilities = [Ability("Hit", f: AbilityFunction.Damage) with { Attack = new(8, DamageScale.None, TakesAction: true) }];
+        FightReadiness Ready(int cats, params KeyValuePair<string, string?>[] passives)
+        {
+            var catalog = new Catalog(Map, [new("lich", "Lich", 400, null, false, passives, [])], abilities, []);
+            var colony = Colony(catalog, [.. Enumerable.Range(1, cats).Select(i => Cat(i, [5, 5, 5, 5, 5, 5, 5], "Hit"))]);
+            var plan = new FightPlan(PathGuide.Encounters(Route, ["tomb"]), catalog);
+            return plan.Readiness([.. colony.Cats.Values.Select(c => (c, AllClasses[0]))])[0];
+        }
+
+        NeedAnswer Damage(FightReadiness r) => Assert.Single(r.Answers, a => a.Detail is not null);
+        Assert.Equal(0.2, Damage(Ready(1)).Coverage, 9); // 8 a turn, 80 of 400 in ten turns
+        Assert.Equal(0.8, Damage(Ready(4)).Coverage, 9);
+        var brace = Damage(Ready(4, new KeyValuePair<string, string?>("Brace", "10")));
+        Assert.Equal(0.1, brace.Coverage, 9);            // every hit does 1
+        Assert.Contains("Brace 10", brace.Need.Label, StringComparison.Ordinal);
+        Assert.Equal(ReasonKind.Bad, brace.Describe(brace.Need.Label).Kind);
+        Assert.True(Ready(4).Share > Ready(1).Share);
+    }
+
+    [Fact]
     public void A_second_cat_with_the_same_answer_adds_nothing_and_a_heal_for_itself_is_no_healer()
     {
         var catalog = Game();

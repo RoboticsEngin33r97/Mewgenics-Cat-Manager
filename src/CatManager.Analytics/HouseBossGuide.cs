@@ -78,6 +78,12 @@ public static class HouseBossGuide
             text += result.Missing != TeamRole.None ? $" No {HouseDefence.RoleNames(result.Missing)} among them." : "";
         }
 
+        if (weighAbilities && result.BossHealth > 0)
+        {
+            text += $" It does {DamageEstimate.Text(result.Damage, result.BossHealth)} (estimate).";
+            text += DamageEstimate.Share(result.Damage, result.BossHealth) < 0.8 ? " That is low: a long fight is dangerous, so give them weapons or wait for stronger cats if you can." : "";
+        }
+
         return HouseBosses.IsAny(boss) ? text
             : text + Inv($" {result.Defenders.Count(d => d.Boss.Helps.Count > 0)} of the {result.Defenders.Count} have something that helps against {boss.Name}.");
     }

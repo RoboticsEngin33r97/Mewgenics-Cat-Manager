@@ -187,6 +187,31 @@ public class TeamPlannerTests
     }
 
     [Fact]
+    public void A_hard_hitter_goes_before_a_second_healer()
+    {
+        // The healers have better stats and passives, but two of them leave the team short of damage against 400 health.
+        var abilities = new Dictionary<string, AbilityInfo>
+        {
+            ["Smash"] = new("Smash", "Smash", null, null, null, null, AbilityFunction.Damage) { Attack = new(12, DamageScale.None, Mana: 5) },
+            ["Mend"] = new("Mend", "Mend", null, null, null, null, AbilityFunction.Heal),
+        };
+        var colony = Colony(abilities,
+            Cat(1, [5, 5, 5, 5, 5, 5, 5], "Fighter", Retired, abilities: ["Smash"]), Cat(2, [5, 5, 5, 5, 5, 5, 5], "Hunter", Retired, abilities: ["Smash"]),
+            Cat(3, [6, 6, 6, 6, 6, 6, 6], "Medic", Retired, abilities: ["Mend"]), Cat(4, [6, 6, 6, 6, 6, 6, 6], "Medic", Retired, abilities: ["Mend"]),
+            Cat(5, [5, 5, 5, 5, 5, 5, 5], "Colorless", Retired, abilities: ["Smash"]));
+
+        List<long> Team(HouseDefenceWeights w) => [.. HouseDefence.Suggest(colony, weights: w).Defenders.Select(d => d.Cat.Id.Value).Order()];
+        Assert.Equal([1, 2, 3, 4], Team(new HouseDefenceWeights(Damage: 0)));
+        Assert.Equal([1, 2, 3, 5], Team(HouseDefenceWeights.Default));
+
+        var result = HouseDefence.Suggest(colony);
+        Assert.Equal(400, result.BossHealth);
+        Assert.Equal(result.Score, result.Defenders.Sum(d => d.Score) + result.RoleBonus + result.DamageBonus, 9);
+        Assert.Contains("damage a turn against 400 health", HouseBossGuide.Summary(result, HouseBosses.Any, true), StringComparison.Ordinal);
+        Assert.DoesNotContain("damage a turn", HouseBossGuide.Summary(HouseDefence.Suggest(colony, weights: new HouseDefenceWeights(WeighAbilities: false)), HouseBosses.Any, false), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void House_boss_picks_the_four_retired_cats_with_the_highest_fight_score()
     {
         // Cat 6 is the strongest but not retired; cat 7 is retired but dead.

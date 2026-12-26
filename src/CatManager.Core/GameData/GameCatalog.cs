@@ -107,7 +107,27 @@ public sealed record AbilityInfo(string Id, string Name, string? Description, st
 
     /// <summary>It only affects the cat itself (<c>max_range</c> 0 and no area): a status it applies is the cat's own, e.g. the sleep of Cat Nap.</summary>
     public bool SelfOnly { get; init; }
+
+    /// <summary>Its damage and what a use costs; null when it does none or the game data writes it in a way this app does not read.</summary>
+    public AttackDamage? Attack { get; init; }
 }
+
+/// <summary>The stat an attack's damage grows with (the game data's bonus_melee_damage, bonus_melee_ability_damage, bonus_ranged_damage).</summary>
+public enum DamageScale
+{
+    /// <summary>None: spells and fixed damage.</summary>
+    None,
+    Melee,
+    MeleeAbility,
+    Ranged,
+}
+
+/// <summary>An attack's damage as the game data states it (<c>damage_instance.damage</c>, <c>target.multihit</c>, <c>cost</c>).</summary>
+/// <param name="Base">Damage of one hit before the stat bonus.</param>
+/// <param name="Halved">The sum of base and bonus is halved, rounded up (the Monk's basic attack).</param>
+/// <param name="TakesAction">It uses the turn's action, as a basic attack does; the others only cost mana.</param>
+public sealed record AttackDamage(int Base, DamageScale Scale, double Hits = 1, bool Halved = false, int Mana = 0, bool TakesAction = false,
+    bool OncePerTurn = false, bool OncePerFight = false);
 
 /// <summary>What one level of a passive does, as far as the game data says it with plain keys (data/passives).</summary>
 /// <param name="Keys">Every effect key in the level's block (HealthRegenUp, Shield, DodgeChance, …).</param>

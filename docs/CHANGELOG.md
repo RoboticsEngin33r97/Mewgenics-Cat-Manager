@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.15.0: Damage counts (2026-12-26)
+
+- Path Guide, the Adventure Team and House Boss now count damage: about how much the team does per turn, against the boss's health and Brace. A team that hits too weakly gets a warning, and a second healer no longer takes the place of a cat that can win the fight. An estimate (BREEDING_FORMULAS.md §27).
+- Phone sync: a computer that is busy when the phone connects is no longer taken for one that is away.
+- Phone app 0.11.0: the same damage estimate in its teams, and the connection fix.
+
 ### 0.14.0: Teams chosen fight by fight (2026-12-24)
 
 #### Path Guide (2026-12-24)

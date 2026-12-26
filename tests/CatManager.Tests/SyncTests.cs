@@ -246,7 +246,7 @@ public sealed class SyncTests : IDisposable
             }
         };
         using var phone = new PhoneLibrary(_dir, SecurePack.NewKey()) { KeepGameData = true };
-        await phone.PairAsync(server.NewPairingLink() with { Hosts = ["127.0.0.1"] }, "p");
+        Assert.True(await phone.PairAsync(server.NewPairingLink() with { Hosts = ["127.0.0.1"] }, "p"));
         Assert.Equal(SyncOutcome.Offline, await phone.SyncAsync());
         Assert.Equal([5, 5], phone.Game!.Read("swfs/catparts.swf"));
         Assert.False(phone.Game.Contains("audio/voices/tom/a.wav"));
@@ -266,7 +266,7 @@ public sealed class SyncTests : IDisposable
         using var server = new SyncServer(identity, new Computer());
         server.Start(0, IPAddress.Loopback);
         using var phone = new PhoneLibrary(_dir, SecurePack.NewKey());
-        await phone.PairAsync(server.NewPairingLink() with { Hosts = ["127.0.0.1"] }, "p");
+        Assert.True(await phone.PairAsync(server.NewPairingLink() with { Hosts = ["127.0.0.1"] }, "p"));
         Assert.Equal(SyncOutcome.Synced, await phone.SyncAsync());
         Assert.NotNull(phone.OpenSave);
         Assert.False(File.Exists(Path.Combine(_dir, "g.bin")));
@@ -281,6 +281,27 @@ public sealed class SyncTests : IDisposable
     }
 
     [Fact]
+    public async Task A_busy_computer_is_not_taken_for_an_absent_one()
+    {
+        using var identity = new SyncIdentity(null, _ => { });
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var serve = Task.Run(async () =>
+        {
+            using var tcp = await listener.AcceptTcpClientAsync();
+            await Task.Delay(TimeSpan.FromSeconds(4)); // longer than an address that does not answer gets
+            await using var tls = new System.Net.Security.SslStream(tcp.GetStream());
+            await tls.AuthenticateAsServerAsync(identity.Certificate);
+        });
+        await using (var client = await SyncClient.ConnectAsync(["127.0.0.1"], ((IPEndPoint)listener.LocalEndpoint).Port, identity.Fingerprint))
+        {
+            Assert.NotNull(client);
+        }
+
+        await serve;
+    }
+
+    [Fact]
     public async Task An_edit_made_while_syncing_is_not_lost()
     {
         using var identity = new SyncIdentity(null, _ => { });
@@ -288,8 +309,8 @@ public sealed class SyncTests : IDisposable
         using var server = new SyncServer(identity, pc);
         server.Start(0, IPAddress.Loopback);
         using var phone = new PhoneLibrary(_dir, SecurePack.NewKey()) { KeepGameData = true };
-        await phone.PairAsync(server.NewPairingLink() with { Hosts = ["127.0.0.1"] }, "p");
-        await phone.SyncAsync();
+        Assert.True(await phone.PairAsync(server.NewPairingLink() with { Hosts = ["127.0.0.1"] }, "p"));
+        Assert.Equal(SyncOutcome.Synced, await phone.SyncAsync());
         phone.Edit("steam/a.sav", 1, N("one"));
         pc.BeforeMerge = () =>
         {
@@ -297,9 +318,9 @@ public sealed class SyncTests : IDisposable
             phone.Edit("steam/a.sav", 1, N("one two"));
             return Task.CompletedTask;
         };
-        await phone.SyncAsync();
+        Assert.Equal(SyncOutcome.Synced, await phone.SyncAsync());
         Assert.Equal("one two", phone.Notes("steam/a.sav", 1).Note);
-        await phone.SyncAsync();
+        Assert.Equal(SyncOutcome.Synced, await phone.SyncAsync());
         Assert.Equal("one two", pc.Notes["steam/a.sav"][1].Note);
         Assert.Equal(0, phone.PendingEdits);
     }
@@ -312,14 +333,14 @@ public sealed class SyncTests : IDisposable
         using var server = new SyncServer(identity, pc);
         server.Start(0, IPAddress.Loopback);
         using var phone = new PhoneLibrary(_dir, SecurePack.NewKey());
-        await phone.PairAsync(server.NewPairingLink() with { Hosts = ["127.0.0.1"] }, "p");
-        await phone.SyncAsync();
+        Assert.True(await phone.PairAsync(server.NewPairingLink() with { Hosts = ["127.0.0.1"] }, "p"));
+        Assert.Equal(SyncOutcome.Synced, await phone.SyncAsync());
         var key = phone.OpenSave!;
         var shown = phone.Notes(key, 1);
 
         // The page is open on the phone; meanwhile the computer writes on the same cat and a sync runs.
         pc.Notes[key] = new() { [1] = new("from the pc", ["pc"], true), [2] = new("", ["PC", "tank"], false) };
-        await phone.SyncAsync();
+        Assert.Equal(SyncOutcome.Synced, await phone.SyncAsync());
         var saved = phone.Edit(key, 1, shown, new CatNotes("typed", CatNotes.ParseTags("tank; Tank ,  best breeder,"), false));
         Assert.Contains("from the pc", saved.Note, StringComparison.Ordinal);
         Assert.Contains("typed", saved.Note, StringComparison.Ordinal);
@@ -328,7 +349,7 @@ public sealed class SyncTests : IDisposable
         Assert.Equal(1, phone.PendingEdits);
         Assert.Equal(["pc", "tank", "best breeder"], phone.Tags(key));
 
-        await phone.SyncAsync();
+        Assert.Equal(SyncOutcome.Synced, await phone.SyncAsync());
         Assert.Equal(0, phone.PendingEdits);
         Assert.True(pc.Notes[key][1].SameAs(saved));
 

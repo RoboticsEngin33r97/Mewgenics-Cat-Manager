@@ -19,11 +19,15 @@ public sealed record FightNeed(string Label, IReadOnlyList<string> Tools, double
 /// <param name="By">"Uguette: Cleanse", or the class that may be offered it; empty when nobody.</param>
 public sealed record NeedAnswer(FightNeed Need, double Coverage, string By)
 {
+    /// <summary>What to tell the user instead of who has it, for an answer the whole team gives together (damage); null for the others.</summary>
+    public string? Detail { get; init; }
+
     /// <summary>A cat in the team has the answer now.</summary>
     public bool Sure => Coverage >= 0.999;
 
     /// <summary>For the user: green when a cat has it, amber when a class may be offered it, red when nobody can.</summary>
     public PairReason Describe(string label) =>
+        Detail is not null ? new PairReason(Sure ? ReasonKind.Good : Coverage >= 0.6 ? ReasonKind.Mixed : ReasonKind.Bad, Need.Label, $"{label}. {Detail}.", Coverage) :
         Sure ? new PairReason(ReasonKind.Good, Need.Label, $"{label}. {By}.", 1)
         : Coverage >= 0.1 ? new PairReason(ReasonKind.Mixed, Need.Label, string.Create(CultureInfo.InvariantCulture, $"{label}. No cat has it yet; {By} (about {100 * Coverage:0} %)."), 0.5)
         : new PairReason(ReasonKind.Bad, Need.Label, $"{label}. Nobody in the team.", 0);
@@ -56,6 +60,9 @@ public sealed class FightPlan
     /// </summary>
     public const int LevelUpDraws = 1;
 
+    /// <summary>Having enough damage, against 1 for something the wiki names: without it the other answers only make the loss slower. ESTIMATED.</summary>
+    public const double DamageWeight = 2;
+
     private static readonly HashSet<string> OwnBoosts = new(StringComparer.OrdinalIgnoreCase)
     {
         "StrengthUp", "DexterityUp", "ConstitutionUp", "IntelligenceUp", "SpeedUp", "CharismaUp", "LuckUp", "AllStatsUp",
@@ -67,6 +74,8 @@ public sealed class FightPlan
 
     private readonly IGameCatalog _catalog;
     private readonly List<(RouteEncounter Fight, double Weight, List<FightNeed> Needs)> _fights = [];
+    private readonly List<(int Health, int Brace, bool BraceComesOff)> _bodies = [];
+    private readonly Dictionary<(CatId, string), double[]> _damage = [];
     private readonly Dictionary<(CatId, string), double[]> _coverage = [];
     private readonly Dictionary<string, List<List<HashSet<string>>>> _classTools = new(StringComparer.OrdinalIgnoreCase);
     private readonly int _needs;
@@ -86,6 +95,10 @@ public sealed class FightPlan
             if (needs.Count > 0)
             {
                 _fights.Add((e, e.Chance * (e.Encounter.Kind == EncounterKind.Boss ? BossWeight : 1), needs));
+                var enemies = e.Encounter.Enemies.Select(catalog.Enemy).OfType<EnemyInfo>().ToList();
+                var brace = enemies.OrderByDescending(x => x.Health ?? 0).Select(x => x.PassiveValue("Brace")).FirstOrDefault();
+                _bodies.Add((DamageEstimate.Health(enemies), int.TryParse(brace, CultureInfo.InvariantCulture, out var b) ? b : 0,
+                    WikiNeeds.BraceComesOff(e.Chapter.Id, e.Encounter.Id)));
                 _needs += needs.Count;
             }
         }
@@ -362,6 +375,30 @@ public sealed class FightPlan
         return _coverage[(cat.Id, cls.Id)] = [.. _fights.SelectMany(f => f.Needs).Select(n => Has(kit, n).Count > 0 ? 1 : ClassChance(cls, n))];
     }
 
+    /// <summary>One cat's damage per turn in every fight, in order (<see cref="DamageEstimate"/>).</summary>
+    private double[] Damage(CatOverview cat, ClassInfo cls)
+    {
+        if (_damage.TryGetValue((cat.Id, cls.Id), out var d))
+        {
+            return d;
+        }
+
+        var byBrace = _bodies.Select(b => b.Brace).Append(0).Distinct().ToDictionary(b => b, b => DamageEstimate.PerTurn(cat, cls, _catalog, b));
+        return _damage[(cat.Id, cls.Id)] = [.. _bodies.Select(b => b.BraceComesOff ? (byBrace[b.Brace] + byBrace[0]) / 2 : byBrace[b.Brace])];
+    }
+
+    private NeedAnswer DamageAnswer(IReadOnlyList<(CatOverview Cat, ClassInfo Class)> team, int fight)
+    {
+        var (health, brace, off) = _bodies[fight];
+        var perTurn = team.Sum(m => Damage(m.Cat, m.Class)[fight]);
+        var need = new FightNeed(brace == 0 ? "Damage" : string.Create(CultureInfo.InvariantCulture, $"Damage (Brace {brace}: every hit does {brace} less, at least 1)"), [], DamageWeight, false);
+        var text = "The team does " + DamageEstimate.Text(perTurn, health);
+        return new NeedAnswer(need, DamageEstimate.Share(perTurn, health), "")
+        {
+            Detail = off ? text + ", when the Brace is off half the time" : text,
+        };
+    }
+
     /// <summary>
     /// What a team's answers are worth: <see cref="ReadinessWeight"/> × the mean share of needs answered over the fights (by
     /// chance, bosses × <see cref="BossWeight"/>) + <see cref="WeakestWeight"/> × the share in the worst prepared fight. In one need the
@@ -386,11 +423,29 @@ public sealed class FightPlan
             }
         }
 
+        Span<double> damage = _fights.Count <= 256 ? stackalloc double[_fights.Count] : new double[_fights.Count];
+        damage.Clear();
+        foreach (var (cat, cls) in team)
+        {
+            var d = Damage(cat, cls);
+            for (var i = 0; i < d.Length; i++)
+            {
+                damage[i] += d[i];
+            }
+        }
+
         double sum = 0, total = 0, worst = 1;
-        var at = 0;
+        int at = 0, fight = 0;
         foreach (var (_, weight, needs) in _fights)
         {
             double got = 0, all = 0;
+            if (_bodies[fight].Health > 0)
+            {
+                got = DamageWeight * DamageEstimate.Share(damage[fight], _bodies[fight].Health);
+                all = DamageWeight;
+            }
+
+            fight++;
             foreach (var n in needs)
             {
                 got += n.Weight * (1 - missing[at++]);
@@ -411,10 +466,16 @@ public sealed class FightPlan
     {
         ArgumentNullException.ThrowIfNull(team);
         var list = new List<FightReadiness>();
-        foreach (var (fight, _, needs) in _fights)
+        for (var i = 0; i < _fights.Count; i++)
         {
+            var (fight, _, needs) = _fights[i];
             var answers = needs.Select(n => Answer(team, n)).ToList();
-            list.Add(new FightReadiness(fight, needs.Zip(answers, (n, a) => n.Weight * a.Coverage).Sum() / needs.Sum(n => n.Weight), answers));
+            if (_bodies[i].Health > 0 && team.Count > 0)
+            {
+                answers.Insert(0, DamageAnswer(team, i));
+            }
+
+            list.Add(new FightReadiness(fight, answers.Sum(a => a.Need.Weight * a.Coverage) / answers.Sum(a => a.Need.Weight), answers));
         }
 
         return list;
@@ -447,7 +508,14 @@ public sealed class FightPlan
     public IReadOnlyList<PairReason> General(IReadOnlyList<(CatOverview Cat, ClassInfo Class)> team)
     {
         ArgumentNullException.ThrowIfNull(team);
-        return [.. Common
+        var fights = Enumerable.Range(0, _fights.Count).Where(i => _bodies[i].Health > 0).Select(i => DamageAnswer(team, i)).ToList();
+        var short_ = fights.Count(a => !a.Sure);
+        List<PairReason> damage = fights.Count == 0 || team.Count == 0 ? [] :
+        [
+            new(short_ == 0 ? ReasonKind.Good : 2 * short_ <= fights.Count ? ReasonKind.Mixed : ReasonKind.Bad, "Damage", string.Create(CultureInfo.InvariantCulture,
+                $"Damage: about {team.Sum(m => DamageEstimate.PerTurn(m.Cat, m.Class, _catalog)):0} a turn, enough for {fights.Count - short_} of {fights.Count} fights in {DamageEstimate.Turns} turns."), 1),
+        ];
+        return [.. damage, .. Common
             .Select(n => (Need: n, Fights: _fights.Count(f => f.Needs.Any(x => x.Tools.Any(t => n.Tools.Contains(t, StringComparer.OrdinalIgnoreCase))))))
             .Where(x => x.Fights > 0)
             .OrderByDescending(x => x.Fights)
@@ -484,6 +552,9 @@ public static class WikiNeeds
     /// <summary>Things that do nothing against a fight, per its wiki page: statuses, or Knockback.</summary>
     public static IReadOnlyList<string> Useless(string chapterId, string encounterId) =>
         NoUse.GetValueOrDefault(encounterId == "boss" ? chapterId + "/boss" : encounterId) ?? [];
+
+    /// <summary>The boss starts with Brace that the player can take off (wiki: The Man in the Moon, last edited 2 Dec 2026: lure its hands into its face).</summary>
+    public static bool BraceComesOff(string chapterId, string encounterId) => chapterId == "moon" && encounterId == "boss";
 
     public static IEnumerable<string> Keys => Needs.Keys.Concat(NoUse.Keys).Distinct();
 

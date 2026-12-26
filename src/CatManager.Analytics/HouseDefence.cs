@@ -29,8 +29,9 @@ public enum TeamRole
 /// <param name="PassiveLevel">Extra per passive level above 1 (passives upgrade at cat levels 7 and 9).</param>
 /// <param name="Disorder">Taken off per disorder.</param>
 /// <param name="Role">Added to the team once per role (<see cref="TeamRole"/>) at least one member covers.</param>
+/// <param name="Damage">Added to the team when it does enough damage for the boss (<see cref="DamageEstimate"/>), less in proportion when it does not.</param>
 public sealed record HouseDefenceWeights(bool WeighAbilities = true, double Active = 1.5, double Upgraded = 1.5, double Passive = 2,
-    double PassiveLevel = 1, double Disorder = 2, double Role = 5)
+    double PassiveLevel = 1, double Disorder = 2, double Role = 5, double Damage = 100)
 {
     public static HouseDefenceWeights Default { get; } = new();
 }
@@ -48,6 +49,9 @@ public sealed record HouseDefender(CatOverview Cat, int Rank, IReadOnlyDictionar
 {
     /// <summary>Points against the chosen boss (<see cref="HouseBosses.Fit"/>); <see cref="BossFit.None"/> without a boss.</summary>
     public BossFit Boss { get; init; } = BossFit.None;
+
+    /// <summary>About how much damage it does per turn (<see cref="DamageEstimate"/>).</summary>
+    public double Damage { get; init; }
 
     /// <summary>The cat's own score: stats plus abilities, plus its points against the chosen boss.</summary>
     public double Score => StatScore + AbilityScore + Boss.Points;
@@ -81,12 +85,19 @@ public sealed record HouseDefender(CatOverview Cat, int Rank, IReadOnlyDictionar
 /// <param name="Reserves">The strongest retired cats outside the team, in case one of the team should stay home.</param>
 /// <param name="Candidates">How many retired cats in the house can still defend it (Super Retired ones excluded).</param>
 /// <param name="Covered">The roles the team covers; <paramref name="RoleBonus"/> is what they add to <paramref name="Score"/>.</param>
-/// <param name="Score">The team's score: Σ own scores + role bonus.</param>
+/// <param name="Score">The team's score: Σ own scores + role bonus + damage bonus.</param>
 /// <param name="StrongestFourScore">Score the four highest own scores would get as a team, to show what the class mix changed.</param>
 /// <param name="SuperRetired">Retired cats in the house that already fought a house boss (<see cref="HouseDefence.IsSuperRetired"/>) and cannot defend it again.</param>
 public sealed record HouseDefenceResult(IReadOnlyList<HouseDefender> Defenders, IReadOnlyList<HouseDefender> Reserves, int Candidates,
     TeamRole Covered, double RoleBonus, double Score, double StrongestFourScore, int SuperRetired = 0)
 {
+    /// <summary>The team's damage per turn and the health it is measured against; <see cref="DamageBonus"/> is what it adds to the score.</summary>
+    public double Damage => Defenders.Sum(d => d.Damage);
+
+    public int BossHealth { get; init; }
+
+    public double DamageBonus { get; init; }
+
     /// <summary>Roles nobody in the team covers.</summary>
     public TeamRole Missing => HouseDefence.AllRoles & ~Covered;
 }
@@ -99,9 +110,10 @@ public sealed record HouseDefenceResult(IReadOnlyList<HouseDefender> Defenders, 
 /// <para>
 /// Each cat's own score = its fight stats (<see cref="FightStat"/>) + points for its abilities (<see cref="HouseDefenceWeights"/>).
 /// The team is the four cats with the highest Σ own score + a bonus for each role (<see cref="TeamRole"/>) someone covers:
-/// a team of four strong hitters without a healer can lose to a slightly weaker team that has one. Roles come from the
+/// and up to <see cref="HouseDefenceWeights.Damage"/> for the damage they do together against the boss's health (§27), so that two
+/// healers do not take the place of cats that can win the fight. Roles matter too: a team of four strong hitters without a healer can lose to a slightly weaker team that has one. Roles come from the
 /// wiki's class descriptions (Classes, last edited 18 Dec 2026) and from what each of the cat's abilities does in the game
-/// data (<see cref="AbilityFunction"/>). The weights are ESTIMATED; items and the boss itself are not weighed.
+/// data (<see cref="AbilityFunction"/>). The weights are ESTIMATED; items are not weighed.
 /// </para>
 /// </summary>
 public static class HouseDefence
@@ -292,7 +304,7 @@ public static class HouseDefence
                 var fit = boss is null ? BossFit.None : HouseBosses.Fit(c, cls, boss, colony.Catalog);
                 var statScore = stats.Values.Sum();
                 return (Cat: c, Class: cls, Stats: stats, StatScore: statScore, Ability: ability, Parts: parts, Roles: roles, Why: why, Boss: fit,
-                    Own: statScore + ability + fit.Points);
+                    Own: statScore + ability + fit.Points, Damage: w.WeighAbilities ? DamageEstimate.PerTurn(c, cls, colony.Catalog) : 0);
             })
             .OrderByDescending(x => x.Own).ThenByDescending(x => x.Cat.Record.Level).ThenBy(x => x.Cat.Id)
             .ToList();
@@ -301,8 +313,11 @@ public static class HouseDefence
             return new HouseDefenceResult([], [], 0, TeamRole.None, 0, 0, 0, superRetired);
         }
 
-        // Pool: the best own scores, plus the best few cats for each role so a needed specialist is never left out.
-        var pool = cats.Take(SearchPool - 6).ToList();
+        // Pool: the best own scores, plus the best few cats for each role and for damage so a needed specialist is never left out.
+        var health = boss?.TotalHealth ?? HouseBosses.UsualHealth;
+        double DamageBonus(double perTurn) => w.WeighAbilities ? w.Damage * DamageEstimate.Share(perTurn, health) : 0;
+        var pool = cats.Take(SearchPool - 10).ToList();
+        pool.AddRange(cats.Where(c => !pool.Contains(c)).OrderByDescending(c => c.Damage).Take(4).ToList());
         foreach (var role in new[] { TeamRole.FrontLine, TeamRole.Healer, TeamRole.Ranged })
         {
             pool.AddRange(cats.Where(c => c.Roles.HasFlag(role) && !pool.Contains(c)).Take(2));
@@ -319,23 +334,28 @@ public static class HouseDefence
         var covered = team.Aggregate(TeamRole.None, (r, c) => r | c.Roles);
         var bonus = RoleBonus(covered, w, boss);
         var strongest = cats.Take(size).ToList();
-        var strongestScore = strongest.Sum(c => c.Own) + RoleBonus(strongest.Aggregate(TeamRole.None, (r, c) => r | c.Roles), w, boss);
+        var strongestScore = strongest.Sum(c => c.Own) + RoleBonus(strongest.Aggregate(TeamRole.None, (r, c) => r | c.Roles), w, boss) + DamageBonus(strongest.Sum(c => c.Damage));
 
         var rankOf = cats.Select((c, i) => (c.Cat.Id, i + 1)).ToDictionary(x => x.Id, x => x.Item2);
         HouseDefender Make(int i, bool member)
         {
             var c = cats[i];
             return new HouseDefender(c.Cat, i + 1, c.Stats, c.StatScore, c.Ability, c.Parts, c.Roles, c.Why, c.Class,
-                Notes(c.Cat, c.Class, c.Roles, c.Why, member, member ? team.Where(t => t.Cat.Id != c.Cat.Id).Aggregate(TeamRole.None, (r, t) => r | t.Roles) : TeamRole.None, breeders, w, c.Boss))
+                Notes(c.Cat, c.Class, c.Roles, c.Why, member, c.Damage, member ? team.Where(t => t.Cat.Id != c.Cat.Id).Aggregate(TeamRole.None, (r, t) => r | t.Roles) : TeamRole.None, breeders, w, c.Boss))
             {
                 Boss = c.Boss,
+                Damage = c.Damage,
             };
         }
 
         var inTeam = team.Select(t => t.Cat.Id).ToHashSet();
         var defenders = team.Select(t => Make(rankOf[t.Cat.Id] - 1, true)).OrderBy(d => d.Rank).ToList();
         var reserves = cats.Select((c, i) => (c, i)).Where(x => !inTeam.Contains(x.c.Cat.Id)).Take(ReserveCount).Select(x => Make(x.i, false)).ToList();
-        return new HouseDefenceResult(defenders, reserves, cats.Count, covered, bonus, bestScore, strongestScore, superRetired);
+        return new HouseDefenceResult(defenders, reserves, cats.Count, covered, bonus, bestScore, strongestScore, superRetired)
+        {
+            BossHealth = health,
+            DamageBonus = DamageBonus(team.Sum(t => t.Damage)),
+        };
 
         // Every combination of `size` cats from the pool (pool ≤ 28: at most 20 475 teams of four).
         void Search(int start, int depth)
@@ -343,14 +363,15 @@ public static class HouseDefence
             if (depth == size)
             {
                 var roles = TeamRole.None;
-                var sum = 0.0;
+                double sum = 0, damage = 0;
                 foreach (var i in pick)
                 {
                     roles |= pool[i].Roles;
                     sum += own[i];
+                    damage += pool[i].Damage;
                 }
 
-                var score = sum + RoleBonus(roles, w, boss);
+                var score = sum + RoleBonus(roles, w, boss) + DamageBonus(damage);
                 if (score > bestScore + 1e-9)
                 {
                     bestScore = score;
@@ -374,7 +395,7 @@ public static class HouseDefence
             ? Enum.GetValues<TeamRole>().Where(r => r != TeamRole.None && covered.HasFlag(r)).Sum(r => boss?.RoleWeights.GetValueOrDefault(r, w.Role) ?? w.Role)
             : 0;
 
-    private static List<PairReason> Notes(CatOverview cat, ClassInfo? cls, TeamRole roles, IReadOnlyList<string> why, bool member,
+    private static List<PairReason> Notes(CatOverview cat, ClassInfo? cls, TeamRole roles, IReadOnlyList<string> why, bool member, double damage,
         TeamRole others, IReadOnlySet<CatId>? breeders, HouseDefenceWeights w, BossFit? boss = null)
     {
         var notes = new List<PairReason>
@@ -389,6 +410,11 @@ public static class HouseDefence
                 only != TeamRole.None
                     ? $"The team's only {RoleNames(only)} ({string.Join("; ", why)})."
                     : $"Can play {RoleNames(roles)} ({string.Join("; ", why)}).", only != TeamRole.None ? 0.9 : 0.5));
+        }
+
+        if (w.WeighAbilities && damage > 0)
+        {
+            notes.Add(new PairReason(damage >= 10 ? ReasonKind.Good : ReasonKind.Mixed, "Damage", string.Create(CultureInfo.InvariantCulture, $"About {damage:0.#} damage a turn (estimate)."), 0.8));
         }
 
         foreach (var h in boss?.Helps ?? [])

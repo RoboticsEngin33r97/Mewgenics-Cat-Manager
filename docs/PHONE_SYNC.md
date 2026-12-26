@@ -3,7 +3,7 @@
 How the desktop app shares a save with the user's own phone. Rules: CLAUDE.md §15. Status 2026-12-23: the computer's
 side and the shared libraries are built and tested. The Android app (`CatManager.Android`) works on a real phone: pairing, sync, fetching the game files over wifi and leafing
 through animated cats (0.1.1), the cat list and detail page (0.2.0), editing of notes (0.3.0) the family tree (0.4.0), the Breeding Planner (0.5.0), Pair Ranking with class colours (0.6.0), Colony Statistics (0.7.0) and the Team Builder (0.8.0).
-0.9.0 adds House Boss and 0.10.0 the new Adventure Team; they are built but not yet tried on a phone.
+0.9.0 adds House Boss, 0.10.0 the new Adventure Team and 0.11.0 the damage estimate and a more patient connection; they are built but not yet tried on a phone.
 
 ## The app
 
