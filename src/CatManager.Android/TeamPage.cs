@@ -14,8 +14,9 @@ internal static class TeamChoice
         get => new(
             Preferences.Default.Get<string?>("TeamClasses", null) is { } ids ? ids.Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase) : null,
             Math.Clamp(Preferences.Default.Get("TeamSize", TeamPlanner.MaxTeamSize), 1, TeamPlanner.MaxTeamSize),
-            Preferences.Default.Get("TeamLeaveBreeders", false),
-            Preferences.Default.Get("TeamWeighAbilities", true));
+            Preferences.Default.Get("TeamKeepBestPairs", true),
+            Preferences.Default.Get("TeamWeighAbilities", true),
+            Preferences.Default.Get("TeamDifficulty", 0));
         set
         {
             if (value.Classes is { } classes)
@@ -24,8 +25,9 @@ internal static class TeamChoice
             }
 
             Preferences.Default.Set("TeamSize", value.Size);
-            Preferences.Default.Set("TeamLeaveBreeders", value.LeaveBreeders);
+            Preferences.Default.Set("TeamKeepBestPairs", value.LeaveBreeders);
             Preferences.Default.Set("TeamWeighAbilities", value.WeighAbilities);
+            Preferences.Default.Set("TeamDifficulty", value.Difficulty);
         }
     }
 }
@@ -35,6 +37,7 @@ internal sealed class TeamPage : ContentPage
 {
     private readonly PhoneSession _session;
     private readonly Button _classes = new() { FontSize = 13, BackgroundColor = Look.Back, TextColor = Look.Text };
+    private readonly Picker _difficulty = new() { Title = "Difficulty", FontSize = 14, IsVisible = false };
     private readonly Label _summary = Look.Label("", 13, Look.Muted);
     private readonly Grid _tabs = new() { ColumnSpacing = 8 };
     private readonly VerticalStackLayout _team = new() { Spacing = 10 };
@@ -57,6 +60,13 @@ internal sealed class TeamPage : ContentPage
             }
         };
         _classes.Clicked += (_, _) => _ = GoAsync(() => new ClassesPage(_session));
+        _difficulty.SelectedIndexChanged += (_, _) =>
+        {
+            if (_difficulty.SelectedIndex >= 0 && _difficulty.SelectedIndex != TeamChoice.Wishes.Difficulty)
+            {
+                Wish(w => w with { Difficulty = _difficulty.SelectedIndex });
+            }
+        };
         var top = new Grid { ColumnDefinitions = [new(GridLength.Star), new(new GridLength(2, GridUnitType.Star))], ColumnSpacing = 10 };
         top.Add(size);
         top.Add(_classes, 1);
@@ -66,8 +76,9 @@ internal sealed class TeamPage : ContentPage
             Children =
             {
                 top,
+                _difficulty,
                 MemberCard.Switch("Weigh the cats' abilities", wishes.WeighAbilities, on => Wish(w => w with { WeighAbilities = on })),
-                MemberCard.Switch("Leave good breeders home", wishes.LeaveBreeders, on => Wish(w => w with { LeaveBreeders = on })),
+                MemberCard.Switch("Leave the best breeding pairs home", wishes.LeaveBreeders, on => Wish(w => w with { LeaveBreeders = on })),
             },
         };
         Content = new ScrollView
@@ -114,6 +125,14 @@ internal sealed class TeamPage : ContentPage
 
             var wishes = TeamChoice.Wishes;
             _classes.Text = $"Classes: {TeamSheet.Ticked(colony.Catalog, wishes).Count} of {TeamSheet.Classes(colony.Catalog).Count} unlocked";
+            var levels = colony.Catalog.Difficulties;
+            if (!_difficulty.IsVisible && levels.Count > 0)
+            {
+                _difficulty.ItemsSource = levels.Select(d => "Difficulty: " + d.Name).ToList();
+                _difficulty.SelectedIndex = Math.Clamp(wishes.Difficulty, 0, levels.Count - 1);
+                _difficulty.IsVisible = true;
+            }
+
             var favourites = colony.Cats.Keys.Where(id => cats.Notes(id).Favorite).ToHashSet();
             var sheet = await Task.Run(() => TeamSheet.Of(colony, planner.Kinship, favourites.Contains, wishes));
             if (turn == _turn)

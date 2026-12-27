@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CatManager.Analytics;
+using CatManager.Core.GameData;
 using CatManager.Core.Models;
 using CatManager.WPF.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -49,6 +50,7 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
     private readonly ColonyService _colony;
     private readonly SettingsService _settings;
     private IReadOnlySet<CatId> _breeders = new HashSet<CatId>();
+    private IReadOnlySet<CatId> _keepHome = new HashSet<CatId>();
     private bool _loading;
 
     public TeamBuilderViewModel(ColonyService colony, SettingsService settings)
@@ -58,7 +60,7 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         PathGuide = new PathGuideViewModel(settings);
         SelectedTab = settings.Current.TeamBuilderTab is "PathGuide" or "HouseBoss" ? settings.Current.TeamBuilderTab : "Adventure";
         Size = Math.Clamp(settings.Current.TeamSize, 1, TeamPlanner.MaxTeamSize);
-        LeaveBreeders = settings.Current.TeamLeaveBreeders;
+        LeaveBreeders = settings.Current.TeamKeepBestPairs;
         TeamWeighAbilities = settings.Current.TeamWeighAbilities;
         WeighAbilities = settings.Current.HouseWeighAbilities;
         _loading = true;
@@ -101,6 +103,21 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
     public ObservableCollection<TeamCard> Teams { get; } = [];
 
     [ObservableProperty] public partial int Size { get; set; }
+
+    /// <summary>The game's difficulties; empty without game data.</summary>
+    public ObservableCollection<DifficultyInfo> Difficulties { get; } = [];
+
+    /// <summary>The difficulty the adventure is played on (remembered); null without game data.</summary>
+    [ObservableProperty] public partial DifficultyInfo? SelectedDifficulty { get; set; }
+
+    partial void OnSelectedDifficultyChanged(DifficultyInfo? value)
+    {
+        if (!_loading && value is not null)
+        {
+            _settings.Update(s => s with { TeamDifficulty = value.Level });
+            Compute();
+        }
+    }
 
     /// <summary>Leave the cats Keep or Give Away suggests keeping for breeding at home.</summary>
     [ObservableProperty] public partial bool LeaveBreeders { get; set; }
@@ -271,7 +288,7 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
 
     partial void OnLeaveBreedersChanged(bool value)
     {
-        _settings.Update(s => s with { TeamLeaveBreeders = value });
+        _settings.Update(s => s with { TeamKeepBestPairs = value });
         Compute();
     }
 
@@ -333,6 +350,17 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
                 Classes.Add(new TeamClassChoice(c.Id, c.Name, c.Advanced, saved?.Contains(c.Id) ?? !c.Advanced, ClassesChanged));
             }
 
+            if (!Difficulties.SequenceEqual(colony.Catalog.Difficulties))
+            {
+                Difficulties.Clear();
+                foreach (var d in colony.Catalog.Difficulties)
+                {
+                    Difficulties.Add(d);
+                }
+            }
+
+            SelectedDifficulty = Difficulties.FirstOrDefault(d => d.Level == _settings.Current.TeamDifficulty) ?? Difficulties.FirstOrDefault();
+            _keepHome = BreedingAdvisor.KeepHome(colony, _colony.Kinship, _colony.IsFavorite);
             _breeders = KeepOrGiveAdvisor.Breeders(colony, _colony.Kinship, _colony.IsFavorite);
             PathGuide.Update(colony, TeamOptionsNow, compute: false);
             Schedule = HouseBossSchedule.Read(colony.Snapshot);
@@ -346,7 +374,7 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
         }
         else
         {
-            _breeders = new HashSet<CatId>();
+            _breeders = _keepHome = new HashSet<CatId>();
             Schedule = HouseBossSchedule.None;
             PathGuide.Update(null, TeamOptionsNow, compute: false);
             RebuildBossChoices();
@@ -468,7 +496,10 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
 
     /// <summary>The team settings as they are now (shared by the adventure team and the Path Guide).</summary>
     private TeamOptions TeamOptionsNow() => new(Classes.Where(c => c.IsChecked).Select(c => c.Id).ToHashSet(StringComparer.OrdinalIgnoreCase), Size, 2,
-        LeaveBreeders ? _breeders : null, _breeders, TeamAbilityWeights.Default with { WeighAbilities = TeamWeighAbilities });
+        LeaveBreeders ? _keepHome : null, _breeders, TeamAbilityWeights.Default with { WeighAbilities = TeamWeighAbilities })
+    {
+        Difficulty = SelectedDifficulty,
+    };
 
     private HouseDefenceWeights HouseWeights => HouseDefenceWeights.Default with { WeighAbilities = WeighAbilities };
 

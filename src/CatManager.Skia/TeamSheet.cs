@@ -9,7 +9,7 @@ namespace CatManager.Skia;
 
 /// <summary>What the user asks of the phone's Team Builder.</summary>
 /// <param name="Classes">Ids of the unlocked classes; null for the basic ones, until the user has ticked any.</param>
-public sealed record TeamWishes(IReadOnlySet<string>? Classes = null, int Size = TeamPlanner.MaxTeamSize, bool LeaveBreeders = false, bool WeighAbilities = true);
+public sealed record TeamWishes(IReadOnlySet<string>? Classes = null, int Size = TeamPlanner.MaxTeamSize, bool LeaveBreeders = true, bool WeighAbilities = true, int Difficulty = 0);
 
 /// <summary>The phone's Team Builder: the desktop's suggestions (<see cref="AdventureGuide"/>) for a small screen.</summary>
 public sealed record TeamSheet(string Summary, IReadOnlyList<AdventureTeam> Teams)
@@ -32,9 +32,13 @@ public sealed record TeamSheet(string Summary, IReadOnlyList<AdventureTeam> Team
     {
         ArgumentNullException.ThrowIfNull(colony);
         ArgumentNullException.ThrowIfNull(wishes);
+        var keepHome = BreedingAdvisor.KeepHome(colony, kinship, isFavourite);
         var breeders = KeepOrGiveAdvisor.Breeders(colony, kinship, isFavourite);
-        var options = new TeamOptions(Ticked(colony.Catalog, wishes), wishes.Size, LeaveHome: wishes.LeaveBreeders ? breeders : null, Breeders: breeders,
-            Abilities: TeamAbilityWeights.Default with { WeighAbilities = wishes.WeighAbilities });
+        var options = new TeamOptions(Ticked(colony.Catalog, wishes), wishes.Size, LeaveHome: wishes.LeaveBreeders ? keepHome : null, Breeders: breeders,
+            Abilities: TeamAbilityWeights.Default with { WeighAbilities = wishes.WeighAbilities })
+        {
+            Difficulty = colony.Catalog.Difficulties.FirstOrDefault(d => d.Level == wishes.Difficulty),
+        };
         var result = AdventureGuide.Suggest(colony, options);
         return new TeamSheet(AdventureGuide.Summary(result, options), result.Teams);
     }

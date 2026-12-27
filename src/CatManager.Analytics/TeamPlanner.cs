@@ -85,6 +85,9 @@ public sealed record TeamOptions(IReadOnlySet<string> Classes, int Size = TeamPl
     IReadOnlySet<CatId>? LeaveHome = null, IReadOnlySet<CatId>? Breeders = null, TeamAbilityWeights? Abilities = null,
     Func<CatOverview, ClassInfo, BossFit>? Against = null)
 {
+    /// <summary>The difficulty the adventure is played on; null for Normal. Not read from the save: the player chooses it.</summary>
+    public DifficultyInfo? Difficulty { get; init; }
+
     /// <summary>What <see cref="Against"/> stands for in the explanations: "route", or "health" without a route.</summary>
     public string AgainstLabel { get; init; } = "route";
 

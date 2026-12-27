@@ -200,6 +200,9 @@ public interface IGameCatalog
     /// <summary>The adventure chapters (data/maps), in the game's chapter order; empty without game data.</summary>
     IReadOnlyList<ChapterInfo> Chapters => [];
 
+    /// <summary>The difficulties the player can choose, the easiest first (data/difficulties.gon); empty without game data.</summary>
+    IReadOnlyList<DifficultyInfo> Difficulties => [];
+
     /// <summary>An enemy character (data/characters), or null.</summary>
     EnemyInfo? Enemy(string id) => null;
 

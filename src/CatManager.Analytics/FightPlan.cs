@@ -63,6 +63,12 @@ public sealed class FightPlan
     /// <summary>Having enough damage, against 1 for something the wiki names: without it the other answers only make the loss slower. ESTIMATED.</summary>
     public const double DamageWeight = 2;
 
+    /// <summary>What each extra turn a round adds to a fight's weight (at most three count): the team has less time and takes more hits. ESTIMATED.</summary>
+    public const double ExtraTurnWeight = 0.15;
+
+    /// <summary>A fight's weight for the turns its main enemy takes: 1 for one a round, up to 1.45.</summary>
+    public static double TurnWeight(int extraTurns) => 1 + (ExtraTurnWeight * Math.Clamp(extraTurns, 0, 3));
+
     private static readonly HashSet<string> OwnBoosts = new(StringComparer.OrdinalIgnoreCase)
     {
         "StrengthUp", "DexterityUp", "ConstitutionUp", "IntelligenceUp", "SpeedUp", "CharismaUp", "LuckUp", "AllStatsUp",
@@ -74,7 +80,7 @@ public sealed class FightPlan
 
     private readonly IGameCatalog _catalog;
     private readonly List<(RouteEncounter Fight, double Weight, List<FightNeed> Needs)> _fights = [];
-    private readonly List<(int Health, int Brace, bool BraceComesOff)> _bodies = [];
+    private readonly List<(int Health, int ExtraTurns, int Brace, bool BraceComesOff)> _bodies = [];
     private readonly Dictionary<(CatId, string), double[]> _damage = [];
     private readonly Dictionary<(CatId, string), double[]> _coverage = [];
     private readonly Dictionary<string, List<List<HashSet<string>>>> _classTools = new(StringComparer.OrdinalIgnoreCase);
@@ -83,7 +89,8 @@ public sealed class FightPlan
     private readonly double _weakestWeight;
 
     /// <param name="weakestWeight">Points for the worst prepared fight; 0 when the fights are not one route (<see cref="AdventureGuide"/>).</param>
-    public FightPlan(IEnumerable<RouteEncounter> encounters, IGameCatalog catalog, double weakestWeight = WeakestWeight)
+    /// <param name="difficulty">What the bosses' health is multiplied by; null for Normal.</param>
+    public FightPlan(IEnumerable<RouteEncounter> encounters, IGameCatalog catalog, double weakestWeight = WeakestWeight, DifficultyInfo? difficulty = null)
     {
         _weakestWeight = weakestWeight;
         ArgumentNullException.ThrowIfNull(encounters);
@@ -94,10 +101,11 @@ public sealed class FightPlan
             var needs = NeedsOf(e, catalog);
             if (needs.Count > 0)
             {
-                _fights.Add((e, e.Chance * (e.Encounter.Kind == EncounterKind.Boss ? BossWeight : 1), needs));
                 var enemies = e.Encounter.Enemies.Select(catalog.Enemy).OfType<EnemyInfo>().ToList();
+                var extra = enemies.OrderByDescending(x => x.Health ?? 0).Select(x => x.ExtraTurns).FirstOrDefault();
+                _fights.Add((e, e.Chance * (e.Encounter.Kind == EncounterKind.Boss ? BossWeight : 1) * TurnWeight(extra), needs));
                 var brace = enemies.OrderByDescending(x => x.Health ?? 0).Select(x => x.PassiveValue("Brace")).FirstOrDefault();
-                _bodies.Add((DamageEstimate.Health(enemies), int.TryParse(brace, CultureInfo.InvariantCulture, out var b) ? b : 0,
+                _bodies.Add(((int)Math.Round(DamageEstimate.Health(enemies) * (difficulty?.BossHealth ?? 1)), extra, int.TryParse(brace, CultureInfo.InvariantCulture, out var b) ? b : 0,
                     WikiNeeds.BraceComesOff(e.Chapter.Id, e.Encounter.Id)));
                 _needs += needs.Count;
             }
@@ -383,17 +391,22 @@ public sealed class FightPlan
             return d;
         }
 
-        var byBrace = _bodies.Select(b => b.Brace).Append(0).Distinct().ToDictionary(b => b, b => DamageEstimate.PerTurn(cat, cls, _catalog, b));
+        var byBrace = _bodies.Select(b => b.Brace).Append(0).Distinct().ToDictionary(b => b, b => DamageEstimate.PerTurn(cat, cls, _catalog, b, DamageEstimate.AdventureTurns));
         return _damage[(cat.Id, cls.Id)] = [.. _bodies.Select(b => b.BraceComesOff ? (byBrace[b.Brace] + byBrace[0]) / 2 : byBrace[b.Brace])];
     }
 
     private NeedAnswer DamageAnswer(IReadOnlyList<(CatOverview Cat, ClassInfo Class)> team, int fight)
     {
-        var (health, brace, off) = _bodies[fight];
+        var (health, extra, brace, off) = _bodies[fight];
         var perTurn = team.Sum(m => Damage(m.Cat, m.Class)[fight]);
         var need = new FightNeed(brace == 0 ? "Damage" : string.Create(CultureInfo.InvariantCulture, $"Damage (Brace {brace}: every hit does {brace} less, at least 1)"), [], DamageWeight, false);
         var text = "The team does " + DamageEstimate.Text(perTurn, health);
-        return new NeedAnswer(need, DamageEstimate.Share(perTurn, health), "")
+        if (extra > 0)
+        {
+            text += string.Create(CultureInfo.InvariantCulture, $"; it takes {extra + 1} turns a round");
+        }
+
+        return new NeedAnswer(need, DamageEstimate.Share(perTurn, health, DamageEstimate.AdventureTurns), "")
         {
             Detail = off ? text + ", when the Brace is off half the time" : text,
         };
@@ -441,7 +454,7 @@ public sealed class FightPlan
             double got = 0, all = 0;
             if (_bodies[fight].Health > 0)
             {
-                got = DamageWeight * DamageEstimate.Share(damage[fight], _bodies[fight].Health);
+                got = DamageWeight * DamageEstimate.Share(damage[fight], _bodies[fight].Health, DamageEstimate.AdventureTurns);
                 all = DamageWeight;
             }
 
@@ -513,7 +526,7 @@ public sealed class FightPlan
         List<PairReason> damage = fights.Count == 0 || team.Count == 0 ? [] :
         [
             new(short_ == 0 ? ReasonKind.Good : 2 * short_ <= fights.Count ? ReasonKind.Mixed : ReasonKind.Bad, "Damage", string.Create(CultureInfo.InvariantCulture,
-                $"Damage: about {team.Sum(m => DamageEstimate.PerTurn(m.Cat, m.Class, _catalog)):0} a turn, enough for {fights.Count - short_} of {fights.Count} fights in {DamageEstimate.Turns} turns."), 1),
+                $"Damage: about {team.Sum(m => DamageEstimate.PerTurn(m.Cat, m.Class, _catalog, turns: DamageEstimate.AdventureTurns)):0} a turn, enough for {fights.Count - short_} of {fights.Count} fights in {DamageEstimate.AdventureTurns} turns."), 1),
         ];
         return [.. damage, .. Common
             .Select(n => (Need: n, Fights: _fights.Count(f => f.Needs.Any(x => x.Tools.Any(t => n.Tools.Contains(t, StringComparer.OrdinalIgnoreCase))))))

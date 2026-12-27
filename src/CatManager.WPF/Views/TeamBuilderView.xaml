@@ -61,8 +61,11 @@
                 <StackPanel>
                     <TextBlock Text="Cats in the team" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
                     <ComboBox ItemsSource="{Binding Sizes}" SelectedItem="{Binding Size}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Cats in the team" />
+                    <TextBlock Text="Difficulty" Style="{StaticResource FilterLabel}" Margin="0,10,0,2" />
+                    <ComboBox ItemsSource="{Binding Difficulties}" SelectedItem="{Binding SelectedDifficulty}" DisplayMemberPath="Name" Width="120" HorizontalAlignment="Left" AutomationProperties.Name="Difficulty"
+                              ToolTip="The difficulty you will play the adventure on. Not read from the save: choose it here. From Hard, bosses and minibosses have more health and are elite." />
                     <CheckBox Content="Leave my best breeders at home" IsChecked="{Binding LeaveBreeders}" Margin="0,10,0,0"
-                              ToolTip="Leaves the cats Keep or Give Away suggests keeping for breeding out of the team: a cat can die on an adventure." />
+                              ToolTip="Leaves the cats of the two best breeding pairs, and your favourites, out of the team: a cat can die on an adventure." />
                     <CheckBox Content="Weigh the cats' abilities" IsChecked="{Binding TeamWeighAbilities}" Margin="0,6,0,0"
                               ToolTip="On: a cat's own abilities and passives of a class make that class fit it better (a cat with Cleric spells leans to Cleric), and in the Adventure team health and what helps against bosses count too. Off: stats only in the Adventure team. The weights are estimates." />
 

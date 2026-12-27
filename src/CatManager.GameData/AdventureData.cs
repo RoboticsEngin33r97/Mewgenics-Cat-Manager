@@ -24,7 +24,31 @@ public static class AdventureData
     public readonly record struct Spawn(string Character, int Category);
 
     /// <summary>Everything read: chapters in game order and the enemy characters by id.</summary>
-    public sealed record Result(IReadOnlyList<ChapterInfo> Chapters, IReadOnlyDictionary<string, EnemyInfo> Enemies);
+    public sealed record Result(IReadOnlyList<ChapterInfo> Chapters, IReadOnlyDictionary<string, EnemyInfo> Enemies)
+    {
+        public IReadOnlyList<DifficultyInfo> Difficulties { get; init; } = [];
+    }
+
+    /// <summary>
+    /// data/difficulties.gon: the levels that have a name in the game's texts (DIFFICULTY_NAME_n). The file goes further, for
+    /// play with a quest item, but the player cannot choose those.
+    /// </summary>
+    public static IReadOnlyList<DifficultyInfo> Difficulties(GonObject root, GameTextTable text)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(text);
+        var list = new List<DifficultyInfo>();
+        foreach (var (key, value) in root.Entries)
+        {
+            if (Int(key) is { } level && value is GonObject o && text.Get("DIFFICULTY_NAME_" + key) is { Length: > 1 } name
+                && double.TryParse(o.Str("boss_health_multiplier"), NumberStyles.Float, CultureInfo.InvariantCulture, out var health))
+            {
+                list.Add(new DifficultyInfo(level, name[..1].ToUpperInvariant() + name[1..].ToLowerInvariant(), health, Int(o.Str("boss_elite_buffs")) ?? 0));
+            }
+        }
+
+        return [.. list.OrderBy(d => d.Level)];
+    }
 
     /// <summary>Reads chapters and enemies from the game package.</summary>
     public static Result Load(GpakArchive gpak, GameTextTable text, ICollection<string> issues)
@@ -78,6 +102,11 @@ public static class AdventureData
         if (Gon("data/boss_cutscene_info.gon") is { } cutscenes)
         {
             result = WithNames(result, cutscenes, text);
+        }
+
+        if (Gon("data/difficulties.gon") is { } difficulties)
+        {
+            result = result with { Difficulties = Difficulties(difficulties, text) };
         }
 
         return Gon("data/adventure_progression_unlocks.gon") is { } unlocks ? WithGates(result, Gates(unlocks)) : result;
@@ -347,6 +376,8 @@ public static class AdventureData
         }
     }
 
+    private static readonly string[] ExtraTurnKeys = ["dispersed_bonus_turns", "evenly_dispersed_bonus_turns", "round_start_bonus_turns", "round_end_bonus_turns"];
+
     private static EnemyInfo Enemy(string id, GonObject o, GameTextTable text)
     {
         var props = o.Obj("properties");
@@ -374,6 +405,7 @@ public static class AdventureData
         return new EnemyInfo(id, text.Get(o.Obj("graphics")?.Str("name")) ?? Humanize(id), Int(props?.Str("health")), props?.Str("tag"),
             size is { Length: > 0 } && size != "1x1", passives, abilities)
         {
+            ExtraTurns = ExtraTurnKeys.Sum(k => Int(props?.Str(k)) ?? 0),
             Description = text.Get(o.Obj("graphics")?.Str("tooltip") ?? o.Str("tooltip")) is { Length: > 0 } desc ? desc : null,
         };
     }

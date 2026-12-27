@@ -60,6 +60,9 @@ public sealed record KeepAdvice(CatOverview Cat, double Score, KeepVerdict Verdi
     /// <summary>You marked the cat as a favourite: always kept.</summary>
     public bool Favourite { get; init; }
 
+    /// <summary>The cat it makes one of the best breeding pairs with (<see cref="BreedingAdvisor.BestPairs"/>): always kept. Null for the others.</summary>
+    public CatOverview? BestPartner { get; init; }
+
     /// <summary>The only living carrier of a mutation (not a birth defect): never below "consider".</summary>
     public bool HasUniqueMutation { get; init; }
 }
@@ -87,7 +90,7 @@ public sealed record KeepOrGiveResult(IReadOnlyList<KeepAdvice> Cats, IReadOnlyL
 /// </list>
 /// <para>
 /// Verdict, by the cat's place in the colony sorted by breeding value: the better half keep, the next quarter consider,
-/// the last quarter give away. A favourite is always kept, the only carrier of a mutation is never below "consider",
+/// the last quarter give away. A favourite and a cat of the two best breeding pairs are always kept, the only carrier of a mutation is never below "consider",
 /// and a cat beaten on every stat by another cat, without a mutation of its own, gets that as a strong reason against.
 /// </para>
 /// <para>
@@ -141,18 +144,23 @@ public static class KeepOrGiveAdvisor
             .OrderByDescending(a => a.Score)
             .ThenBy(a => a.Cat.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-        var advice = scored.Select((a, i) => a with { Verdict = VerdictAt(i, scored.Count, a) }).ToList();
+        var partners = BreedingAdvisor.BestPairs(colony, kinship).SelectMany(p => new[] { (p.A.Id, Partner: p.B), (p.B.Id, Partner: p.A) }).ToDictionary(x => x.Id, x => x.Partner);
+        var advice = scored
+            .Select(a => partners.TryGetValue(a.Cat.Id, out var partner)
+                ? a with { BestPartner = partner, Reasons = [new PairReason(ReasonKind.Good, "Best pair", $"One of your best breeding pairs with {partner.Name}.", 1), .. a.Reasons] }
+                : a)
+            .Select((a, i) => a with { Verdict = VerdictAt(i, scored.Count, a) }).ToList();
         return new KeepOrGiveResult(advice, recipients);
     }
 
     /// <summary>
     /// The verdict from the cat's place in the colony: the better half is kept, the next quarter considered, the last
-    /// quarter suggested for giving away. A favourite is always kept; the only carrier of a mutation is never below "consider".
+    /// quarter suggested for giving away. A favourite and a cat of the best breeding pairs are always kept; the only carrier of a mutation is never below "consider".
     /// </summary>
     public static KeepVerdict VerdictAt(int rank, int count, KeepAdvice advice)
     {
         ArgumentNullException.ThrowIfNull(advice);
-        if (advice.Favourite)
+        if (advice.Favourite || advice.BestPartner is not null)
         {
             return KeepVerdict.Keep;
         }

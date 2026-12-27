@@ -25,13 +25,14 @@ public class PhoneTeamTests
         var basic = desktop.Catalog.Classes.Where(c => !c.Advanced && !ClassAdvisor.IsCollarless(c.Id)).Select(c => c.Id).ToHashSet();
         var all = desktop.Catalog.Classes.Select(c => c.Id).ToHashSet();
         var favourite = desktop.Cats.Values.First(TeamPlanner.CanGo).Id;
+        var keepHome = BreedingAdvisor.KeepHome(desktop, kinship, id => id == favourite);
         var breeders = KeepOrGiveAdvisor.Breeders(desktop, kinship, id => id == favourite);
 
-        TeamWishes[] asked = [new(), new(all, 3), new(all, LeaveBreeders: true), new(Size: 2, WeighAbilities: false)];
+        TeamWishes[] asked = [new(), new(all, 3), new(all, LeaveBreeders: false), new(Size: 2, WeighAbilities: false)];
         foreach (var wishes in asked)
         {
             var sheet = TeamSheet.Of(phone, kinship, id => id == favourite, wishes);
-            var expected = AdventureGuide.Suggest(desktop, new TeamOptions(wishes.Classes ?? basic, wishes.Size, 2, wishes.LeaveBreeders ? breeders : null, breeders,
+            var expected = AdventureGuide.Suggest(desktop, new TeamOptions(wishes.Classes ?? basic, wishes.Size, 2, wishes.LeaveBreeders ? keepHome : null, breeders,
                 TeamAbilityWeights.Default with { WeighAbilities = wishes.WeighAbilities }));
             static IEnumerable<string> Lines(IEnumerable<AdventureTeam> teams) =>
                 teams.SelectMany(t => t.Team.Members.Select(m => $"{t.Team.Score:0.000} {t.Team.Bonus:0.000} {string.Join(" | ", t.Answers.Concat(t.Warnings))} {m.Cat.Id} {m.Class.Id} {m.Rank}/{m.Candidates} {m.Explain()} | {string.Join(" | ", m.Notes)}"));

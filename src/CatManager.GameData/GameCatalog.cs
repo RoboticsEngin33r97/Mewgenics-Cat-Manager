@@ -31,6 +31,8 @@ public sealed partial class GameCatalog : IGameCatalog
 
     public IReadOnlyList<ChapterInfo> Chapters => _chapters;
 
+    public IReadOnlyList<DifficultyInfo> Difficulties { get; private set; } = [];
+
     public EnemyInfo? Enemy(string id) => _enemies.GetValueOrDefault(id);
 
     private readonly Dictionary<string, KeywordInfo> _keywords = new(StringComparer.OrdinalIgnoreCase);
@@ -80,6 +82,7 @@ public sealed partial class GameCatalog : IGameCatalog
         var adventure = AdventureData.Load(gpak, catalog._text, catalog._issues);
         catalog._chapters = adventure.Chapters;
         catalog._enemies = adventure.Enemies;
+        catalog.Difficulties = adventure.Difficulties;
         if (gpak.Contains("textures/palette.png"))
         {
             catalog.ApplyPalette(CatArt.PalettePng.ReadRows(gpak.Read("textures/palette.png")));

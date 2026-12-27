@@ -216,6 +216,12 @@ public sealed record PathGuideResult(RouteProfile Profile, TeamResult Planner, T
 {
     /// <summary>How the team is prepared for each fight that can be met, and who answers what.</summary>
     public IReadOnlyList<FightReadiness> Readiness { get; init; } = [];
+
+    /// <summary>Cats that can hurt the team with electricity, for a route through the Sewers (<see cref="AdventureHazards"/>); null without.</summary>
+    public PairReason? Electric { get; init; }
+
+    /// <summary>The best pair to breed, named when the team is weak (<see cref="BreedingAdvisor"/>).</summary>
+    public BreedPair? BreedFirst { get; init; }
 }
 
 /// <summary>
@@ -535,7 +541,7 @@ public static class PathGuide
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(options);
         var catalog = colony.Catalog;
-        var plan = new FightPlan(profile.Encounters, catalog);
+        var plan = new FightPlan(profile.Encounters, catalog, difficulty: options.Difficulty);
         var opts = options with
         {
             Alternatives = Math.Max(options.Alternatives, 8),
@@ -580,12 +586,12 @@ public static class PathGuide
         }
 
         others = [.. others.OrderBy(o => o.InTeam).ThenByDescending(o => o.Relevance).ThenByDescending(o => o.Cats.Count > 0 ? o.Cats[0].Score : 0)];
-        return new PathGuideResult(profile, planner, team, covered, team?.Bonus ?? 0, others) { Readiness = readiness };
+        return new PathGuideResult(profile, planner, team, covered, team?.Bonus ?? 0, others) { Readiness = readiness, Electric = AdventureHazards.Electric(team, profile.Route, catalog), BreedFirst = BreedingAdvisor.BestPair(colony) };
     }
 
-    /// <summary>The warnings that need no route: a short team, no cats to choose between, frail cats.</summary>
+    /// <summary>The warnings that need no route: a short team, no cats to choose between, weak cats and what to breed, frail cats.</summary>
     /// <param name="able">How many cats could go.</param>
-    public static IReadOnlyList<PairReason> TeamWarnings(TeamSuggestion team, int able, TeamOptions options)
+    public static IReadOnlyList<PairReason> TeamWarnings(TeamSuggestion team, int able, TeamOptions options, int leftHome = 0, BreedPair? breedFirst = null)
     {
         ArgumentNullException.ThrowIfNull(team);
         ArgumentNullException.ThrowIfNull(options);
@@ -593,7 +599,7 @@ public static class PathGuide
         if (team.Members.Count < options.Size)
         {
             list.Add(new PairReason(ReasonKind.Bad, "Short team", string.Create(CultureInfo.InvariantCulture,
-                $"Only {team.Members.Count} of {options.Size}: no more cats can go now. Waiting a day or more for kittens to grow up, or taking in strays, is safer than going short."), 1));
+                $"Only {team.Members.Count} of {options.Size}: {(leftHome > 0 ? string.Create(CultureInfo.InvariantCulture, $"{leftHome} stay{(leftHome == 1 ? "s" : "")} home as breeders and no others can go now") : "no more cats can go now")}. Waiting a day or more for kittens to grow up, or taking in strays, is safer than going short."), 1));
         }
         else if (able <= options.Size)
         {
@@ -601,6 +607,12 @@ public static class PathGuide
                 $"Only {able} cats can go now, so all of them are in the team and the guide can only choose their classes, not better cats."), 0.9));
         }
 
+        if (AdventureHazards.Harder(options.Difficulty) is { } harder)
+        {
+            list.Add(harder);
+        }
+
+        list.AddRange(BreedingAdvisor.Warnings(team, breedFirst));
         var frail = team.Members.Select(m => (m.Cat.Name, Con: HouseDefence.FightStat(m.Cat, StatKind.Constitution, m.Class))).Where(m => m.Con < SafeCon - 1).ToList();
         if (frail.Count > 0)
         {
@@ -625,7 +637,12 @@ public static class PathGuide
             return list;
         }
 
-        list.AddRange(TeamWarnings(team, result.Planner.Candidates.Count, options));
+        list.AddRange(TeamWarnings(team, result.Planner.Candidates.Count, options, result.Planner.LeftHome, result.BreedFirst));
+        if (result.Electric is { } electric)
+        {
+            list.Add(electric);
+        }
+
         foreach (var r in result.Readiness.Where(r => r.Share < 0.5).OrderByDescending(r => r.Fight.Encounter.Kind == EncounterKind.Boss).ThenBy(r => r.Share).Take(3))
         {
             var missing = r.Answers.Where(a => a.Coverage < 0.5).OrderByDescending(a => a.Need.Weight).Select(a => a.Need.Label).Take(3).ToList();

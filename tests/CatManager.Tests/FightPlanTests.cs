@@ -131,10 +131,10 @@ public class FightPlanTests
         }
 
         NeedAnswer Damage(FightReadiness r) => Assert.Single(r.Answers, a => a.Detail is not null);
-        Assert.Equal(0.2, Damage(Ready(1)).Coverage, 9); // 8 a turn, 80 of 400 in ten turns
-        Assert.Equal(0.8, Damage(Ready(4)).Coverage, 9);
+        Assert.Equal(0.1, Damage(Ready(1)).Coverage, 9); // 8 a turn, 40 of 400 in five turns
+        Assert.Equal(0.4, Damage(Ready(4)).Coverage, 9);
         var brace = Damage(Ready(4, new KeyValuePair<string, string?>("Brace", "10")));
-        Assert.Equal(0.1, brace.Coverage, 9);            // every hit does 1
+        Assert.Equal(0.05, brace.Coverage, 9);           // every hit does 1
         Assert.Contains("Brace 10", brace.Need.Label, StringComparison.Ordinal);
         Assert.Equal(ReasonKind.Bad, brace.Describe(brace.Need.Label).Kind);
         Assert.True(Ready(4).Share > Ready(1).Share);
@@ -237,7 +237,7 @@ public class FightPlanTests
         Assert.Contains(6, team.Team.Members.Select(m => m.Cat.Id.Value));
         Assert.Equal((1, 1), (result.Fights, result.Areas));
         Assert.Contains(team.Answers, a => a.Kind == ReasonKind.Good && a.Text == "Cleanse (helps in 1 of 1 fights). Cat5: Wash.");
-        Assert.Empty(team.Warnings);
+        Assert.Equal("Weak cats", Assert.Single(team.Warnings).Brief); // 39 on average; all of one sex, so no pair to breed
         Assert.All(team.Team.Members, m => Assert.DoesNotContain("route", m.Explain(), StringComparison.Ordinal));
 
         var stats = AdventureGuide.Suggest(colony, options with { Abilities = TeamAbilityWeights.Default with { WeighAbilities = false } }, Route);

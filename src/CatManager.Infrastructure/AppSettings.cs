@@ -75,8 +75,11 @@ public sealed record AppSettings
     /// <summary>Team Builder: cats in a team, 1 to 4.</summary>
     public int TeamSize { get; init; } = 4;
 
-    /// <summary>Team Builder: leave the cats suggested to keep for breeding at home.</summary>
-    public bool TeamLeaveBreeders { get; init; }
+    /// <summary>Team Builder: the difficulty the next adventure is played on, 0 for Normal (data/difficulties.gon).</summary>
+    public int TeamDifficulty { get; init; }
+
+    /// <summary>Team Builder: leave the cats of the best breeding pairs at home. On from the start; a new name, so that the older setting (off by default) does not switch it off.</summary>
+    public bool TeamKeepBestPairs { get; init; } = true;
 
     /// <summary>Team Builder: weigh each cat's own abilities and passives when suggesting its class, not stats alone.</summary>
     public bool TeamWeighAbilities { get; init; } = true;

@@ -468,6 +468,7 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
         var catAbilities = colony.Catalog.AllAbilities.Where(a => a.Class is not null)
             .GroupBy(a => a.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var options = _options();
+        var health = options.Difficulty?.BossHealth ?? 1;
         var result = PathGuide.Suggest(colony, profile, options);
         foreach (var w in PathGuide.Warnings(result, options))
         {
@@ -477,7 +478,7 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
         foreach (var e in profile.Encounters)
         {
             var enemies = e.Encounter.Enemies.Select(id => colony.Catalog.Enemy(id)).OfType<EnemyInfo>().ToList();
-            var hp = enemies.Where(x => x.Health is not null).Select(x => Inv($"{x.Name} {x.Health} HP")).ToList();
+            var hp = enemies.Where(x => x.Health is not null).Select(x => Inv($"{x.Name} {Math.Round((x.Health ?? 0) * health)} HP")).ToList();
             var ready = result.Readiness.FirstOrDefault(r => r.Fight.Chapter.Id == e.Chapter.Id && r.Fight.Encounter.Id == e.Encounter.Id);
             var pool = profile.Encounters.Count(o => o.Chapter == e.Chapter && o.Encounter.Kind == e.Encounter.Kind && o.Available);
             Fights.Add(new RouteFightRow(e.Chapter.Name, e.Encounter.Name, e.Encounter.Kind == EncounterKind.Boss ? "Boss" : "Miniboss",
@@ -485,7 +486,7 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
             {
                 Available = e.Available,
                 Pool = PoolText(e, pool),
-                Enemies = [.. enemies.Select(x => Detail(x, colony.Catalog, catAbilities))],
+                Enemies = [.. enemies.Select(x => Detail(x, colony.Catalog, catAbilities, health))],
                 Quote = e.Encounter.Quotes.Count > 0 ? "“" + e.Encounter.Quotes[0] + "”" : null,
                 Note = EnemyNotes.For(e.Chapter.Id, e.Encounter.Id),
                 Answers = ready is null ? [] : [.. ready.Answers.Select(Answer)],
@@ -501,7 +502,7 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
             Threats.Add(t);
         }
 
-        ThreatSummary = Inv($"Boss health on this route: up to {profile.BossHealth} HP in all. The team above is chosen to answer each of these fights, the one it is least prepared for counted extra.");
+        ThreatSummary = Inv($"Boss health on this route: up to {Math.Round(profile.BossHealth * health)} HP in all{(options.Difficulty is { Level: > 0 } d ? " on " + d.Name : "")}. The team above is chosen to answer each of these fights, the one it is least prepared for counted extra.");
 
         if (result.Team is { } team)
         {
@@ -569,12 +570,17 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
     /// apply with the game's tooltips and icons, each ability with what it does, and what its passives make it weak or
     /// immune to.
     /// </summary>
-    private static EnemyDetailRow Detail(EnemyInfo enemy, IGameCatalog catalog, IReadOnlyDictionary<string, AbilityInfo> catAbilities)
+    private static EnemyDetailRow Detail(EnemyInfo enemy, IGameCatalog catalog, IReadOnlyDictionary<string, AbilityInfo> catAbilities, double health)
     {
         var facts = new List<string>();
         if (enemy.Health is { } hp)
         {
-            facts.Add(Inv($"{hp} HP"));
+            facts.Add(Inv($"{Math.Round(hp * health)} HP"));
+        }
+
+        if (enemy.ExtraTurns > 0)
+        {
+            facts.Add(Inv($"{enemy.ExtraTurns + 1} turns a round"));
         }
 
         if (enemy.Large)

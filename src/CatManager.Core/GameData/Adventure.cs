@@ -24,6 +24,12 @@ public sealed record EnemyInfo(string Id, string Name, int? Health, string? Tag,
     /// <summary>The game's own description of it (its <c>tooltip</c> text, e.g. ENEMY_GAMBIT_DESC); null when it has none.</summary>
     public string? Description { get; init; }
 
+    /// <summary>
+    /// Turns it takes each round besides its first: properties dispersed_bonus_turns, evenly_dispersed_bonus_turns,
+    /// round_start_bonus_turns and round_end_bonus_turns added up, as it starts the fight (a later phase can differ).
+    /// </summary>
+    public int ExtraTurns { get; init; }
+
     /// <summary>The symbol of its portrait in swfs/portraits.swf.</summary>
     public string Portrait => Id + "Portrait";
 
@@ -33,6 +39,16 @@ public sealed record EnemyInfo(string Id, string Name, int? Health, string? Tag,
     /// <summary>True when the enemy has this passive.</summary>
     public bool HasPassive(string key) => Passives.Any(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase));
 
+    public override string ToString() => Name;
+}
+
+/// <summary>A difficulty of the game (data/difficulties.gon): Normal, Hard, Crazy, Impossible.</summary>
+/// <param name="Level">0 for Normal, 1 for Hard, and so on.</param>
+/// <param name="Name">DIFFICULTY_NAME_n in the game's language.</param>
+/// <param name="BossHealth">boss_health_multiplier.</param>
+/// <param name="BossEliteTraits">boss_elite_buffs: elite traits every boss and miniboss gets.</param>
+public sealed record DifficultyInfo(int Level, string Name, double BossHealth, int BossEliteTraits)
+{
     public override string ToString() => Name;
 }
 

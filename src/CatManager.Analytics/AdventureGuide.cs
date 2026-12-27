@@ -7,7 +7,7 @@ namespace CatManager.Analytics;
 
 /// <summary>A team for the next adventure when no route is chosen.</summary>
 /// <param name="Answers">What helps in most fights and who in the team has it, the most useful first.</param>
-/// <param name="Warnings">What to know before sending it: a short team, no choice, frail cats.</param>
+/// <param name="Warnings">What to know before sending it: a short team, no choice, weak cats and what to breed, frail cats.</param>
 public sealed record AdventureTeam(TeamSuggestion Team, IReadOnlyList<PairReason> Answers, IReadOnlyList<PairReason> Warnings);
 
 /// <param name="Fights">Bosses and minibosses that can be met in the unlocked areas; 0 when the abilities are not weighed or nothing is unlocked.</param>
@@ -34,15 +34,16 @@ public static class AdventureGuide
         ArgumentNullException.ThrowIfNull(colony);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(map);
+        var pair = BreedingAdvisor.BestPair(colony);
         if (options.Abilities is { WeighAbilities: false })
         {
             var stats = TeamPlanner.Suggest(colony, options);
-            return new AdventureResult(stats, [.. stats.Teams.Select(t => new AdventureTeam(t, [], PathGuide.TeamWarnings(t, stats.Candidates.Count, options)))], 0, 0);
+            return new AdventureResult(stats, [.. stats.Teams.Select(t => new AdventureTeam(t, [], PathGuide.TeamWarnings(t, stats.Candidates.Count, options, stats.LeftHome, pair)))], 0, 0);
         }
 
         var catalog = colony.Catalog;
         var open = map.Chapters.Where(c => map.IsUnlocked(c.Id)).Select(c => c.Id).ToList();
-        var plan = new FightPlan(PathGuide.Encounters(map, open), catalog, weakestWeight: 0);
+        var plan = new FightPlan(PathGuide.Encounters(map, open), catalog, weakestWeight: 0, options.Difficulty);
         var planner = TeamPlanner.Suggest(colony, options with
         {
             Against = (cat, cls) => PathGuide.Fit(cat, cls, NoRoute, catalog),
@@ -58,7 +59,7 @@ public static class AdventureGuide
                 })],
             },
             plan.General([.. t.Members.Select(m => (m.Cat, m.Class))]),
-            PathGuide.TeamWarnings(t, planner.Candidates.Count, options))).ToList();
+            [.. PathGuide.TeamWarnings(t, planner.Candidates.Count, options, planner.LeftHome, pair), .. new[] { AdventureHazards.Electric(t, open, catalog) }.OfType<PairReason>()])).ToList();
         return new AdventureResult(planner, teams, plan.FightCount, open.Count);
     }
 
