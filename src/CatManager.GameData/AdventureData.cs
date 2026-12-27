@@ -20,6 +20,9 @@ public static class AdventureData
     /// <summary>Editor categories of data/spawns.gon that are boss-like: 8 minibosses, 9 cat minibosses, 10 bosses, 11 nemesis bosses.</summary>
     public static readonly IReadOnlySet<int> BossCategories = new HashSet<int> { 8, 9, 10, 11 };
 
+    /// <summary>Every enemy category: 2 to 5 common enemies (cats, medium, small, large) and the boss-like ones.</summary>
+    public static readonly IReadOnlySet<int> EnemyCategories = new HashSet<int> { 2, 3, 4, 5, 8, 9, 10, 11 };
+
     /// <summary>A spawn id of data/spawns.gon: the character it places and its editor category.</summary>
     public readonly record struct Spawn(string Character, int Category);
 
@@ -264,7 +267,10 @@ public static class AdventureData
             }
 
             encounters.AddRange(Encounters(m.Obj("minibosses"), folder, "miniboss", EncounterKind.Miniboss));
-            chapters.Add(new ChapterInfo(id, text.Get(names?.Str(id)) ?? Humanize(id), act.Value, chapter.Value, flag, next, encounters, m.Str("world_name_frame")));
+            chapters.Add(new ChapterInfo(id, text.Get(names?.Str(id)) ?? Humanize(id), act.Value, chapter.Value, flag, next, encounters, m.Str("world_name_frame"))
+            {
+                Battles = Battles(m.Obj("levels"), folder),
+            });
         }
 
         // Exits only to chapters of the same act that exist. Hidden exits count (the secret last chapter is behind one);
@@ -272,6 +278,19 @@ public static class AdventureData
         var actOf = chapters.ToDictionary(c => c.Id, c => c.Act, StringComparer.Ordinal);
         chapters = [.. chapters.Select(c => c with { Next = [.. c.Next.Where(n => actOf.TryGetValue(n, out var a) && a == c.Act)], Art = arts.GetValueOrDefault(c.Id) })];
         return new Result(chapters, enemies);
+
+        List<IReadOnlyList<string>> Battles(GonObject? block, string folder)
+        {
+            var folders = block?["easy"] switch
+            {
+                GonList list => list.Items.OfType<GonScalar>().Select(s => s.Value).Distinct(StringComparer.Ordinal).ToList(),
+                GonScalar s => [s.Value],
+                _ => new List<string>(),
+            };
+            return [.. folders.SelectMany(f => levels.Where(n => n.StartsWith($"levels/{folder}/{f}/", StringComparison.Ordinal)).Order(StringComparer.Ordinal))
+                .Select(n => readLevel(n) is { } bytes ? LevelSpawns(bytes, spawnTable, EnemyCategories).Select(s => s.Character).ToList() : [])
+                .Where(l => l.Count > 0)];
+        }
 
         IEnumerable<EncounterInfo> Encounters(GonObject? block, string folder, string kind, EncounterKind k)
         {
@@ -346,10 +365,13 @@ public static class AdventureData
     /// <c>u32 version, u32 width, u32 height</c>; its spawns are records of <c>u16 x, u16 y, u32 spawn id</c>. The records are
     /// found by scanning for 8-byte groups whose coordinates are inside the grid and whose id is a boss-like spawn
     /// (TESTED: on every boss and miniboss level of game 1.1 this finds exactly the fight's own enemies, e.g. Big Slime on
-    /// the three Caves miniboss levels). Other spawns (common enemies, objects) are ignored.
+    /// the three Caves miniboss levels). With <see cref="EnemyCategories"/> also the common enemies: TESTED against the game's log
+    /// for eleven levels, the species it names are the ones found. The scan starts after the header's fourth number, which looks
+    /// like a spawn id. Objects are ignored.
     /// </summary>
-    public static IEnumerable<Spawn> LevelSpawns(byte[] level, IReadOnlyDictionary<int, Spawn> table)
+    public static IEnumerable<Spawn> LevelSpawns(byte[] level, IReadOnlyDictionary<int, Spawn> table, IReadOnlySet<int>? categories = null)
     {
+        categories ??= BossCategories;
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(table);
         if (level.Length < 12)
@@ -364,17 +386,20 @@ public static class AdventureData
             yield break;
         }
 
-        for (var i = 12; i + 8 <= level.Length; i++)
+        for (var i = 16; i + 8 <= level.Length; i++)
         {
             var x = BinaryPrimitives.ReadUInt16LittleEndian(level.AsSpan(i));
             var y = BinaryPrimitives.ReadUInt16LittleEndian(level.AsSpan(i + 2));
             var id = BinaryPrimitives.ReadInt32LittleEndian(level.AsSpan(i + 4));
-            if (x < width && y < height && table.TryGetValue(id, out var s) && BossCategories.Contains(s.Category))
+            if (x < width && y < height && table.TryGetValue(id, out var s) && categories.Contains(s.Category))
             {
                 yield return s;
             }
         }
     }
+
+    private static readonly (string Name, Core.Models.StatKind Kind)[] StatNames =
+        [.. Enum.GetValues<Core.Models.StatKind>().Select(k => (k.ToString().ToLowerInvariant(), k))];
 
     private static readonly string[] ExtraTurnKeys = ["dispersed_bonus_turns", "evenly_dispersed_bonus_turns", "round_start_bonus_turns", "round_end_bonus_turns"];
 
@@ -405,6 +430,7 @@ public static class AdventureData
         return new EnemyInfo(id, text.Get(o.Obj("graphics")?.Str("name")) ?? Humanize(id), Int(props?.Str("health")), props?.Str("tag"),
             size is { Length: > 0 } && size != "1x1", passives, abilities)
         {
+            Stats = StatNames.Select(s => (s.Kind, Value: Int(o.Obj("stats")?.Str(s.Name)))).Where(s => s.Value is not null).ToDictionary(s => s.Kind, s => s.Value!.Value),
             ExtraTurns = ExtraTurnKeys.Sum(k => Int(props?.Str(k)) ?? 0),
             Description = text.Get(o.Obj("graphics")?.Str("tooltip") ?? o.Str("tooltip")) is { Length: > 0 } desc ? desc : null,
         };

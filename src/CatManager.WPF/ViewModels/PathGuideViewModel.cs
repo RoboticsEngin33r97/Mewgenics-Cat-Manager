@@ -245,6 +245,45 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
 
     public ObservableCollection<RouteRoleRow> Others { get; } = [];
 
+    /// <summary>The simulated chance to finish the route (<see cref="ExpeditionForecast"/>), always a range and an estimate; empty when there is none.</summary>
+    [ObservableProperty] public partial string ForecastHeadline { get; private set; } = "";
+
+    [ObservableProperty] public partial bool HasForecast { get; private set; }
+
+    public static string ForecastDisclaimer => ForecastText.Disclaimer;
+
+    public ObservableCollection<PairReason> ForecastLines { get; } = [];
+
+    /// <summary>Counts the questions, so that an answer to an older one is dropped.</summary>
+    private int _forecastNumber;
+
+    /// <summary>Simulates the route in the background; a newer question replaces an older one.</summary>
+    private async Task ForecastAsync(PathGuideResult result, ColonyModel colony, DifficultyInfo? difficulty)
+    {
+        if (result.Team is not { } team)
+        {
+            return;
+        }
+
+        var route = Route.Select(_map.Find).OfType<ChapterInfo>().ToList();
+        var number = _forecastNumber;
+        HasForecast = true;
+        ForecastHeadline = "Simulating the route…";
+        var forecast = await Task.Run(() => ExpeditionForecast.Of([.. team.Members.Select(m => SimCat.Of(m.Cat, m.Class, colony.Catalog))],
+            result.Profile.Encounters, route, colony.Catalog, difficulty));
+        if (number != _forecastNumber)
+        {
+            return;
+        }
+
+        HasForecast = forecast is not null;
+        ForecastHeadline = forecast is null ? "" : ForecastText.Headline(forecast);
+        foreach (var line in forecast is null ? [] : ForecastText.Lines(forecast))
+        {
+            ForecastLines.Add(line);
+        }
+    }
+
     /// <summary>A new save or new Team Builder settings: rebuild the map and the suggestion.</summary>
     public void Update(ColonyModel? colony, Func<TeamOptions> options, bool compute = true)
     {
@@ -431,6 +470,10 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
         Team.Clear();
         Warnings.Clear();
         Others.Clear();
+        _forecastNumber++;
+        ForecastLines.Clear();
+        ForecastHeadline = "";
+        HasForecast = false;
         HasRoute = Route.Count > 0;
         if (_colony is not { } colony || _options is null)
         {
@@ -470,6 +513,7 @@ public sealed partial class PathGuideViewModel(SettingsService settings) : Obser
         var options = _options();
         var health = options.Difficulty?.BossHealth ?? 1;
         var result = PathGuide.Suggest(colony, profile, options);
+        _ = ForecastAsync(result, colony, options.Difficulty);
         foreach (var w in PathGuide.Warnings(result, options))
         {
             Warnings.Add(w);

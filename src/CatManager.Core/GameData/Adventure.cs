@@ -30,6 +30,9 @@ public sealed record EnemyInfo(string Id, string Name, int? Health, string? Tag,
     /// </summary>
     public int ExtraTurns { get; init; }
 
+    /// <summary>The stats block (strength, constitution, …) by stat; a stat that is not given is left out.</summary>
+    public IReadOnlyDictionary<Models.StatKind, int> Stats { get; init; } = new Dictionary<Models.StatKind, int>();
+
     /// <summary>The symbol of its portrait in swfs/portraits.swf.</summary>
     public string Portrait => Id + "Portrait";
 
@@ -89,6 +92,12 @@ public sealed record ChapterInfo(string Id, string Name, int Act, int Chapter, s
     /// MapNodeExit_Sewers); null for a chapter no exit leads into (the Alley).
     /// </summary>
     public string? Art { get; init; }
+
+    /// <summary>
+    /// The enemies of each common battle the chapter can bring (the map's <c>levels.easy</c> folders), one list per level file with
+    /// an enemy named once per place it stands; empty when the levels are not there (the phone's copy).
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<string>> Battles { get; init; } = [];
 
     public IEnumerable<EncounterInfo> Bosses => Encounters.Where(e => e.Kind == EncounterKind.Boss);
 

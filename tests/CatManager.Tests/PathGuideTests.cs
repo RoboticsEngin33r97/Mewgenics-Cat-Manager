@@ -104,12 +104,13 @@ public class PathGuideTests
     public void A_level_s_boss_spawns_are_found_and_other_spawns_ignored()
     {
         var table = new Dictionary<int, AdventureData.Spawn> { [7] = new("Boris", 10), [8] = new("Rat", 1) };
-        var level = new byte[12 + 16];
+        var level = new byte[16 + 16];
         BinaryPrimitives.WriteInt32LittleEndian(level.AsSpan(0), 3);
         BinaryPrimitives.WriteInt32LittleEndian(level.AsSpan(4), 20);
         BinaryPrimitives.WriteInt32LittleEndian(level.AsSpan(8), 20);
-        Write(level, 12, 5, 6, 7);
-        Write(level, 20, 2, 3, 8);
+        BinaryPrimitives.WriteInt32LittleEndian(level.AsSpan(12), 7); // the header's fourth number is no spawn
+        Write(level, 16, 5, 6, 7);
+        Write(level, 24, 2, 3, 8);
         var found = AdventureData.LevelSpawns(level, table).ToList();
         Assert.Single(found);
         Assert.Equal("Boris", found[0].Character);

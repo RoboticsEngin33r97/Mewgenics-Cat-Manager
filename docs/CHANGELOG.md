@@ -2,10 +2,13 @@
 
 ## Unreleased
 
+### 0.16.0: The chance on a route, and difficulty (2026-12-28)
+
+- Path Guide estimates the chance to finish the chosen route with the suggested team. It plays the route thousands of times with dice against the enemies each area can bring, common battles included, and shows a range for each area, the most dangerous fights and where to consider going home. An estimate, not a guarantee: positions, items, statuses, events and how you play are not in it (BREEDING_FORMULAS.md §30).
 - New choice in the Team Builder: the difficulty you will play on. From Hard, bosses and minibosses have more health and elite traits; Path Guide and the Adventure Team count the health and warn. The save does not say which difficulty is set, so choose it yourself (BREEDING_FORMULAS.md §29).
 - Path Guide and the Adventure Team now measure damage over five turns instead of ten, as fights last in the game's log, and bosses that take several turns a round weigh more. A boss's details show its turns.
 - A warning when a cat that can deal electric damage, or a class that may start with it, goes through the Sewers: electricity spreads through water and can hit your own team.
-- Phone app: the same choice and warnings.
+- Phone app 0.12.0: the same difficulty choice and warnings (not the estimated chance: the phone has no common battles).
 - Path Guide and the Adventure Team warn when the cats are hardly stronger than strays, and name the pair to breed first, what its kittens can expect and how Stimulation helps (BREEDING_FORMULAS.md §28).
 - "Leave my best breeders at home" is now on from the start and keeps the cats of the two best breeding pairs and your favourites. Before, it could send your strongest cat and keep a weak one.
 - Keep or Give Away never suggests giving away a cat of the two best breeding pairs.
