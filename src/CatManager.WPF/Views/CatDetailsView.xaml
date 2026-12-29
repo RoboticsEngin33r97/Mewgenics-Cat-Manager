@@ -49,7 +49,7 @@
                 <DockPanel Margin="0,0,0,12">
                     <Border DockPanel.Dock="Left" Width="360" Height="360" CornerRadius="8" Margin="0,0,20,0" Padding="8"
                             Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                            ToolTip="Drawn and animated from the game's own art and voices in your Mewgenics installation. Click the cat to pet it.">
+                            ToolTip="Drawn and animated from the game's own art and voices in your Mewgenics installation. Hold the left mouse button on the cat to pet it.">
                         <Grid>
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding Picture, Converter={x:Static vm:Ui.NullToVisible}}">
                                 <Path Data="{StaticResource CatGlyph}" Fill="{Binding StatusKind, Converter={StaticResource StatusBrush}}" Width="72" Height="72" Stretch="Uniform" />

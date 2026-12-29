@@ -53,7 +53,11 @@ internal sealed class CatDetailPage : ContentPage
         {
             if (e.ActionType == SKTouchAction.Pressed && _stage is { } stage)
             {
-                Play(stage, stage.Pet());
+                Play(stage, stage.StartPetting());
+            }
+            else if (e.ActionType is SKTouchAction.Released or SKTouchAction.Cancelled or SKTouchAction.Exited)
+            {
+                _stage?.StopPetting();
             }
 
             e.Handled = true;

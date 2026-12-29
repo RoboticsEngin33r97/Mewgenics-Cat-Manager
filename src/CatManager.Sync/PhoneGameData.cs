@@ -12,12 +12,12 @@ public static class PhoneGameData
 {
     private static readonly string[] Art =
     [
-        "swfs/catparts.swf", "swfs/catanis.swf", "swfs/2d_catanis.swf", "swfs/familytree.swf", "swfs/ability_icons.swf", "swfs/ui.swf", "swfs/portraits.swf", "textures/palette.png",
+        "swfs/catparts.swf", "swfs/catanis.swf", "swfs/catanis2.swf", "swfs/2d_catanis.swf", "swfs/familytree.swf", "swfs/ability_icons.swf", "swfs/ui.swf", "swfs/portraits.swf", "textures/palette.png",
     ];
 
     /// <summary>The steps of everything a cat does by itself or when petted.</summary>
     private static readonly (string Label, string? Sound)[] Steps =
-        [.. CatBehaviour.Activities.Append(CatBehaviour.Petted).SelectMany(a => a.Steps).Select(s => (s.Label, s.Sound))];
+        [.. CatBehaviour.Activities.Append(CatBehaviour.Petted).SelectMany(a => a.Steps).Select(s => (s.Label, s.Sound)), (CatBehaviour.PettingLabel, CatBehaviour.PettingSound)];
 
     /// <summary>The voice groups <see cref="CatBehaviour"/> asks for: the meows of an idle cat and the sounds of its activities.</summary>
     private static readonly HashSet<string> VoiceGroups = new(Steps.Select(s => s.Sound).OfType<string>().Concat(["Normal", "Happy"]), StringComparer.OrdinalIgnoreCase);

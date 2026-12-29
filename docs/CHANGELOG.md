@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Hold the left mouse button on a cat to pet it: it now plays the game's own petting animation and purrs until you let go. Before, a click made it chuckle.
+- Photo Studio: two new poses to save as a GIF, the cat of the event screen after a good result (sitting among stars) and after a very good one (bobbing with joy).
+- Faces smile and turn their ears where the game's animations say so.
+
 ### 0.16.0: The chance on a route, and difficulty (2026-12-28)
 
 - Path Guide estimates the chance to finish the chosen route with the suggested team. It plays the route thousands of times with dice against the enemies each area can bring, common battles included, and shows a range for each area, the most dangerous fights and where to consider going home. An estimate, not a guarantee: positions, items, statuses, events and how you play are not in it (BREEDING_FORMULAS.md §30).

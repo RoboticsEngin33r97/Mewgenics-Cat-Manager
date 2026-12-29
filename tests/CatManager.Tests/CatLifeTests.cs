@@ -163,6 +163,112 @@ public class CatLifeTests
     }
 
     [Fact]
+    public void A_held_cat_is_petted_until_let_go_and_finishes_the_stroke()
+    {
+        var quiet = new CatBehaviourTiming((1000, 1000), (1000, 1000), (1000, 1000), 0.1, 0);
+        CatBehaviour Cat() => new("idleF", l => l == CatBehaviour.PettingLabel ? 199 : Frames.TryGetValue(l, out var n) ? n : null, 60, new Random(1), quiet);
+
+        // Held: loops, purring anew each round.
+        var b = Cat();
+        Assert.Equal(new CatSoundRequest("Purr", false), Assert.Single(b.StartPetting()));
+        Assert.Empty(b.StartPetting()); // already petted
+        var purrs = 0;
+        for (var t = 0; t < 600; t++)
+        {
+            purrs += b.Advance(1 / 60.0).Count(s => s.Group == "Purr");
+            Assert.Equal(CatBehaviour.PettingLabel, b.Label);
+        }
+
+        Assert.Equal(3, purrs); // 600 frames of a clip of 199
+
+        // Let go at frame 3 of a round: the stroke is finished first.
+        b.StopPetting();
+        b.Advance(60 / 60.0);
+        Assert.True(b.Busy);
+        b.Advance(10 / 60.0);
+        Assert.Equal("idleF", b.Label);
+
+        // A quick click gives one whole stroke.
+        b = Cat();
+        b.StartPetting();
+        b.StopPetting();
+        b.Advance((CatBehaviour.StrokeFrames - 1) / 60.0);
+        Assert.Equal(CatBehaviour.PettingLabel, b.Label);
+        b.Advance(2 / 60.0);
+        Assert.Equal("idleF", b.Label);
+
+        // It interrupts whatever the cat is doing, and nothing of that comes back.
+        b.Play(CatBehaviour.Activities.Single(a => a.Name == "sleep"));
+        b.StartPetting();
+        Assert.Equal(CatBehaviour.PettingLabel, b.Label);
+        b.StopPetting();
+        b.Advance(1.2);
+        Assert.Equal("idleF", b.Label);
+
+        // Without the game's animation the cat chuckles once, as before.
+        var old = Behaviour(timing: quiet);
+        old.StartPetting();
+        Assert.Equal("chuckleF", old.Label);
+        Assert.Empty(old.StartPetting());
+    }
+
+    [Fact]
+    public void A_face_blends_into_another()
+    {
+        var faces = FaceExpression.Read(CatManager.GameData.GonParser.Parse("faces { default { face_offset [10 0] } petted { mouth smile face_offset [10 10] eyes closed ear_rotation [-7, -7] } petted2 { mouth smile face_offset [10 20] eyes closed ear_rotation [-13, -13] } }"));
+        Assert.Equal(CatFace.EyesClosed | CatFace.MouthSmile, faces["petted"].Face);
+        Assert.Equal((-7, -7), faces["petted"].EarRotation);
+        Assert.Equal(faces["petted"], faces["petted"].Towards(faces["petted2"], 0));
+        Assert.Equal(faces["petted2"], faces["petted"].Towards(faces["petted2"], 1));
+        var half = faces["petted"].Towards(faces["petted2"], 0.5);
+        Assert.Equal((15, (-10, -10)), (half.OffsetY, half.EarRotation));
+    }
+
+    [GameInstalledFact]
+    public async Task The_games_petting_and_event_results_play_with_the_cats_own_parts()
+    {
+        var composer = CatArtComposer.Load(GpakArchive.Open(GameInstall.Package!));
+        var look = CatLook.From((await new SaveFileReader().ReadAsync(GameInstall.Save("steamcampaign01.sav")!)).Cats.Values.First().Appearance);
+
+        // One stroke is 66 frames; the clip holds three and one more frame.
+        Assert.Equal((3 * CatBehaviour.StrokeFrames) + 1, composer.Animation(CatBehaviour.PettingLabel)!.Frames);
+        Assert.Equal(composer.HeadAt(CatBehaviour.PettingLabel, 0), composer.HeadAt(CatBehaviour.PettingLabel, CatBehaviour.StrokeFrames));
+        var stroke = Enumerable.Range(0, CatBehaviour.StrokeFrames).Select(f => Ids(composer.Pose(look, CatBehaviour.PettingLabel, f)!.Root)).ToList();
+        Assert.Contains(stroke, s => !s.SequenceEqual(stroke[0]));
+
+        // One bob, which the game repeats; the light under the cat is left out.
+        const string veryGood = CatArtComposer.VeryGoodResult, good = CatArtComposer.GoodResult;
+        Assert.Equal(24, composer.Animation(veryGood)!.Frames);
+        Assert.Equal(composer.HeadAt(veryGood, 0), composer.HeadAt(veryGood, 24));
+        Assert.NotEqual(composer.HeadAt(veryGood, 0), composer.HeadAt(veryGood, 12));
+        Assert.True(AllPaletted(composer.Pose(look with { Worn = null }, veryGood, 5)!.Root));
+
+        // Sitting among stars, which are not cat parts.
+        Assert.Equal(290, composer.Animation(good)!.Frames);
+        Assert.False(AllPaletted(composer.Pose(look with { Worn = null }, good, 5)!.Root));
+
+        // Both are offered in the Photo Studio only: a living cat never does them by itself.
+        foreach (var label in new[] { good, veryGood })
+        {
+            Assert.Contains(label, composer.AnimationLabels);
+            Assert.Contains(PhotoPoses.All, p => p.Label == label);
+            Assert.DoesNotContain(label, CatBehaviour.Labels);
+        }
+
+        // Same size as the other poses.
+        static double Size(SwfMatrix m) => Math.Sqrt(Math.Abs((m.A * m.D) - (m.B * m.C)));
+        Assert.All([good, veryGood], l => Assert.InRange(Size(composer.HeadAt(l, 0)!.Value) / Size(composer.HeadAt("idleF", 0)!.Value), 0.9, 1.15));
+
+        static bool AllPaletted(ArtNode n) => n switch
+        {
+            ArtShape s => s.Paletted, // only cat parts are
+            ArtGroup g => g.Children.All(AllPaletted),
+            ArtClip c => c.Children.All(AllPaletted),
+            _ => true,
+        };
+    }
+
+    [Fact]
     public void Blinks_close_the_eyes_briefly()
     {
         var b = Behaviour(timing: new CatBehaviourTiming((1000, 1000), (1000, 1000), (1, 1), 0.1, 0));

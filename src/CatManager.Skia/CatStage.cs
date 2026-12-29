@@ -59,7 +59,7 @@ public sealed class CatStage : IDisposable
             cuesOf: l => cues.TryGetValue(l, out var c) ? c : cues[l] = effects?.Cues("Cat", l) ?? []);
 
         var range = SKRect.Empty;
-        foreach (var label in CatBehaviour.Activities.Append(CatBehaviour.Petted).SelectMany(a => a.Steps).Select(s => s.Label).Prepend(idle).Distinct())
+        foreach (var label in CatBehaviour.Labels.Prepend(idle).Distinct())
         {
             for (var f = 0; f < (composer.Animation(label)?.Frames ?? 0); f += 6)
             {
@@ -102,12 +102,21 @@ public sealed class CatStage : IDisposable
         }
     }
 
-    /// <summary>The cat was touched. It answers unless it is busy.</summary>
-    public IReadOnlyList<CatSoundRequest> Pet()
+    /// <summary>A finger rests on the cat: it is petted until <see cref="StopPetting"/>. Returns the sounds to start now.</summary>
+    public IReadOnlyList<CatSoundRequest> StartPetting()
     {
         lock (_lock)
         {
-            return _disposed || _behaviour.Busy ? [] : _behaviour.Play(CatBehaviour.Petted);
+            return _disposed ? [] : _behaviour.StartPetting();
+        }
+    }
+
+    /// <summary>The finger is lifted.</summary>
+    public void StopPetting()
+    {
+        lock (_lock)
+        {
+            _behaviour.StopPetting();
         }
     }
 

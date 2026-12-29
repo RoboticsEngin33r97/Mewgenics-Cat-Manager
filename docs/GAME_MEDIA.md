@@ -28,6 +28,17 @@ Confidence labels as in `BREEDING_FORMULAS.md`.
 | A class swaps its idle: `graphics.alt_animations [idle, TankIdle]` in `data/classes/*.gon` → label `TankIdleF` | Class GON files | DOCUMENTED |
 | Editor markers in the clips (`*MARKER*`, `*PLACEHOLDER*`, `PointMarker`) are not drawn | Symbol names | ESTIMATED |
 
+### Being petted, and event results
+
+| What | Source | Confidence |
+|---|---|---|
+| `swfs/catanis2.swf` clip `_Append_CatTest` continues `CatTest` with the same slots and coordinates | Symbol name, display lists | VERIFIED |
+| `beingPetF` is the cat being petted: 199 frames, the same 66-frame stroke three times and one more frame, with the faces `petted` and `petted2` | Label, `beingPet` in the game's program, catgen.gon | VERIFIED (data); when the game stops it is not read |
+| The cat of the event screen is `events_fla.Symbol7_253` in `swfs/events.swf`; `resultGood` (from its label `loop`, frame 39) sits and smiles among stars; `resultVeryGood` is a somersault, then (`loop`, frame 126) a bob that repeats every 24 frames | Labels, display lists | VERIFIED |
+| The Photo Studio offers both loops as poses, for GIFs above all: `resultGood` with its stars, `resultVeryGood` as one bob without the splash of light under the cat; size and place are fitted to the idle cat | Compared with a recording of the game | Fit ESTIMATED |
+
+events.swf is over 100 MB, so only these two clips are kept in memory, and the file is not copied to the phone.
+
 ## Faces — `data/catgen.gon` `faces`
 
 | What | Source | Confidence |
@@ -37,7 +48,9 @@ Confidence labels as in `BREEDING_FORMULAS.md`.
 | The ears are drawn behind the head | The same picture; the order of the part names in the game's program (`CatEar`, `HeadItemB`, `FaceItemB`) | TESTED (one cat) |
 | A face item moves with the face; a positive `eyebrow_rotation` lowers the end at the nose; a pair is left, right | Names of the faces (`angry`, `worried`) | ESTIMATED |
 | The right eye uses `CatEye_Right` / `CatEyeClosed_Right`, which differ from the left for eye 750 only | catparts.swf | VERIFIED (data) |
-| `ear_rotation` and `mouth smile` are not drawn | | Known limitation |
+| `mouth smile` is drawn with `CatMouthSmile` | catparts.swf | DOCUMENTED (the names match) |
+| `ear_rotation` turns each ear about its marker; negative lets the tips droop outwards | Names of the faces (`ears_down`, `sad` negative; `ears_up`, `shock` positive) | ESTIMATED |
+| A `headblend_<face>` beside the head is not drawn: its opacity is how far the head's face has changed into that one | catanis.swf and catanis2.swf names; the names in the game's program | ESTIMATED |
 
 ## Behaviour — `CatBehaviour`
 
@@ -48,7 +61,9 @@ game code, not its data. These are therefore **ESTIMATED** and labelled as such 
   (start → 2–4 loops, purring each loop → wake → back to idle).
 - A meow every 6–18 s while idle: Normal, or Happy 30 % of the time; the mouth is open for the length of the sound.
 - A blink every 2.5–6 s for 0.12 s. Faces in lists, cards and the family tree blink too (no sound there).
-- Clicking the cat in the details: chuckle animation with a Happy meow.
+- Holding the left mouse button (a finger on the phone) on the cat: the game's petting animation, purring, until it is let
+  go; the stroke is then finished. It interrupts what the cat was doing. The animation is the game's; the purring and the
+  end of the stroke are ESTIMATED.
 - Dead cats keep their still picture and make no sound.
 
 Sound and animation can be switched off, and the volume set, in Settings → Living cats.

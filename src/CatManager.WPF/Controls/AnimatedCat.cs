@@ -13,8 +13,8 @@ namespace CatManager.WPF.Controls;
 
 /// <summary>
 /// A whole cat that lives: the game's own house animations (swfs/catanis.swf) drawn with the cat's parts, blinking,
-/// meowing with its own voice and pitch (mouth open while it sounds) and purring while it kneads or sleeps. Clicking
-/// pets it. Falls back to <see cref="Fallback"/> when the animations or the art are unavailable or animation is off.
+/// meowing with its own voice and pitch (mouth open while it sounds) and purring while it kneads or sleeps. Holding the
+/// left mouse button pets it. Falls back to <see cref="Fallback"/> when the animations or the art are unavailable or animation is off.
 /// </summary>
 public sealed class AnimatedCat : FrameworkElement
 {
@@ -170,8 +170,7 @@ public sealed class AnimatedCat : FrameworkElement
         var builder = portraits.Builder;
 
         // One frame for the cat's whole range of motion, so it does not jump in its box between animations.
-        var labels = new[] { idle }.Concat(CatBehaviour.Activities.SelectMany(a => a.Steps).Select(s => s.Label))
-            .Concat(CatBehaviour.Petted.Steps.Select(s => s.Label)).Distinct().ToList();
+        var labels = CatBehaviour.Labels.Prepend(idle).Distinct().ToList();
         var viewport = await Task.Run(() =>
         {
             var union = Rect.Empty;
@@ -368,11 +367,34 @@ public sealed class AnimatedCat : FrameworkElement
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
-        if (_behaviour is { Busy: false } b)
+        if (_behaviour is { } b)
         {
-            PlaySounds(b.Play(CatBehaviour.Petted));
+            PlaySounds(b.StartPetting());
+            e.Handled = true;
+
+            // Captured, so that letting go outside the cat counts too; without the capture there is nothing to wait for.
+            if (!CaptureMouse())
+            {
+                b.StopPetting();
+            }
+        }
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (IsMouseCaptured)
+        {
+            ReleaseMouseCapture();
             e.Handled = true;
         }
+    }
+
+    /// <summary>The button was released, or the window lost the mouse (e.g. Alt+Tab).</summary>
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        _behaviour?.StopPetting();
     }
 
     protected override void OnRender(DrawingContext drawingContext)

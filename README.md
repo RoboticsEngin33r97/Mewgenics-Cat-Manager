@@ -80,8 +80,8 @@ game installation (see [Legal](#legal)).
 **Your cats, alive**
 - Pictures of *your* cats, drawn from the game's own art in your installation.
 - In the cat details the cat plays the game's house animations, with the same sounds the game plays on the same
-  frames. It blinks, meows with its own voice and pitch, purrs, kneads, scratches its ear and sleeps. Click it to pet
-  it.
+  frames. It blinks, meows with its own voice and pitch, purrs, kneads, scratches its ear and sleeps. Hold
+  the left mouse button on it to pet it.
 - Game icons for abilities, passives, disorders and injuries.
 - A radio bar with the game's radio songs (pick, random, repeat, shuffle, volume), played from memory only.
 - A Photo Studio: portraits and group photos of expedition cats in the game's poses, saved as PNG or as a looping

@@ -58,6 +58,30 @@ public sealed class SwfDocument
         }
     }
 
+    private SwfDocument(SwfDocument source, IEnumerable<int> characters)
+    {
+        using var kept = new MemoryStream();
+        foreach (var id in characters)
+        {
+            var (kind, pos, len, code) = source._chars[id];
+            _chars[id] = (kind, (int)kept.Position, len, code);
+            kept.Write(source._b, pos, len);
+        }
+
+        _b = kept.ToArray();
+        FrameRate = source.FrameRate;
+        foreach (var (name, id) in source.Symbols.Where(s => _chars.ContainsKey(s.Value)))
+        {
+            Symbols[name] = id;
+        }
+    }
+
+    /// <summary>
+    /// A small document with only these sprites and shapes (not what they refer to), so that a clip can be kept without the
+    /// whole movie: events.swf is over 100 MB.
+    /// </summary>
+    public SwfDocument Only(IEnumerable<int> characters) => new(this, characters);
+
     /// <summary>Frames per second from the header (8.8 fixed point).</summary>
     public double FrameRate { get; }
 

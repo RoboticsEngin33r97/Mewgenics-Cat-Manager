@@ -40,10 +40,24 @@ public sealed class CatBehaviour
         new("sleep", [new("sleepStartF", 1, 1, null), new("sleepLoopF", 2, 4, "Purr"), new("sleepEndF", 1, 1, null), new("toidleF", 1, 1, null)]),
         // The house rig's roll onto the back, paws up, and back to its feet, purring (2d_catanis.swf FlatCat "playfulRoll").
         new("roll", [new(CatArtComposer.HousePrefix + "playfulRoll", 1, 1, "Purr")]),
+
     ];
 
-    /// <summary>Played when the cat is clicked.</summary>
+    /// <summary>The game's own animation of a cat being petted (catanis2.swf), looped while the cat is held.</summary>
+    public const string PettingLabel = "beingPetF";
+
+    /// <summary>One stroke of <see cref="PettingLabel"/>: its clip is the same 66 frames three times, and one more frame.</summary>
+    public const int StrokeFrames = 66;
+
+    /// <summary>The voice group heard while the cat is petted, started anew with each round of the clip (ESTIMATED).</summary>
+    public const string PettingSound = "Purr";
+
+    /// <summary>Played instead when the game files at hand lack <see cref="PettingLabel"/> (a phone's older copy).</summary>
     public static CatActivity Petted { get; } = new("petted", [new("chuckleF", 1, 1, "Happy")]);
+
+    /// <summary>Every animation a cat may play besides its idle.</summary>
+    public static IReadOnlyList<string> Labels { get; } =
+        [.. Activities.Append(Petted).SelectMany(a => a.Steps).Select(s => s.Label).Append(PettingLabel).Distinct()];
 
     private readonly Func<string, int?> _frames;
     private readonly Random _rng;
@@ -58,6 +72,8 @@ public sealed class CatBehaviour
     private double _mouthLeft;
     private readonly Func<string, IReadOnlyList<Audio.AnimationCue>>? _cues;
     private int _cueFrom = -1;
+    private bool _held;
+    private int _petUntil;
 
     /// <param name="idleLabel">The idle animation (e.g. "idleF", or the class's own, "TankIdleF").</param>
     /// <param name="framesOf">Frame count of an animation label; null when the game has no such animation.</param>
@@ -119,10 +135,17 @@ public sealed class CatBehaviour
 
         // Frames: the idle loops; an activity plays its steps in turn and then returns to idle.
         _frameClock += seconds * FrameRate;
-        var length = Math.Max(1, _frames(Label) ?? 1);
+        var length = Label == PettingLabel && !_held ? _petUntil : Math.Max(1, _frames(Label) ?? 1);
         while (_frameClock >= length)
         {
             _frameClock -= length;
+            if (Label == PettingLabel && _held)
+            {
+                _cueFrom = -1;
+                AddSound(PettingSound, sounds);
+                continue;
+            }
+
             if (Label == IdleLabel)
             {
                 _frameClock %= length;
@@ -184,7 +207,43 @@ public sealed class CatBehaviour
     /// <summary>True while an activity (not the idle loop) plays.</summary>
     public bool Busy => Label != IdleLabel;
 
-    /// <summary>Starts an activity now (e.g. <see cref="Petted"/> when the user clicks the cat); returns its sounds.</summary>
+    /// <summary>
+    /// The user begins to pet the cat: it leaves what it is doing and is petted until <see cref="StopPetting"/>. Returns the
+    /// sounds to start now.
+    /// </summary>
+    public IReadOnlyList<CatSoundRequest> StartPetting()
+    {
+        if (_frames(PettingLabel) is not > 0)
+        {
+            return Busy ? [] : Play(Petted);
+        }
+
+        var sounds = new List<CatSoundRequest>();
+        _held = true;
+        if (Label != PettingLabel)
+        {
+            _steps.Clear();
+            Label = PettingLabel;
+            _frameClock = 0;
+            _cueFrom = -1;
+            Frame = 0;
+            AddSound(PettingSound, sounds);
+        }
+
+        return sounds;
+    }
+
+    /// <summary>The user lets go: the stroke is finished, at least one, and the cat returns to its idle.</summary>
+    public void StopPetting()
+    {
+        if (_held)
+        {
+            _held = false;
+            _petUntil = Math.Min(((int)(_frameClock / StrokeFrames) + 1) * StrokeFrames, Math.Max(1, _frames(PettingLabel) ?? 1));
+        }
+    }
+
+    /// <summary>Starts an activity now; returns its sounds.</summary>
     public IReadOnlyList<CatSoundRequest> Play(CatActivity activity)
     {
         ArgumentNullException.ThrowIfNull(activity);
@@ -202,6 +261,7 @@ public sealed class CatBehaviour
 
     private void Start(CatActivity activity, List<CatSoundRequest> sounds)
     {
+        _held = false;
         _steps.Clear();
         foreach (var step in activity.Steps.Where(s => _frames(s.Label) is > 0))
         {
@@ -230,12 +290,16 @@ public sealed class CatBehaviour
 
         Label = step.Label;
         _cueFrom = -1;
-        if (Sounds && step.Sound is not null)
-        {
-            sounds.Add(new CatSoundRequest(step.Sound, step.Sound is "Normal" or "Happy" or "Sad" or "Angry"));
-        }
-
+        AddSound(step.Sound, sounds);
         return true;
+    }
+
+    private void AddSound(string? group, List<CatSoundRequest> sounds)
+    {
+        if (Sounds && group is not null)
+        {
+            sounds.Add(new CatSoundRequest(group, group is "Normal" or "Happy" or "Sad" or "Angry"));
+        }
     }
 
     private double Next((double Min, double Max) range) => range.Min + (_rng.NextDouble() * (range.Max - range.Min));

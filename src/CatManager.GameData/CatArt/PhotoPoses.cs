@@ -19,6 +19,8 @@ public static class PhotoPoses
         new("proudF", "Proud", 0.6),
         new("prouderF", "Very proud", 0.6),
         new("celebrateF", "Celebrating", 0.5),
+        new(CatArtComposer.GoodResult, "Event: good result", 0),
+        new(CatArtComposer.VeryGoodResult, "Event: very good result", 0),
         new("flexF", "Flexing", 0.6),
         new("thumbsupF", "Thumbs up", 0.6),
         new("sitAndSmileF", "Sit and smile", 0.5),

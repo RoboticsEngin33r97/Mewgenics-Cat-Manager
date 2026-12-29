@@ -82,7 +82,8 @@ public class SkiaTests
             var next = CatStage.Create(composer, art, cats[i % cats.Count].Appearance, null, null, new Random(i));
             Volatile.Write(ref current, next);
             await Task.Delay(15);
-            next!.Pet();
+            next!.StartPetting();
+            next.StopPetting();
             next.Dispose(); // while it is still being drawn
         }
 
