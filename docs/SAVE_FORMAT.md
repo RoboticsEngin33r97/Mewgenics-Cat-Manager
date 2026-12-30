@@ -191,14 +191,24 @@ count × { i64 cat, String room, f64 unknown_0, f64 unknown_1, f64 unknown_2 }
 Rooms seen: `Floor1_Large`, `Attic` (MewTree also lists `Floor1_Small`, `Floor2_Small`, `Floor2_Large`, `Basement`, and `""` = at the door).
 The three doubles look like position data — UNKNOWN.
 
-## 6. `files/adventure_state` — TESTED (partially)
+## 6. `files/adventure_state` — TESTED (partly interpreted)
 
 ```
 u32 version = 5
 u64 member_count
 member_count × i64 cat
-... rest not interpreted (party classes as Strings, team name as WString, a second id list, map data)
+... not interpreted (statuses, weather and more; varies in length)
+u64 class_count, class_count × String      not interpreted; filled in as the collars are chosen
+WString team_name                          empty until the party has set out
+u64 lineup_count, lineup_count × i64 cat   the team as it was formed; the record ends here
 ```
+
+The name and line-up are read from the end of the record. In one backup a cat had died on the way: it was gone from the
+members and still in the line-up. Checked on 27 records from game 1.1 (days 0–82), all of which have this end.
+
+Only the team that is out is stored. The table `winning_teams` exists but was empty in the day-82 save. Earlier teams
+are found in the game's backups (`saves\backups`), of which the game removes older ones; a team counts only when its
+cats have the same id and entropy as in the open save.
 
 Absent when no adventure is running. The members match the cats with bit 19 set (except the day-1 tutorial party, which is reported as a warning).
 

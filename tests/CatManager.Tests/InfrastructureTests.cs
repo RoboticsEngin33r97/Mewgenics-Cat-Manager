@@ -42,6 +42,25 @@ public sealed class InfrastructureTests : IDisposable
     }
 
     [Fact]
+    public async Task Teams_are_kept_once_per_campaign_beside_the_notes()
+    {
+        var path = Path.Combine(_dir, "u.db");
+        using var notes = new SqliteUserMetadataStore(path);
+        await notes.SaveAsync("k", new CatUserMetadata(new CatId(1), "x", [], false, default));
+        TeamSighting Team(string? name, long? day, ulong entropy = ulong.MaxValue) => new(name, [(new CatId(2), entropy), (new CatId(1), 7)], day);
+
+        var store = new SqliteTeamStore(path);
+        await store.AddAsync("k", [Team("The Robots", 12), Team(null, 11), Team("No day", null)]);
+        await store.AddAsync("k", [Team("The Robots", 10), Team("The Robots", 15), Team("The Robots", null), Team("The Robots", 20, 5)]);
+        await store.AddAsync("other", [Team("Elsewhere", 1)]);
+
+        var kept = await new SqliteTeamStore(path).LoadAsync("k");
+        Assert.Equal([("No day", null), ("The Robots", 10L), (null, 11L), ("The Robots", 20L)], kept.Select(t => (t.Name, t.Day)));
+        Assert.Equal([(new CatId(2), ulong.MaxValue), (new CatId(1), 7UL)], kept[1].Cats);
+        Assert.Equal("x", (await notes.LoadAsync("k"))[new CatId(1)].Note);
+    }
+
+    [Fact]
     public void Settings_round_trip_including_filter_presets()
     {
         var store = new SettingsStore(Path.Combine(_dir, "settings.json"));

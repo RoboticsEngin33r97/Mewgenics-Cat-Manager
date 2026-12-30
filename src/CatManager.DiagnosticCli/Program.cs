@@ -119,7 +119,7 @@ static int Summary(SaveSnapshot s)
         Console.WriteLine($"Pedigree:  {p.Entries.Count} entries ({p.Entries.Values.Count(e => e.IsFounder)} founders, {missing} without a cat record), {p.PairMemo.Count} memoised pairs, {p.AccessibleCats.Count} accessible");
     }
 
-    Console.WriteLine($"Adventure: {(s.Adventure is null ? "none" : string.Join(", ", s.Adventure.Members))}");
+    Console.WriteLine($"Adventure: {(s.Adventure is null ? "none" : $"{s.Adventure.TeamName ?? "(no name)"}: {string.Join(", ", s.Adventure.Members)}")}");
     Console.WriteLine($"Furniture: {s.Furniture.Count} pieces");
     var errors = s.Issues.Count(i => i.Severity == ParseSeverity.Error);
     Console.WriteLine($"Issues:    {errors} errors, {s.Issues.Count - errors} warnings");

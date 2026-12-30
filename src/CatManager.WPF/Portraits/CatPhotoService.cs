@@ -190,6 +190,12 @@ public sealed class CatPhotoService(PortraitService portraits)
             if (hasCaption)
             {
                 var caption = Text(options.Caption!.Trim(), captionSize, FontWeights.SemiBold, Ink(options.Background));
+                var room = width - margin;
+                if (caption.Width > room)
+                {
+                    caption.SetFontSize(captionSize * room / caption.Width); // a long name over few cats stays inside the picture
+                }
+
                 dc.DrawText(caption, new Point((width - caption.Width) / 2, margin * 0.8));
             }
 

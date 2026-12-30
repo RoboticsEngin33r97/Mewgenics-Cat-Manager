@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Text;
 using CatManager.Core.Models;
 using CatManager.Core.Save;
 using CatManager.SaveParser.Binary;
@@ -47,13 +49,15 @@ public static class HouseStateReader
 
 /// <summary>
 /// <c>files/adventure_state</c>: u32 version (5 on save 1.1), u64 member count, member count × u64 cat key.
-/// The remaining bytes (party classes, team name, map progress) are not interpreted.
+/// Then statuses, weather and the party's classes, which are not interpreted, and to the end of the record: the team name
+/// (wide string, empty until the party sets out), u64 line-up count and line-up count × u64 cat key (fallen cats included).
 /// Worked out for this project on save 1.1 and checked against the cats' OnAdventure flag.
 /// </summary>
 public static class AdventureStateReader
 {
     public const uint SupportedVersion = 5;
     private const int MaxMembers = 16;
+    private const int MaxNameLength = 128;
 
     /// <summary>Reads the cats of the current adventure party.</summary>
     public static AdventureParty Read(byte[] data)
@@ -72,7 +76,49 @@ public static class AdventureStateReader
             members.Add(new CatId(r.ReadInt64("adventure_state.member")));
         }
 
-        return new AdventureParty(version, members, r.Remaining);
+        var rest = r.Position;
+        return Tail(data, rest, members) is { } tail
+            ? new AdventureParty(version, members, tail.Start - rest, tail.Name.Length == 0 ? null : tail.Name, tail.Lineup)
+            : new AdventureParty(version, members, r.Remaining);
+    }
+
+    /// <summary>
+    /// The team name and line-up, found from the end of the record because the part before them varies. Null when the end
+    /// does not have that form.
+    /// </summary>
+    private static (string Name, List<CatId> Lineup, int Start)? Tail(byte[] data, int from, List<CatId> members)
+    {
+        for (var n = MaxMembers; n > 0; n--)
+        {
+            var count = data.Length - (8 * (n + 1));
+            if (count < from + 8 || BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(count)) != (ulong)n)
+            {
+                continue;
+            }
+
+            var lineup = Enumerable.Range(1, n).Select(i => new CatId(BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(count + (8 * i))))).ToList();
+            if (lineup.Any(c => c.Value <= 0) || lineup.Distinct().Count() != n || !members.All(lineup.Contains))
+            {
+                continue;
+            }
+
+            for (var length = 0; length <= MaxNameLength && count - 8 - (2 * length) >= from; length++)
+            {
+                var start = count - 8 - (2 * length);
+                if (BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(start)) != (ulong)length)
+                {
+                    continue;
+                }
+
+                var name = Encoding.Unicode.GetString(data, start + 8, 2 * length);
+                if (!name.Any(char.IsControl))
+                {
+                    return (name.Trim(), lineup, start);
+                }
+            }
+        }
+
+        return null;
     }
 }
 

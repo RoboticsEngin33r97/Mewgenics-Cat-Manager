@@ -45,6 +45,9 @@
                         </StackPanel>
 
                         <StackPanel Visibility="{Binding IsGroup, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
+                            <TextBlock Text="Team" Style="{StaticResource FilterLabel}" />
+                            <ComboBox ItemsSource="{Binding Teams}" SelectedItem="{Binding SelectedTeam}" DisplayMemberPath="Label" Margin="0,0,0,8"
+                                      ToolTip="Ticks the team's cats and writes its name over them" AutomationProperties.Name="Team for the photo" />
                             <TextBlock Text="{Binding GroupInfo}" Style="{StaticResource Muted}" FontSize="12" />
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,4">
                                 <Button Content="Current party" Command="{Binding UseCurrentPartyCommand}" Margin="0,0,8,0"
@@ -118,7 +121,7 @@
                         <TextBlock Text="Picture" FontWeight="SemiBold" />
                         <TextBlock Text="Background" Style="{StaticResource FilterLabel}" />
                         <ComboBox ItemsSource="{Binding Backgrounds}" SelectedItem="{Binding Background}" AutomationProperties.Name="Background" />
-                        <TextBlock Text="Caption" Style="{StaticResource FilterLabel}" />
+                        <TextBlock Text="Caption (at the top; a chosen team's name goes here)" Style="{StaticResource FilterLabel}" />
                         <TextBox Text="{Binding Caption, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Caption" />
                         <CheckBox Content="Names under the cats" IsChecked="{Binding ShowNames}" Margin="0,8,0,0" />
                         <TextBlock Text="Size when saved" Style="{StaticResource FilterLabel}" />

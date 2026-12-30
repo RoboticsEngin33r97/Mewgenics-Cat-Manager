@@ -4,6 +4,8 @@
 
 - Hold the left mouse button on a cat to pet it: it now plays the game's own petting animation and purrs until you let go. Before, a click made it chuckle.
 - Photo Studio: two new poses to save as a GIF, the cat of the event screen after a good result (sitting among stars) and after a very good one (bobbing with joy).
+- Photo Studio: choose an adventure team for the group photo. Its cats are ticked, those that fell on the way included, and its name is written at the top of the picture and the GIF. You can change the text. The team out now comes from the save, earlier ones from the game's own backups. The app remembers every team it has seen, since the game deletes old backups.
+- A long caption is made smaller so it stays inside the picture.
 - Faces smile and turn their ears where the game's animations say so.
 
 ### 0.16.0: The chance on a route, and difficulty (2026-12-28)

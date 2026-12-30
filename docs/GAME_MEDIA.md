@@ -157,7 +157,8 @@ a PNG of the composed scene, not a game file.
 
 Which cats "have been on an expedition" is read from the flags: OnAdventure, Retired (cannot be sent again after
 coming back) and DiedInBattle. These are DOCUMENTED by mewgenics_analysis and MewTree. The save keeps only the current
-party (`adventure_state`), so earlier parties cannot be rebuilt.
+team and its name (`adventure_state`); earlier teams are read from the game's own backups of the save, as far back as the
+game keeps them (SAVE_FORMAT.md §6). The app keeps each team it sees (name, cats, day) in its own database. Choosing a team writes its name as the caption.
 
 ## Sleeping z's
 

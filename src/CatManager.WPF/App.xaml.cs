@@ -46,6 +46,7 @@ public partial class App
         services.AddSingleton<SettingsService>();
         services.AddSingleton<ISaveReader, SaveFileReader>();
         services.AddSingleton<IUserMetadataStore>(_ => new SqliteUserMetadataStore());
+        services.AddSingleton<ITeamStore>(_ => new SqliteTeamStore());
         services.AddSingleton<GameCatalogService>();
         services.AddSingleton<Portraits.PortraitService>();
         services.AddSingleton<CatVoiceService>();
@@ -53,6 +54,7 @@ public partial class App
         services.AddSingleton<RadioViewModel>();
         services.AddSingleton<Portraits.GameIconService>();
         services.AddSingleton<Portraits.CatPhotoService>();
+        services.AddSingleton<CatManager.SaveParser.TeamHistoryReader>();
         services.AddSingleton<PhotoStudioViewModel>();
         services.AddSingleton<LifecycleViewModel>();
         services.AddSingleton<ColonyService>();

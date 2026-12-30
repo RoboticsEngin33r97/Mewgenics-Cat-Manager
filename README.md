@@ -85,7 +85,8 @@ game installation (see [Legal](#legal)).
 - Game icons for abilities, passives, disorders and injuries.
 - A radio bar with the game's radio songs (pick, random, repeat, shuffle, volume), played from memory only.
 - A Photo Studio: portraits and group photos of expedition cats in the game's poses, saved as PNG or as a looping
-  animated GIF. **Preview GIF** plays the animation live before you save it.
+  animated GIF. **Preview GIF** plays the animation live before you save it. Choose an adventure team and its name is
+  written over the cats.
 - Class colours and collars from the game, the game's own frames around ability, passive and disorder icons, and an
   enlarged preview with the description when you hover an icon.
 - A **Class colours** button: show cats in their class's colours, as the game does, or in their own colours.

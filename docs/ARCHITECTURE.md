@@ -87,6 +87,7 @@ Principles in force:
 - **No silent defaults.** Unknown generation, unknown parentage and unclassified mutations stay unknown (`null`) and are shown as such.
 - **Game data vs. user data.** `SaveSnapshot` holds only game data. User notes, tags and favourites live in the app's own
   database, keyed by a save key (`<SteamID>/<slot>.sav`; backups map to their slot) and `CatId`, so they survive reloads.
+  The same database keeps the adventure teams seen so far (`SqliteTeamStore`), which the game itself forgets.
 - **No game assets in the repository.** Names and descriptions are read from the user's installation at run time;
   tests use invented data only.
 - **UI thread stays free.** Save reading, game-data loading and model building run on background tasks.

@@ -21,10 +21,18 @@ public sealed record PedigreeData(
 public sealed record HouseAssignment(CatId Cat, string Room, double Unknown0, double Unknown1, double Unknown2);
 
 /// <summary>
-/// The current adventure party (<c>files/adventure_state</c>). Only the header and member list are understood;
-/// the rest of the blob (party classes, team name, map state) is counted but not interpreted.
+/// The current adventure party (<c>files/adventure_state</c>). The header, the team name and the member lists are
+/// understood; what lies between (statuses, weather, party classes) is counted but not interpreted.
 /// </summary>
-public sealed record AdventureParty(uint FormatVersion, IReadOnlyList<CatId> Members, int UninterpretedBytes);
+/// <param name="Members">The cats still in the party; a cat that died on the way is no longer listed.</param>
+/// <param name="TeamName">The team's name; null when the save has none yet (the party has not set out) or it could not be read.</param>
+/// <param name="Lineup">The cats the team was formed with, in the save's order, fallen ones included; empty when it could not be read.</param>
+public sealed record AdventureParty(uint FormatVersion, IReadOnlyList<CatId> Members, int UninterpretedBytes,
+    string? TeamName = null, IReadOnlyList<CatId>? Lineup = null)
+{
+    /// <summary>The whole team: the line-up, or the remaining members when the save did not tell.</summary>
+    public IReadOnlyList<CatId> Team => Lineup is { Count: > 0 } l ? l : Members;
+}
 
 /// <summary>
 /// The game's record of one NPC's favor (<c>files/npc_progress</c>). Step ids are those of data/npc_favor_unlocks.gon.

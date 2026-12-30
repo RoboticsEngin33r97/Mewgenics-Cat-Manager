@@ -45,6 +45,31 @@ public class StateReaderTests
         Assert.Equal(14, party.UninterpretedBytes);
     }
 
+    [Theory]
+    [InlineData("The Resilient Robots", "The Resilient Robots")]
+    [InlineData("Räksmörgås \u732b", "Räksmörgås \u732b")]
+    [InlineData("", null)] // the party has not set out yet
+    public void Adventure_state_ends_with_the_team_name_and_the_line_up_with_fallen_cats(string stored, string? name)
+    {
+        // Cat 50 fell on the way: it is in the line-up only.
+        var w = new LeWriter().U32(5).U64(3).I64(52).I64(51).I64(47).Bytes(new byte[88])
+            .U64(2).Str("Fighter").Str("Medic").WStr(stored).U64(4).I64(50).I64(52).I64(51).I64(47);
+        var party = AdventureStateReader.Read(w.ToArray());
+        Assert.Equal(name, party.TeamName);
+        Assert.Equal([new CatId(52), new CatId(51), new CatId(47)], party.Members);
+        Assert.Equal([new CatId(50), new CatId(52), new CatId(51), new CatId(47)], party.Team);
+        Assert.Equal(88 + 8 + 15 + 13, party.UninterpretedBytes);
+    }
+
+    [Fact]
+    public void Adventure_state_with_an_unknown_end_has_no_name_and_the_members_as_its_team()
+    {
+        // The last list is not of this party's cats, so what comes before it is not taken for its name.
+        var party = AdventureStateReader.Read(new LeWriter().U32(5).U64(1).I64(7).WStr("Not a name").U64(1).I64(8).ToArray());
+        Assert.Null(party.TeamName);
+        Assert.Equal([new CatId(7)], party.Team);
+    }
+
     [Fact]
     public void Furniture_row_is_decoded()
     {

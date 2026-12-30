@@ -4,9 +4,11 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
+using CatManager.Core.Abstractions;
 using CatManager.Core.Colony;
 using CatManager.Core.Models;
 using CatManager.GameData.CatArt;
+using CatManager.SaveParser;
 using CatManager.WPF.Portraits;
 using CatManager.WPF.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -32,6 +34,12 @@ public sealed partial class PhotoCandidate(CatId id, string label, string reason
     public bool InParty { get; } = inParty;
 
     [ObservableProperty] public partial bool IsSelected { get; set; }
+}
+
+/// <summary>An adventure team to take a photo of.</summary>
+public sealed record TeamChoice(ExpeditionTeam Team, string Label)
+{
+    public override string ToString() => Label;
 }
 
 /// <summary>A cat in the photo and how it poses.</summary>
@@ -71,18 +79,26 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
     private readonly PortraitService _portraits;
     private readonly CatPhotoService _photos;
     private readonly DialogService _dialogs;
+    private readonly TeamHistoryReader _teamHistory;
+    private readonly ITeamStore _teamStore;
     private readonly DispatcherTimer _refresh;
     private readonly Random _rng = new();
     private CatArtComposer? _composer;
     private bool _suspend;
     private int _generation;
+    private int _teamsGeneration;
 
-    public PhotoStudioViewModel(ColonyService colony, PortraitService portraits, CatPhotoService photos, DialogService dialogs)
+    /// <summary>The caption written for the chosen team; it goes when the team does, one the user wrote stays.</summary>
+    private string? _teamCaption;
+
+    public PhotoStudioViewModel(ColonyService colony, PortraitService portraits, CatPhotoService photos, DialogService dialogs, TeamHistoryReader teamHistory, ITeamStore teamStore)
     {
         _colony = colony;
         _portraits = portraits;
         _photos = photos;
         _dialogs = dialogs;
+        _teamHistory = teamHistory;
+        _teamStore = teamStore;
         _refresh = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         _refresh.Tick += async (_, _) =>
         {
@@ -108,6 +124,9 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
     public ObservableCollection<PhotoCatChoice> AllCats { get; } = [];
     public ObservableCollection<PhotoCandidate> Candidates { get; } = [];
     public ObservableCollection<PhotoSubject> Subjects { get; } = [];
+
+    /// <summary>The team out now and the earlier ones, from the game's backups and those the app has kept, latest first.</summary>
+    public ObservableCollection<TeamChoice> Teams { get; } = [];
     public ObservableCollection<PhotoPose> Poses { get; } = [];
     public IReadOnlyList<FaceChoice> Faces { get; }
     public IReadOnlyList<SizeChoice> Sizes { get; }
@@ -120,6 +139,9 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
     [ObservableProperty] public partial bool IsGroup { get; set; }
 
     [ObservableProperty] public partial PhotoCatChoice? PortraitCat { get; set; }
+
+    /// <summary>The team in the group photo; choosing one ticks its cats and writes its name over them.</summary>
+    [ObservableProperty] public partial TeamChoice? SelectedTeam { get; set; }
     [ObservableProperty] public partial bool ShowAllCats { get; set; }
     [ObservableProperty] public partial PhotoBackground Background { get; set; }
     [ObservableProperty] public partial bool ShowNames { get; set; } = true;
@@ -155,9 +177,13 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
         AllCats.Clear();
         Candidates.Clear();
         Subjects.Clear();
+        SelectedTeam = null;
+        Teams.Clear();
+        SetTeamCaption(null);
         var colony = _colony.Colony;
         if (colony is not null)
         {
+            FillTeams(ExpeditionTeams.Combine(colony.Snapshot, []));
             foreach (var c in colony.Cats.Values.OrderBy(c => c.Record.Name, StringComparer.CurrentCultureIgnoreCase))
             {
                 AllCats.Add(new PhotoCatChoice(c.Record.Id, $"{c.Record.Name} (#{c.Record.Id}, {Formatting.StatusShort(c.Whereabouts.Status)})"));
@@ -169,6 +195,55 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
         PortraitCat = AllCats.FirstOrDefault();
         _suspend = false;
         _ = LoadPosesAsync();
+        _ = LoadEarlierTeamsAsync(colony);
+    }
+
+    private void FillTeams(IReadOnlyList<ExpeditionTeam> teams)
+    {
+        // Kept items stay the same objects, so a team chosen while the backups were being read stays chosen.
+        foreach (var t in teams)
+        {
+            if (Teams.Any(x => x.Team.Name == t.Name && x.Team.Cats.SequenceEqual(t.Cats)))
+            {
+                continue;
+            }
+
+            var when = t.IsOutNow ? "out now" : t.Day is { } day ? $"day {day}" : "earlier";
+            Teams.Add(new TeamChoice(t, $"{t.Name ?? "Unnamed team"} ({when})"));
+        }
+    }
+
+    /// <summary>Adds the earlier teams, and keeps every team seen in the app's own database: the game deletes its old backups.</summary>
+    private async Task LoadEarlierTeamsAsync(ColonyModel? colony)
+    {
+        var generation = ++_teamsGeneration;
+        if (colony is null || _colony.SavePath is not { } path || _colony.SaveKey is not { } key)
+        {
+            return;
+        }
+
+        var (earlier, error) = await Task.Run(async () =>
+        {
+            var seen = await _teamHistory.ReadAsync(path).ConfigureAwait(false);
+            try
+            {
+                var kept = await _teamStore.LoadAsync(key).ConfigureAwait(false);
+                await _teamStore.AddAsync(key, ExpeditionTeams.Seen(colony.Snapshot) is { } now ? [.. seen, now] : seen).ConfigureAwait(false);
+                return ((IReadOnlyList<TeamSighting>)[.. kept, .. seen], (string?)null);
+            }
+            catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                return (seen, ex.Message);
+            }
+        });
+        if (generation == _teamsGeneration)
+        {
+            FillTeams(ExpeditionTeams.Combine(colony.Snapshot, earlier));
+            if (error is not null)
+            {
+                GroupInfo += $" The teams the app keeps could not be read or saved: {error}";
+            }
+        }
     }
 
     private void FillCandidates(ColonyModel colony)
@@ -197,7 +272,7 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
         var adventurers = Expeditions.Adventurers(colony).Count;
         GroupInfo = $"{adventurers} cats have been on an expedition (out now, back and retired, or fallen in battle). "
                     + (party.Count > 0 ? $"The current party has {party.Count}. " : "No party is out now. ")
-                    + "The save does not record earlier parties.";
+                    + "Earlier teams come from the game's own backups of this save. The app remembers every team it has seen.";
     }
 
     private async Task LoadPosesAsync()
@@ -220,10 +295,65 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
     partial void OnIsGroupChanged(bool value)
     {
         OnPropertyChanged(nameof(IsPortrait));
+        if (!value)
+        {
+            SetTeamCaption(null); // a portrait is not of the team
+        }
+        else if (string.IsNullOrWhiteSpace(Caption))
+        {
+            SetTeamCaption(SelectedTeam?.Team.Name);
+        }
+
         RebuildSubjects();
     }
 
     partial void OnPortraitCatChanged(PhotoCatChoice? value) => RebuildSubjects();
+
+    partial void OnSelectedTeamChanged(TeamChoice? value)
+    {
+        if (value is not null)
+        {
+            ApplyTeam(value.Team);
+        }
+    }
+
+    private void ApplyTeam(ExpeditionTeam team)
+    {
+        if (!team.Cats.All(id => Candidates.Any(c => c.Id == id)))
+        {
+            ShowAllCats = true;
+        }
+
+        _suspend = true;
+        foreach (var c in Candidates)
+        {
+            c.IsSelected = false; // first, so the limit on the group's size is not met halfway
+        }
+
+        foreach (var c in Candidates)
+        {
+            c.IsSelected = team.Cats.Contains(c.Id);
+        }
+
+        SetTeamCaption(team.Name);
+        _suspend = false;
+        RebuildSubjects();
+    }
+
+    /// <summary>Writes the team's name as the caption, or with null takes it away; a caption the user wrote is kept when there is no name.</summary>
+    private void SetTeamCaption(string? name)
+    {
+        if (name is not null)
+        {
+            Caption = name;
+        }
+        else if (_teamCaption is not null && Caption == _teamCaption)
+        {
+            Caption = "";
+        }
+
+        _teamCaption = name;
+    }
 
     partial void OnShowAllCatsChanged(bool value)
     {
@@ -266,24 +396,30 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
         RebuildSubjects();
     }
 
-    /// <summary>Selects the current expedition party (or, with none out, nobody).</summary>
+    /// <summary>Selects the team that is out now (or, with none out, nobody).</summary>
     [RelayCommand]
     private void UseCurrentParty()
     {
-        _suspend = true;
-        foreach (var c in Candidates)
+        if (Teams.FirstOrDefault(t => t.Team.IsOutNow) is not { } now)
         {
-            c.IsSelected = c.InParty;
+            ClearGroup();
         }
-
-        _suspend = false;
-        RebuildSubjects();
+        else if (SelectedTeam == now)
+        {
+            ApplyTeam(now.Team); // the ticks may have been changed since
+        }
+        else
+        {
+            SelectedTeam = now;
+        }
     }
 
     [RelayCommand]
     private void ClearGroup()
     {
         _suspend = true;
+        SelectedTeam = null;
+        SetTeamCaption(null);
         foreach (var c in Candidates)
         {
             c.IsSelected = false;
@@ -442,7 +578,7 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
             return;
         }
 
-        var name = IsGroup ? (string.IsNullOrWhiteSpace(Caption) ? "Expedition group photo" : Caption.Trim()) : $"{cats[0].Name} portrait";
+        var name = IsGroup ? (string.IsNullOrWhiteSpace(Caption) ? "Expedition group photo" : FileName(Caption)) : $"{cats[0].Name} portrait";
         if (_dialogs.PickPhotoFile(name + ".png") is not { } path)
         {
             return;
@@ -479,7 +615,7 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
             return;
         }
 
-        var name = IsGroup ? (string.IsNullOrWhiteSpace(Caption) ? "Expedition group" : Caption.Trim()) : $"{cats[0].Name} {Subjects.FirstOrDefault(s => s.Pose is not null)?.Pose?.Name.ToLowerInvariant()}";
+        var name = IsGroup ? (string.IsNullOrWhiteSpace(Caption) ? "Expedition group" : FileName(Caption)) : $"{cats[0].Name} {Subjects.FirstOrDefault(s => s.Pose is not null)?.Pose?.Name.ToLowerInvariant()}";
         if (_dialogs.PickGifFile(name.Trim() + ".gif") is not { } path)
         {
             return;
@@ -503,6 +639,9 @@ public sealed partial class PhotoStudioViewModel : ObservableObject
             IsMakingGif = false;
         }
     }
+
+    /// <summary>The caption without the characters a file name cannot have.</summary>
+    private static string FileName(string caption) => string.Concat(caption.Trim().Split(Path.GetInvalidFileNameChars()));
 
     private bool CanSaveGif() => !IsMakingGif;
 
