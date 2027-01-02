@@ -25,7 +25,7 @@
     </UserControl.Resources>
     <Grid Margin="16,4,16,12">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="270" />
+            <ColumnDefinition x:Name="FilterColumn" Width="270" />
             <ColumnDefinition Width="6" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
@@ -36,8 +36,8 @@
                 <TextBlock Text="Search" Style="{StaticResource FilterLabel}" Margin="0,0,0,2" />
                 <TextBox x:Name="SearchBox" Text="{Binding NameText, UpdateSourceTrigger=PropertyChanged, Delay=200}" ToolTip="Name contains (Ctrl+F)" />
 
-                <TextBlock Text="Preset" Style="{StaticResource FilterLabel}" />
-                <DockPanel>
+                <TextBlock Text="Preset" Style="{StaticResource FilterLabel}" Visibility="{Binding ShowAdvanced, Converter={StaticResource BoolToVis}}" />
+                <DockPanel Visibility="{Binding ShowAdvanced, Converter={StaticResource BoolToVis}}">
                     <Button DockPanel.Dock="Right" Content="&#xE74D;" FontFamily="{StaticResource IconFont}" ToolTip="Delete preset" Command="{Binding DeletePresetCommand}" Margin="4,0,0,0" />
                     <Button DockPanel.Dock="Right" Content="&#xE74E;" FontFamily="{StaticResource IconFont}" ToolTip="Save current filters as a preset" Command="{Binding SavePresetCommand}" Margin="4,0,0,0" />
                     <ComboBox ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}" DisplayMemberPath="Name" />
@@ -69,6 +69,7 @@
                     </StackPanel>
                 </Expander>
 
+                <StackPanel Visibility="{Binding ShowAdvanced, Converter={StaticResource BoolToVis}}">
                 <Expander Header="Base stats (minimum)" Margin="0,6,0,0">
                     <StackPanel>
                         <UniformGrid Columns="4" Margin="0,6,0,0">
@@ -139,6 +140,7 @@
                         <Button Content="Show all columns" Command="{Binding ShowAllColumnsCommand}" Margin="0,6,0,0" />
                     </StackPanel>
                 </Expander>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
 

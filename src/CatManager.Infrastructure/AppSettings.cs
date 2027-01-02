@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CatManager.Core.Colony;
+using CatManager.Core.Models;
 
 namespace CatManager.Infrastructure;
 
@@ -26,6 +27,18 @@ public sealed record AppSettings
 
     /// <summary>Language column of the game's text table ("en", "de", "ru", …).</summary>
     public string GameTextLanguage { get; init; } = "en";
+
+    /// <summary>Show every page in the menu. Off: only Today, My Cats, Family Tree, Photo Studio and Settings.</summary>
+    public bool ShowAdvanced { get; init; }
+
+    /// <summary>What the player breeds for; the advice follows it.</summary>
+    public GoalKind Goal { get; init; } = GoalKind.Strong;
+
+    /// <summary>Ids of the classes the player wants good cats for; null for a Cleric and a Tank.</summary>
+    public IReadOnlyList<string>? WantedClasses { get; init; }
+
+    /// <summary>How many cats the advice keeps; null for four to a room.</summary>
+    public int? CatsToKeep { get; init; }
 
     /// <summary>Show unknown/raw fields in the cat details view.</summary>
     public bool ShowRawFields { get; init; }

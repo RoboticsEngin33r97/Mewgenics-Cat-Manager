@@ -134,7 +134,7 @@ internal sealed class TeamPage : ContentPage
             }
 
             var favourites = colony.Cats.Keys.Where(id => cats.Notes(id).Favorite).ToHashSet();
-            var sheet = await Task.Run(() => TeamSheet.Of(colony, planner.Kinship, favourites.Contains, wishes));
+            var sheet = await Task.Run(() => TeamSheet.Of(colony, planner.Kinship, favourites.Contains, wishes, TodayChoice.Goal(colony.Catalog), TodayChoice.CatsToKeep));
             if (turn == _turn)
             {
                 _sheet = sheet;
@@ -228,6 +228,27 @@ internal sealed class TeamPage : ContentPage
 /// <summary>Which collars the player can choose; the save is not read for this.</summary>
 internal sealed class ClassesPage : ContentPage
 {
+    /// <summary>A class with its collar, name and check box; a tap on the name ticks it too.</summary>
+    internal static Grid Row(PhoneCats cats, ColonyModel colony, Core.GameData.ClassInfo c, CheckBox box)
+    {
+        var row = new Grid { ColumnDefinitions = [new(GridLength.Auto), new(new GridLength(36)), new(GridLength.Star)], ColumnSpacing = 8, MinimumHeightRequest = 46 };
+        row.Add(box);
+        if (cats.Drawings is { HasFrames: true } drawings && colony.Cats.Values.FirstOrDefault() is { } any)
+        {
+            var collar = new ArtView { WidthRequest = 36, HeightRequest = 36, VerticalOptions = LayoutOptions.Center };
+            collar.Show(() => drawings.Icon(TeamSheet.Collar(c.Id), any.Record.Appearance));
+            row.Add(collar, 1);
+        }
+
+        var name = Look.Label(c.Name, 16);
+        name.VerticalOptions = LayoutOptions.Center;
+        row.Add(name, 2);
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += (_, _) => box.IsChecked = !box.IsChecked;
+        name.GestureRecognizers.Add(tap);
+        return row;
+    }
+
     public ClassesPage(PhoneSession session)
     {
         Title = "Unlocked classes";
@@ -266,21 +287,7 @@ internal sealed class ClassesPage : ContentPage
                     Save();
                 };
                 boxes.Add((box, c.Advanced));
-                var row = new Grid { ColumnDefinitions = [new(GridLength.Auto), new(new GridLength(36)), new(GridLength.Star)], ColumnSpacing = 8, MinimumHeightRequest = 46 };
-                row.Add(box);
-                if (session.Cats.Drawings is { HasFrames: true } drawings && colony.Cats.Values.FirstOrDefault() is { } any)
-                {
-                    var collar = new ArtView { WidthRequest = 36, HeightRequest = 36, VerticalOptions = LayoutOptions.Center };
-                    collar.Show(() => drawings.Icon(TeamSheet.Collar(c.Id), any.Record.Appearance));
-                    row.Add(collar, 1);
-                }
-
-                var name = Look.Label(c.Name, 16);
-                name.VerticalOptions = LayoutOptions.Center;
-                row.Add(name, 2);
-                var tap = new TapGestureRecognizer();
-                tap.Tapped += (_, _) => box.IsChecked = !box.IsChecked;
-                name.GestureRecognizers.Add(tap);
+                var row = Row(session.Cats, colony, c, box);
                 rows.Add(row);
             }
         }

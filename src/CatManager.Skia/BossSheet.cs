@@ -16,12 +16,13 @@ public sealed record BossSheet(HouseBossSchedule Schedule, IReadOnlyList<PairRea
     public static IReadOnlyList<HouseBossProfile> Choices { get; } = [HouseBosses.Any, .. HouseBosses.All];
 
     /// <param name="chosen">The boss the user picked; null for the coming one, or any when none is announced.</param>
-    public static BossSheet Of(ColonyModel colony, KinshipCalculator kinship, Func<CatId, bool> isFavourite, HouseBossProfile? chosen, bool weighAbilities)
+    public static BossSheet Of(ColonyModel colony, KinshipCalculator kinship, Func<CatId, bool> isFavourite, HouseBossProfile? chosen, bool weighAbilities,
+        BreedingGoal? goal = null, int? catsToKeep = null)
     {
         ArgumentNullException.ThrowIfNull(colony);
         var schedule = HouseBossSchedule.Read(colony.Snapshot);
         var boss = chosen ?? schedule.Boss ?? HouseBosses.Any;
-        var breeders = KeepOrGiveAdvisor.Breeders(colony, kinship, isFavourite);
+        var breeders = KeepOrGiveAdvisor.Breeders(colony, kinship, isFavourite, catsToKeep, goal);
         var weights = HouseDefenceWeights.Default with { WeighAbilities = weighAbilities };
         var team = HouseDefence.Suggest(colony, breeders, weights, boss);
         var forComing = schedule.Boss is null ? null : schedule.Boss.Id == boss.Id ? team : HouseDefence.Suggest(colony, breeders, weights, schedule.Boss);

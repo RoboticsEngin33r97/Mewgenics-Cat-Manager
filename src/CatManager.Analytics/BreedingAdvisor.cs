@@ -12,7 +12,14 @@ namespace CatManager.Analytics;
 /// <param name="Together">They are in that room already.</param>
 /// <param name="Expected">The sum of the seven inherited stats a kitten can expect; with Stimulation unknown, what it gets at Stimulation 0.</param>
 /// <param name="Best">The sum when every stat is the better parent's.</param>
-public sealed record BreedPair(CatOverview A, CatOverview B, RoomStats? Room, bool Together, double Expected, int Best);
+public sealed record BreedPair(CatOverview A, CatOverview B, RoomStats? Room, bool Together, double Expected, int Best)
+{
+    /// <summary>What the pairs are ordered by: <see cref="LitterOutlook.Value"/>, a good kitten minus the cost of the risks.</summary>
+    public double Value { get; init; }
+
+    /// <summary><see cref="LitterOutlook.LensValues"/>.</summary>
+    public IReadOnlyList<double> LensValues { get; init; } = [];
+}
 
 /// <summary>
 /// Which cats to breed before sending a team, and whether the team is hardly stronger than strays (BREEDING_FORMULAS.md §28).
@@ -30,6 +37,9 @@ public static class BreedingAdvisor
     /// <summary>Pairs whose cats are kept home.</summary>
     public const int PairsToKeep = 2;
 
+    /// <summary>Most pairs kept when the player wants many classes.</summary>
+    public const int MostPairsToKeep = 4;
+
     private const int GoodStimulation = 50;
 
     private static readonly StatKind[] Stats = Enum.GetValues<StatKind>();
@@ -41,8 +51,8 @@ public static class BreedingAdvisor
         return Stats.Sum(k => cat.Record.Stats.Heritable[k]);
     }
 
-    /// <summary>The best pairs of cats in the house, each cat once: the highest expected kitten first. Kittens, close relatives and cats that only like their own sex are left out.</summary>
-    public static IReadOnlyList<BreedPair> BestPairs(ColonyModel colony, KinshipCalculator? kinship = null, int count = PairsToKeep)
+    /// <summary>The best pairs of cats in the house, each cat once: the most valuable litter first (<see cref="LitterOutlook"/>). Kittens, close relatives and two cats that cannot have kittens together are left out.</summary>
+    public static IReadOnlyList<BreedPair> BestPairs(ColonyModel colony, KinshipCalculator? kinship = null, int count = PairsToKeep, BreedingGoal? goal = null)
     {
         ArgumentNullException.ThrowIfNull(colony);
         kinship ??= new KinshipCalculator(colony.Snapshot.Pedigree);
@@ -50,7 +60,7 @@ public static class BreedingAdvisor
         var known = rooms.CatalogAvailable ? rooms.Rooms.Where(r => r.UnknownFurniture.Count == 0 && !r.BreedingSuppressed).ToList() : [];
         var liveliest = known.OrderByDescending(r => r.Stimulation).FirstOrDefault();
         var cats = colony.Cats.Values
-            .Where(c => c.Whereabouts.Status == CatStatus.InHouse && !TeamPlanner.IsKitten(c) && c.Record.Personality.Sexuality <= 0.9)
+            .Where(c => c.Whereabouts.Status == CatStatus.InHouse && !TeamPlanner.IsKitten(c))
             .OrderBy(c => c.Id).ToList();
         var pairs = new List<BreedPair>();
         for (var i = 0; i < cats.Count; i++)
@@ -58,32 +68,49 @@ public static class BreedingAdvisor
             for (var j = i + 1; j < cats.Count; j++)
             {
                 var (a, b) = (cats[i], cats[j]);
-                if ((a.Record.Sex == b.Record.Sex && a.Record.Sex != Sex.Neutral) || kinship.Kinship(a.Id, b.Id) > KeepOrGiveAdvisor.PartnerKinship)
+                var kin = kinship.Kinship(a.Id, b.Id);
+                if (!LitterOutlook.CanPair(a, b) || kin > LitterOutlook.MaxKinship)
                 {
                     continue;
                 }
 
                 var shared = known.FirstOrDefault(r => r.Cats.Contains(a.Id) && r.Cats.Contains(b.Id));
                 var room = shared ?? liveliest;
-                var stats = Stats.Select(k => InheritanceCalculator.Stat(k, a.Record.Stats.Heritable[k], b.Record.Stats.Heritable[k], room?.Stimulation ?? 0)).ToList();
-                pairs.Add(new BreedPair(a, b, room, shared is not null, stats.Sum(s => s.Expected), stats.Sum(s => s.Max)));
+                var litter = LitterOutlook.Of(a, b, kin, room?.Stimulation ?? 0, goal);
+                pairs.Add(new BreedPair(a, b, room, shared is not null, litter.Expected, litter.Best) { Value = litter.Value, LensValues = litter.LensValues });
             }
         }
 
         var used = new HashSet<CatId>();
         var best = new List<BreedPair>();
-        foreach (var p in pairs.OrderByDescending(p => p.Expected).ThenByDescending(p => p.Best).ThenBy(p => p.A.Id).ThenBy(p => p.B.Id))
+        if (goal is { Lenses.Count: > 1 })
         {
-            if (best.Count >= count)
+            // One pair for each class the player wants, then the best of the rest.
+            for (var i = 0; i < goal.Lenses.Count; i++)
             {
-                break;
+                Take(pairs.OrderByDescending(p => p.LensValues[i]), i + 1);
             }
 
-            if (!used.Contains(p.A.Id) && !used.Contains(p.B.Id))
+            count = Math.Max(count, Math.Min(goal.Lenses.Count, MostPairsToKeep));
+        }
+
+        Take(pairs.OrderByDescending(p => p.Value), count);
+
+        void Take(IOrderedEnumerable<BreedPair> order, int upTo)
+        {
+            foreach (var p in order.ThenByDescending(p => p.Best).ThenBy(p => p.A.Id).ThenBy(p => p.B.Id))
             {
-                used.Add(p.A.Id);
-                used.Add(p.B.Id);
-                best.Add(p);
+                if (best.Count >= Math.Min(upTo, MostPairsToKeep))
+                {
+                    break;
+                }
+
+                if (!used.Contains(p.A.Id) && !used.Contains(p.B.Id))
+                {
+                    used.Add(p.A.Id);
+                    used.Add(p.B.Id);
+                    best.Add(p);
+                }
             }
         }
 
@@ -94,8 +121,8 @@ public static class BreedingAdvisor
     public static BreedPair? BestPair(ColonyModel colony) => BestPairs(colony, count: 1) is [var best, ..] ? best : null;
 
     /// <summary>The cats not to risk on an adventure: those of the best pairs, and the favourites.</summary>
-    public static IReadOnlySet<CatId> KeepHome(ColonyModel colony, KinshipCalculator? kinship = null, Func<CatId, bool>? isFavourite = null) =>
-        BestPairs(colony, kinship).SelectMany(p => new[] { p.A.Id, p.B.Id })
+    public static IReadOnlySet<CatId> KeepHome(ColonyModel colony, KinshipCalculator? kinship = null, Func<CatId, bool>? isFavourite = null, BreedingGoal? goal = null) =>
+        BestPairs(colony, kinship, goal: goal).SelectMany(p => new[] { p.A.Id, p.B.Id })
             .Concat(colony.Cats.Keys.Where(id => isFavourite?.Invoke(id) == true))
             .ToHashSet();
 

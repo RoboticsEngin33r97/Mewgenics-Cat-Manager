@@ -66,7 +66,7 @@ src/
     Controls/               ZoomPanHost (zoom around cursor, pan, fit, centre on a point), ChartView (column, bar, line
                              and donut charts drawn in OnRender, validated palette, hover tooltips), AnimatedCat (living
                              whole cat in the details, synced with its voice; hold to pet), CatPortrait (blinking face), GameIcon
-    ViewModels/              Main (navigation, load, shortcuts), Dashboard, Registry, CatRow, CatDetails, FamilyTree,
+    ViewModels/              Main (navigation, load, shortcuts), Today (DayAdvisor's plan), Dashboard, Registry, CatRow, CatDetails, FamilyTree,
                              GeneticAnalysis, BreedingPlanner, PairRanking, ClassAdvisor, ColonyStatistics, Settings
     Views/ Themes/ Converters/
   CatManager.DiagnosticCli   catmanager-diag list | summary | export | gamedata | catart | kinship | breed | breedcheck |

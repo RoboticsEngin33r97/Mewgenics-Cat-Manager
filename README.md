@@ -17,23 +17,33 @@ the internet. Phone sync, off by default, talks only to phones you pair yourself
 
 | | |
 |---|---|
-| [![Cat Registry](docs/images/registry.png)](docs/images/registry.png) | [![Cat Details](docs/images/details.png)](docs/images/details.png) |
-| **Cat Registry**: every cat that has lived in your colony, with filters, sorting and saved presets. | **Cat Details**: stats, mutations, abilities, parents and children. The cat moves, meows and purrs like it does in the game. |
-| [![Family Tree](docs/images/tree.png)](docs/images/tree.png) | [![Breeding Planner](docs/images/breeding.png)](docs/images/breeding.png) |
-| **Family Tree**: ancestors, siblings and descendants from the save's own parentage, with inbreeding worked out. | **Breeding Planner**: what two cats' kittens can inherit, with the room's Stimulation and how sure each number is. |
-| [![Team Builder](docs/images/team.png)](docs/images/team.png) | [![Colony Statistics](docs/images/stats.png)](docs/images/stats.png) |
-| **Team Builder**: the best team and classes for the next adventure, and the four retired cats to send against a House Boss, with a countdown to the next one. | **Colony Statistics**: status, sex, classes, generations, mutations and inbreeding, with charts and filters. |
-| [![Photo Studio](docs/images/photo.png)](docs/images/photo.png) | [![Life Cycle](docs/images/life.png)](docs/images/life.png) |
-| **Photo Studio**: portraits and group photos in the game's poses, saved as PNG or as an animated GIF. | **Life Cycle**: one cat's life from birth to today, and the lifelines of the whole colony. |
+| [![Today](docs/images/today.png)](docs/images/today.png) | [![Cat Registry](docs/images/registry.png)](docs/images/registry.png) |
+| **Today**: who to give away, who to send, who shares a room tonight, and the goal you breed for. | **My Cats**: every cat that has lived in your colony, with filters, sorting and saved presets. |
+| [![Cat Details](docs/images/details.png)](docs/images/details.png) | [![Family Tree](docs/images/tree.png)](docs/images/tree.png) |
+| **Cat Details**: stats, mutations, abilities, parents and children. The cat moves, meows and purrs like it does in the game. | **Family Tree**: ancestors, siblings and descendants from the save's own parentage, with inbreeding worked out. |
+| [![Breeding Planner](docs/images/breeding.png)](docs/images/breeding.png) | [![Team Builder](docs/images/team.png)](docs/images/team.png) |
+| **Breeding Planner**: what two cats' kittens can inherit, with the room's Stimulation and how sure each number is. | **Team Builder**: the best team and classes for the next adventure, and the four retired cats to send against a House Boss, with a countdown to the next one. |
+| [![Colony Statistics](docs/images/stats.png)](docs/images/stats.png) | [![Life Cycle](docs/images/life.png)](docs/images/life.png) |
+| **Colony Statistics**: status, sex, classes, generations, mutations and inbreeding, with charts and filters. | **Life Cycle**: one cat's life from birth to today, and the lifelines of the whole colony. |
+| [![Photo Studio](docs/images/photo.png)](docs/images/photo.png) | |
+| **Photo Studio**: portraits and group photos in the game's poses, saved as PNG or as an animated GIF. | |
 
 The screenshots show a real campaign. The cats and icons in them are the game's own art, drawn by the app from the
 game installation (see [Legal](#legal)).
 
 ## What it does
 
+**Every day**
+- **Today**: the start page. What matters most now, who to give away and to whom, who to send on an expedition, and who
+  shares a room tonight. Each cat has its stats and one line of advice; click it to see why. Choose what you breed for:
+  strong all-round cats, cats for the classes you want, or 7 in every stat.
+
+The menu shows Today, My Cats, Family Tree, Photo Studio and Settings. Turn on **Show advanced information** in Settings
+for all the pages below.
+
 **Your colony**
-- **Dashboard**: cats at home, on adventures, dead and departed, generations, highest inbreeding, disorders.
-- **Cat Registry**: a sortable, filterable table of every cat with its stats, class, status, mutations, abilities and
+- **Dashboard** (Ctrl+D): cats at home, on adventures, dead and departed, generations, highest inbreeding, disorders.
+- **My Cats**: a sortable, filterable table of every cat with its stats, class, status, mutations, abilities and
   inbreeding. Saved filter presets and configurable columns.
   Dead cats carry the game's tombstone and lie in its "play dead" pose.
 - **Cat Details**: everything the save knows about a cat: base and current stats, abilities, passives, disorders,
@@ -68,7 +78,7 @@ game installation (see [Legal](#legal)).
   abilities and passives its wiki page recommends. It reads the coming boss and the days left from your save and shows
   a countdown with tips to prepare.
 - **Keep or Give Away** (Ctrl+G): which living cats are worth keeping for breeding and which you could give away, with
-  the reasons (stats, rare mutations, possible partners, health, age), and which character would take each one: Tink,
+  the reasons (the kittens it can have, its stats, rare mutations, health, age), and which character would take each one: Tink,
   Baby Jack, Dr. Beanies, Butch, Frank or Tracy. It shows how many cats you have sent each of them and what their next
   reward needs, read from the save.
 - **Genetic Analysis** and **Colony Statistics**: diversity, mutation and disorder distributions, generations and

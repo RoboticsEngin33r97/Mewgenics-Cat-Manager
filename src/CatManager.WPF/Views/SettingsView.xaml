@@ -10,6 +10,19 @@
             <TextBlock Text="Settings" Style="{StaticResource PageTitle}" Margin="0,0,0,12" />
             <Border Style="{StaticResource Card}">
                 <StackPanel>
+                    <TextBlock Text="Advice and information" Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
+                    <CheckBox Content="Show advanced information" IsChecked="{Binding ShowAdvanced}" />
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,2,0,0"
+                               Text="Brings back every page: breeding odds, pair ranking, class advisor, team builder, genetics, statistics and more." />
+                    <TextBlock Text="Cats to keep" Style="{StaticResource FilterLabel}" Margin="0,12,0,4" />
+                    <ComboBox ItemsSource="{Binding KeepChoices}" SelectedItem="{Binding KeepChoice}" DisplayMemberPath="Label" Width="260" HorizontalAlignment="Left"
+                              AutomationProperties.Name="Cats to keep" />
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0"
+                               Text="The advice gives away the weakest cats above this number. A fifth cat in a room lowers its Comfort." />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
                     <TextBlock Text="Appearance" Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
                     <CheckBox Content="Dark theme" IsChecked="{Binding IsDarkTheme}" />
                 </StackPanel>

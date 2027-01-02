@@ -33,11 +33,22 @@ public sealed partial class KeepOrGiveViewModel : ObservableObject
     public const string GiveText = "Give away";
 
     private readonly ColonyService _colony;
+    private readonly SettingsService _settings;
     private IReadOnlyList<KeepRow> _all = [];
 
-    public KeepOrGiveViewModel(ColonyService colony)
+    public KeepOrGiveViewModel(ColonyService colony, SettingsService settings)
     {
         _colony = colony;
+        _settings = settings;
+        var key = AdviceGoal.Key(settings.Current);
+        settings.Changed += (_, _) =>
+        {
+            if (AdviceGoal.Key(settings.Current) != key)
+            {
+                key = AdviceGoal.Key(settings.Current);
+                Compute();
+            }
+        };
         _colony.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ColonyService.Colony))
@@ -92,7 +103,7 @@ public sealed partial class KeepOrGiveViewModel : ObservableObject
         }
 
         HasColony = true;
-        var result = KeepOrGiveAdvisor.Advise(colony, _colony.Kinship, _colony.IsFavorite);
+        var result = KeepOrGiveAdvisor.Advise(colony, _colony.Kinship, _colony.IsFavorite, _settings.Current.CatsToKeep, AdviceGoal.Of(_settings.Current, colony.Catalog));
         foreach (var r in result.Recipients)
         {
             Recipients.Add(new RecipientCard(r.Name, r.Wants, TakingText(r), r.Next is null ? "" : "Next reward: " + r.NextText,
@@ -102,7 +113,7 @@ public sealed partial class KeepOrGiveViewModel : ObservableObject
 
         _all = result.Cats.Select((a, i) => Row(a, i + 1)).ToList();
         var counts = result.Cats.GroupBy(a => a.Verdict).ToDictionary(g => g.Key, g => g.Count());
-        Summary = Inv($"{result.Cats.Count} living cats: {counts.GetValueOrDefault(KeepVerdict.Keep)} to keep, {counts.GetValueOrDefault(KeepVerdict.Consider)} to consider, {counts.GetValueOrDefault(KeepVerdict.GiveAway)} to give away.");
+        Summary = Inv($"{result.Cats.Count} living cats: {counts.GetValueOrDefault(KeepVerdict.Keep)} to keep, {counts.GetValueOrDefault(KeepVerdict.Consider)} to consider, {counts.GetValueOrDefault(KeepVerdict.GiveAway)} to give away. Good places for {result.Capacity}; change the number in Settings.");
         ApplyFilter();
         Selected = Rows.FirstOrDefault(r => r.Id == keep) ?? Rows.FirstOrDefault();
     }
@@ -138,7 +149,7 @@ public sealed partial class KeepOrGiveViewModel : ObservableObject
         var cons = string.Join("; ", a.Reasons.Where(r => r.Kind == ReasonKind.Bad).OrderByDescending(r => r.Strength).Take(2).Select(r => r.Brief));
         var where = a.Cat.Whereabouts.Status == CatStatus.InHouse ? Formatting.Room(a.Cat.Whereabouts.Room) : "On adventure";
         return new KeepRow(a.Cat.Id, rank, a.Cat.Name, a.Verdict, verdict,
-            a.Score.ToString("0.00", CultureInfo.CurrentCulture), where, best, pros, cons, a.Reasons, gifts, a.InHouse) { Sex = a.Cat.Record.Sex };
+            a.Points.ToString("0.0", CultureInfo.CurrentCulture), where, best, pros, cons, a.Reasons, gifts, a.InHouse) { Sex = a.Cat.Record.Sex };
     }
 
     private static string TakingText(GiftRecipient r) => !r.TakesLivingCats

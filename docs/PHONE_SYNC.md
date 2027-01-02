@@ -3,11 +3,14 @@
 How the desktop app shares a save with the user's own phone. Rules: CLAUDE.md §15. Status 2026-12-23: the computer's
 side and the shared libraries are built and tested. The Android app (`CatManager.Android`) works on a real phone: pairing, sync, fetching the game files over wifi and leafing
 through animated cats (0.1.1), the cat list and detail page (0.2.0), editing of notes (0.3.0) the family tree (0.4.0), the Breeding Planner (0.5.0), Pair Ranking with class colours (0.6.0), Colony Statistics (0.7.0) and the Team Builder (0.8.0).
-0.9.0 adds House Boss, 0.10.0 the new Adventure Team, 0.11.0 the damage estimate and a more patient connection, and 0.12.0 the difficulty choice and more warnings; they are built but not yet tried on a phone.
+0.9.0 adds House Boss, 0.10.0 the new Adventure Team, 0.11.0 the damage estimate and a more patient connection, and 0.12.0 the difficulty choice and more warnings, and 0.13.0 the Today page and a shorter menu; they are built but not yet tried on a phone.
 
 ## The app
 
-- **Cats**: every cat of the save with its face, class, level, place and heritable stats. Search (name, class, tag, note), filter, sort.
+- **Today**: the first page, with the desktop's advice for the day (`TodaySheet`, shared; a test compares the two for every goal). Tap a cat to see why.
+  **My goal** chooses what to breed for, the wanted classes and how many cats to keep. These stay on the phone and are not synced.
+  Breeding, Best pairs, Statistics, Team Builder and House Boss are shown only with "Show advanced pages" in Settings.
+- **My cats**: every cat of the save with its face, class, level, place and heritable stats. Search (name, class, tag, note), filter, sort.
   Living cats come first (`CatList`).
 - **A cat**: large and animated (a dead one lies still), notes, stats, abilities, passives, disorders, mutations, items, injuries,
   facts, parents and kittens (`CatSheet`). The star makes it a favourite.
@@ -25,11 +28,11 @@ through animated cats (0.1.1), the cat list and detail page (0.2.0), editing of 
 - **Team Builder**: the desktop's adventure teams (`AdventureGuide`, through `TeamSheet`): the suggested team, two alternatives, and why each cat takes its
   class. The unlocked classes are ticked on the phone and stay there; they are not synced. Path Guide is only on the desktop.
 - **House Boss**: the boss the save announces, how to prepare, and the retired cats to send against it or another boss (`HouseDefence`, `HouseBossGuide`,
-  through `BossSheet`). The button on the list counts the days down. The portraits are in `swfs/portraits.swf`, offered from desktop 0.13.0 on.
+  through `BossSheet`). The button on the first page counts the days down. The portraits are in `swfs/portraits.swf`, offered from desktop 0.13.0 on.
 - **Class colours**: a button on the list draws cats in the colours of their class; frames of abilities and passives always have their class's
   colour (`ClassColours`, shared with the desktop). The frames are in `swfs/ui.swf` (46 MB), which the computer offers from this version on;
   a phone that already has the other files fetches only that one.
-- **Settings**: pairing, and whether the phone may keep the game's files.
+- **Settings**: pairing, whether the phone may keep the game's files, and the advanced pages.
 
 Pictures are drawn from memory (`ArtView`), not through Android's image loader, which may keep unencrypted copies on disk.
 

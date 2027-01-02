@@ -69,18 +69,17 @@ public class KeepOrGiveTests
     }
 
     [Fact]
-    public void The_better_half_is_kept_the_last_quarter_given_away_and_favourites_always_kept()
+    public void As_many_cats_are_kept_as_there_are_places_and_protected_cats_always()
     {
         var colony = Colony(ColonyTests.Cat(1));
         var advice = new KeepAdvice(colony.Cats[new CatId(1)], 0.5, KeepVerdict.Keep, [], [], null, true);
 
-        var verdicts = Enumerable.Range(0, 8).Select(i => KeepOrGiveAdvisor.VerdictAt(i, 8, advice)).ToList();
-        Assert.Equal([KeepVerdict.Keep, KeepVerdict.Keep, KeepVerdict.Keep, KeepVerdict.Keep,
-            KeepVerdict.Consider, KeepVerdict.Consider, KeepVerdict.GiveAway, KeepVerdict.GiveAway], verdicts);
-
-        Assert.Equal(KeepVerdict.Keep, KeepOrGiveAdvisor.VerdictAt(7, 8, advice with { Favourite = true }));
-        Assert.Equal(KeepVerdict.Consider, KeepOrGiveAdvisor.VerdictAt(7, 8, advice with { HasUniqueMutation = true }));
-        Assert.Equal(KeepVerdict.Keep, KeepOrGiveAdvisor.VerdictAt(0, 1, advice));
+        Assert.Equal([KeepVerdict.Keep, KeepVerdict.Keep, KeepVerdict.GiveAway], Enumerable.Range(2, 3).Select(i => KeepOrGiveAdvisor.VerdictAt(i, 4, advice)));
+        Assert.Equal(KeepVerdict.Keep, KeepOrGiveAdvisor.VerdictAt(7, 4, advice with { Favourite = true }));
+        Assert.Equal(KeepVerdict.Keep, KeepOrGiveAdvisor.VerdictAt(7, 4, advice with { BestAt = "Tank" }));
+        Assert.Equal(KeepVerdict.Consider, KeepOrGiveAdvisor.VerdictAt(7, 4, advice with { HasUniqueMutation = true }));
+        Assert.Equal(KeepVerdict.Consider, KeepOrGiveAdvisor.VerdictAt(0, 4, advice with { Weak = true }));
+        Assert.Equal(KeepVerdict.GiveAway, KeepOrGiveAdvisor.VerdictAt(4, 4, advice with { Weak = true }));
     }
 
     [Fact]
@@ -192,7 +191,11 @@ public class KeepOrGiveTests
                 Assert.True(g.Recipient.Accepting);
             }
         });
-        Assert.Contains(result.Cats, a => a.Verdict == KeepVerdict.GiveAway);
         Assert.Contains(result.Cats, a => a.Verdict == KeepVerdict.Keep);
+
+        // With a place for everybody nobody has to go; with one place almost everybody does.
+        var kinship = new KinshipCalculator(snapshot.Pedigree);
+        Assert.DoesNotContain(KeepOrGiveAdvisor.Advise(colony, kinship, capacity: living).Cats, a => a.Verdict == KeepVerdict.GiveAway);
+        Assert.All(KeepOrGiveAdvisor.Advise(colony, kinship, capacity: 1).Cats, a => Assert.True(a.Verdict != KeepVerdict.Keep || a.Protected));
     }
 }

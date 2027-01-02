@@ -24,6 +24,7 @@ public partial class RegistryView
         if (_vm is not null)
         {
             _vm.SearchFocusRequested -= OnFocusSearch;
+            _vm.PropertyChanged -= OnModeChanged;
             foreach (var c in _vm.Columns)
             {
                 c.PropertyChanged -= OnColumnChanged;
@@ -37,6 +38,7 @@ public partial class RegistryView
         }
 
         vm.SearchFocusRequested += OnFocusSearch;
+        vm.PropertyChanged += OnModeChanged;
         foreach (var c in vm.Columns)
         {
             c.PropertyChanged += OnColumnChanged;
@@ -47,6 +49,14 @@ public partial class RegistryView
 
     private void OnColumnChanged(object? sender, PropertyChangedEventArgs e) => ApplyColumns();
 
+    private void OnModeChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(RegistryViewModel.ShowAdvanced))
+        {
+            ApplyColumns();
+        }
+    }
+
     /// <summary>DataGrid columns are not in the visual tree, so visibility is applied here by SortMemberPath.</summary>
     private void ApplyColumns()
     {
@@ -55,7 +65,8 @@ public partial class RegistryView
             return;
         }
 
-        var visible = _vm.Columns.ToDictionary(c => c.Key, c => c.IsVisible);
+        FilterColumn.Width = new GridLength(_vm.ShowAdvanced ? 270 : 225);
+        var visible = _vm.Columns.ToDictionary(c => c.Key, c => c.IsVisible && (_vm.ShowAdvanced || RegistryViewModel.SimpleColumns.Contains(c.Key)));
         foreach (var col in Grid.Columns)
         {
             col.Visibility = visible.GetValueOrDefault(col.SortMemberPath, true) ? Visibility.Visible : Visibility.Collapsed;

@@ -2,11 +2,23 @@
 
 ## Unreleased
 
+### 0.17.0: Today, and a simpler app (2027-01-02)
+
+- New start page, Today: the day's advice in plain words. What matters most now, who to give away and to whom, who to send and as what, and who shares a room tonight. Each cat has its stats and one line of advice; click it to see why.
+- Choose your goal on the Today page: strong all-round cats, cats for the classes you choose (any class, such as Druid or Tinkerer), or the very best with 7 in every stat. Who to keep, the pairs, the rooms and strays follow it (BREEDING_FORMULAS.md §32).
+- Going for 7 in every stat, the app keeps a cat with each 7 you have, shows which stats nobody has at 7, and tells you when a stray brings one: a kitten never gets more than its better parent.
+- The menu is shorter: Today, My Cats, Family Tree, Photo Studio and Settings. "Show advanced information" in Settings brings every other page back, with all filters and columns in My Cats (the Cat Registry before).
+- Keep or Give Away is worked out anew. A cat's value now comes from the kittens it can have, with the risk of birth defects taken off, and from its own stats. A rare passive no longer outweighs strong stats. The app keeps four cats to a room, or the number you choose in Settings, instead of always giving away a quarter. Your best cat for each class you choose is always kept, a Cleric and a Tank to begin with (BREEDING_FORMULAS.md §22 and §31).
+- The best breeding pairs are now ordered by what a good kitten is worth minus the risks, and allow distant relatives (BREEDING_FORMULAS.md §28).
+- Fixed: a cat that only likes its own sex can have kittens with a neutral cat. Before, the advice left it out.
+- The rooms are now called Left room and Right room, as you see them in the house. The save calls them large and small, but they are equally big.
+- Ctrl+1 opens Today; the Dashboard is now Ctrl+D.
 - Hold the left mouse button on a cat to pet it: it now plays the game's own petting animation and purrs until you let go. Before, a click made it chuckle.
 - Photo Studio: two new poses to save as a GIF, the cat of the event screen after a good result (sitting among stars) and after a very good one (bobbing with joy).
 - Photo Studio: choose an adventure team for the group photo. Its cats are ticked, those that fell on the way included, and its name is written at the top of the picture and the GIF. You can change the text. The team out now comes from the save, earlier ones from the game's own backups. The app remembers every team it has seen, since the game deletes old backups.
 - A long caption is made smaller so it stays inside the picture.
 - Faces smile and turn their ears where the game's animations say so.
+- Phone app 0.13.0: starts with the same Today page, and My goal to choose what you breed for, the classes and how many cats to keep. My cats shows the living ones first. Breeding, Best pairs, Statistics, Team Builder and House Boss are shown when you switch on "Show advanced pages" in its settings. The choices stay on the phone.
 
 ### 0.16.0: The chance on a route, and difficulty (2026-12-28)
 

@@ -121,6 +121,7 @@
         <Setter Property="FontSize" Value="12" />
     </Style>
 
+    <DataTemplate DataType="{x:Type vm:TodayViewModel}"><v:TodayView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:DashboardViewModel}"><v:DashboardView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:RegistryViewModel}"><v:RegistryView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:CatDetailsViewModel}"><v:CatDetailsView /></DataTemplate>

@@ -33,7 +33,7 @@ public sealed partial class App : Application
     {
         UserAppTheme = AppTheme.Dark;
         var session = new PhoneSession();
-        var pages = new NavigationPage(new CatListPage(session)) { BarBackgroundColor = Look.Card, BarTextColor = Look.Text };
+        var pages = new NavigationPage(new TodayPage(session)) { BarBackgroundColor = Look.Card, BarTextColor = Look.Text };
         var window = new Window(pages) { Title = "Cat Manager" };
         window.Resumed += (_, _) => session.Resumed();
         return window;

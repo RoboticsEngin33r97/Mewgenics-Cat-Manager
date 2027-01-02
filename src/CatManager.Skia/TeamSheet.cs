@@ -28,12 +28,14 @@ public sealed record TeamSheet(string Summary, IReadOnlyList<AdventureTeam> Team
         return Classes(catalog).Where(c => wishes.Classes?.Contains(c.Id) ?? !c.Advanced).Select(c => c.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
-    public static TeamSheet Of(ColonyModel colony, KinshipCalculator kinship, Func<CatId, bool> isFavourite, TeamWishes wishes)
+    /// <param name="goal">What the player breeds for; null for the default.</param>
+    /// <param name="catsToKeep">How many cats the player keeps; null for four to a room.</param>
+    public static TeamSheet Of(ColonyModel colony, KinshipCalculator kinship, Func<CatId, bool> isFavourite, TeamWishes wishes, BreedingGoal? goal = null, int? catsToKeep = null)
     {
         ArgumentNullException.ThrowIfNull(colony);
         ArgumentNullException.ThrowIfNull(wishes);
-        var keepHome = BreedingAdvisor.KeepHome(colony, kinship, isFavourite);
-        var breeders = KeepOrGiveAdvisor.Breeders(colony, kinship, isFavourite);
+        var keepHome = BreedingAdvisor.KeepHome(colony, kinship, isFavourite, goal);
+        var breeders = KeepOrGiveAdvisor.Breeders(colony, kinship, isFavourite, catsToKeep, goal);
         var options = new TeamOptions(Ticked(colony.Catalog, wishes), wishes.Size, LeaveHome: wishes.LeaveBreeders ? keepHome : null, Breeders: breeders,
             Abilities: TeamAbilityWeights.Default with { WeighAbilities = wishes.WeighAbilities })
         {

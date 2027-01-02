@@ -7,6 +7,9 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CatManager.WPF.ViewModels;
 
+/// <summary>A choice of how many cats to keep; null for the automatic number.</summary>
+public sealed record KeepCountChoice(int? Count, string Label);
+
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly SettingsService _settings;
@@ -30,10 +33,25 @@ public sealed partial class SettingsViewModel : ObservableObject
         AnimateCats = s.AnimateCats;
         CatSounds = s.CatSounds;
         CatEffectSounds = s.CatEffectSounds;
+        ShowAdvanced = s.ShowAdvanced;
+        KeepChoice = KeepChoices.FirstOrDefault(c => c.Count == s.CatsToKeep) ?? KeepChoices[0];
         Humor = s.Humor;
         ShowRadio = s.ShowRadio;
         CatSoundVolume = Math.Round(s.CatSoundVolume * 100);
     }
+
+    /// <summary>Every page in the menu, or only the five for everyday use.</summary>
+    [ObservableProperty] public partial bool ShowAdvanced { get; set; }
+
+    partial void OnShowAdvancedChanged(bool value) => _settings.Update(s => s with { ShowAdvanced = value });
+
+    public IReadOnlyList<KeepCountChoice> KeepChoices { get; } =
+        [new(null, "Automatic: four to a room"), .. Enumerable.Range(4, 27).Select(n => new KeepCountChoice(n, $"{n} cats"))];
+
+    /// <summary>How many cats the advice keeps.</summary>
+    [ObservableProperty] public partial KeepCountChoice? KeepChoice { get; set; }
+
+    partial void OnKeepChoiceChanged(KeepCountChoice? value) => _settings.Update(s => s with { CatsToKeep = value?.Count });
 
     [ObservableProperty] public partial bool PhoneSync { get; set; }
     [ObservableProperty] public partial IReadOnlyList<PairedPhone> Phones { get; private set; } = [];

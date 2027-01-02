@@ -74,6 +74,15 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
             }
         };
         _colony.MetadataChanged += (_, _) => Load();
+        var key = AdviceGoal.Key(_settings.Current);
+        _settings.Changed += (_, _) =>
+        {
+            if (AdviceGoal.Key(_settings.Current) != key)
+            {
+                key = AdviceGoal.Key(_settings.Current);
+                Load(); // other cats stay home
+            }
+        };
         Load();
     }
 
@@ -360,8 +369,8 @@ public sealed partial class TeamBuilderViewModel : ObservableObject
             }
 
             SelectedDifficulty = Difficulties.FirstOrDefault(d => d.Level == _settings.Current.TeamDifficulty) ?? Difficulties.FirstOrDefault();
-            _keepHome = BreedingAdvisor.KeepHome(colony, _colony.Kinship, _colony.IsFavorite);
-            _breeders = KeepOrGiveAdvisor.Breeders(colony, _colony.Kinship, _colony.IsFavorite);
+            _keepHome = BreedingAdvisor.KeepHome(colony, _colony.Kinship, _colony.IsFavorite, AdviceGoal.Of(_settings.Current, colony.Catalog));
+            _breeders = KeepOrGiveAdvisor.Breeders(colony, _colony.Kinship, _colony.IsFavorite, _settings.Current.CatsToKeep, AdviceGoal.Of(_settings.Current, colony.Catalog));
             PathGuide.Update(colony, TeamOptionsNow, compute: false);
             Schedule = HouseBossSchedule.Read(colony.Snapshot);
             RebuildBossChoices();

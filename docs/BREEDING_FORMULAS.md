@@ -186,7 +186,7 @@ at most 0.09 percentage points.
 | **Formula** | For each room: stat = Σ of that stat over the furniture placed in the room (`data/furniture_effects.gon`: Appeal, Comfort, Stimulation, Health, Evolution). Comfort additionally −1 per cat above 4 in the room. Appeal is summed over the whole house. Furniture with an empty room is in storage and counts nowhere. A piece with `BreedSuppression` (e.g. the chastity idol) marks the room as suppressing breeding. |
 | **Inputs** | Furniture placements and cat rooms from the save; furniture definitions from the user's own `resources.gpak`. |
 | **Output** | `RoomStats` per room; the Breeding Planner picks the room both parents share and fills in its Stimulation; the pair ranking uses it per pair. |
-| **Status** | **ESTIMATED** (plain sum; crowding from the wiki, DOCUMENTED). Rare furniture can have higher values and cannot be recognised in the save, so the result is a lower bound when a piece may be rare; unknown furniture ids and unexpected flags are listed, never counted as 0. The room Evolution stat ("Mutation" in the game) affects overnight mutations, not breeding. On the supplied save (day 27): Floor 1 large room Stimulation 4, Comfort 0 (8 cats); Attic Stimulation 2, Comfort −3 (7 cats); house Appeal 1. |
+| **Status** | **ESTIMATED** (plain sum; crowding from the wiki, DOCUMENTED). Rare furniture can have higher values and cannot be recognised in the save, so the result is a lower bound when a piece may be rare; unknown furniture ids and unexpected flags are listed, never counted as 0. The room Evolution stat ("Mutation" in the game) affects overnight mutations, not breeding. On the supplied save (day 27): left room (`Floor1_Large`) Stimulation 4, Comfort 0 (8 cats); Attic Stimulation 2, Comfort −3 (7 cats); house Appeal 1. |
 
 ### 16. Number of mutated part groups and the cap of 10
 
@@ -203,7 +203,7 @@ when both parents were in the same room in the earlier save, whose furniture giv
 took the higher stat and the mutation over an ordinary part, and compares this with the rule and with 50 %
 (z score and log likelihood ratio).
 
-On the 19 supplied saves (backups and current, days 0–27): 5 kittens qualified, all from Floor 1 large room with S = 1;
+On the 19 supplied saves (backups and current, days 0–27): 5 kittens qualified, all from the left room (`Floor1_Large`) with S = 1;
 15 were skipped (mostly a parent on an adventure or in no room). Higher stat taken 13 of 22 (rule 11.1 ± 2.3, z +0.83);
 mutation taken 10 of 17 (rule 8.5 ± 2.1, z +0.71); ln LR ≈ 0. **Consistent with the rule but uninformative**: at S ≈ 1
 the rule and 50 % predict almost the same. Saves from a room with high Stimulation are needed to test it; status stays
@@ -276,12 +276,14 @@ predictions of §7–§16).
 
 | | |
 |---|---|
-| **Best pairs** | The cats of the two best breeding pairs (§28) are always kept, whatever their rank. |
-| **Formula** | Pool: living cats (in the house or on an adventure). Breeding value = 0.40·stats + 0.20·rare + 0.15·partners + 0.15·health + 0.10·time left, each part 0..1. *Stats*: mean over the seven base stats of (stat − pool min) / (pool max − pool min); a cat matched or beaten on every stat by another cat, with no mutation of its own, loses 20 % of this part ("Outclassed"). *Rare*: 1 for a mutation (not a birth defect) no other cat in the pool carries, 0.5 when one other does; for a passive 0.4 and 0.2, since a kitten inherits a passive only by a small chance (§9); the highest counts. *Partners*: share of pool cats it can breed with whose kinship with it is below 1/16 (§6). *Health*: 1 − 0.35·birth defects − 0.35·disorders − 2·COI, at least 0. *Time left*: young 1, middle-aged 0.6, old 0.2. Verdict by rank in the pool: the better half keep, the next quarter consider, the last quarter give away; a favourite is always kept, the only carrier of a mutation never below consider. |
+| **Breeding value** | In stat points: ⅔·litter + ⅓·total + rare − age. *Litter*: the mean value (§31) of the cat's two best litters with the cats that live here, close relatives left out; with no partner its own total − 3. *Total*: its seven base stats added up, as the player's goal values them (§32). *Rare*: 1 for a mutation (not a birth defect) no other living cat has, 0.5 when one other has it; 0.1 for a passive nobody else has, since a kitten inherits a passive only by a small chance (§9). *Age*: middle-aged 0.5, old 3. |
+| **Places** | The number of cats to keep is the player's (Settings), else four for each room with furniture or cats: every cat above four costs the room 1 Comfort (§15). |
+| **Verdict** | Always kept: favourites, the cats of the best breeding pairs (§28), and the best cat by class score (§21) for each class the player wants (§32; a Cleric and a Tank until the player chooses), among the cats that have the class or can still take it. The other places go to the highest values. Every cat without a place is given away; the only carrier of a mutation is then "consider", and so is a cat with a place that is no stronger than a stray (total at most 35) while the colony has a cat of 38 or more. |
+| **Strays** | A cat in the house without a room is a stray that leaves the next day. It counts for no other cat's value, and is worth taking in when it wins a place. |
 | **Who takes a cat** | Tink: kittens (one day old). Baby Jack: injured cats. Dr. Beanies: cats with a mutation, birth defect or disorder (parasites are not read). Butch: retired cats that reached the act and chapter on his next step (`required_act`, `required_chapter`). Frank: retired cats. Tracy: cats at least `required_age` days old (5). The Organ Grinder collects dead cats himself. Only cats in the house can be sent. The suggested character takes the cat now and needs the fewest cats to its next reward. |
 | **Progress** | Cats sent: the cats' departure flags (`DonatedTo*`). Next reward and whether a character takes cats: `files/npc_progress` (SAVE_FORMAT.md §7a) with `data/npc_favor_unlocks.gon`, one favor per cat. |
-| **Status** | Weights and verdict shares: **ESTIMATED**, the app's own judgement, not a game rule. Who takes which cats: **DOCUMENTED** (game dialogue, `npc_favor_unlocks.gon`, the wiki), consistent with our save: every cat sent to Jack was injured, every cat sent to Butch and Frank retired. Favor progress: **TESTED** (the counts in `npc_progress` equal the cats sent to each character in our save). |
-| **Tests** | `KeepOrGiveTests.cs`: each character's rule, the rank-based verdict and its overrides, "Outclassed", reading `npc_progress`; `BreedingAdvisorTests.cs`: the best pairs are always kept, and (game installed) the favor table and save progress matching the cats sent. |
+| **Status** | Value and verdict: **ESTIMATED**, the app's own judgement, not a game rule. Until 0.16.0 the verdict was a fixed share of the colony (the last quarter given away) and a rare passive outweighed the stats; it then disagreed with the advice worked out by hand for several cats of one campaign. Who takes which cats: **DOCUMENTED** (game dialogue, `npc_favor_unlocks.gon`, the wiki), consistent with our save: every cat sent to Jack was injured, every cat sent to Butch and Frank retired. Favor progress: **TESTED** (the counts in `npc_progress` equal the cats sent to each character in our save). |
+| **Tests** | `KeepOrGiveTests.cs`: each character's rule, the places and who keeps one regardless, "Outclassed", reading `npc_progress`; `BreedingAdvisorTests.cs`: the best pairs are always kept, and (game installed) the favor table and save progress matching the cats sent. |
 
 ### 23. Team Builder: a team and a class for each cat
 
@@ -384,7 +386,7 @@ predictions of §7–§16).
 |---|---|
 | **Team strength** | Mean over the team of the seven inherited stats added up. Below 38: "hardly stronger than strays" (red); below 42: "a little stronger" (yellow). Levels, collars and injuries are not counted. |
 | **A stray's total** | 35. **TESTED** on one campaign (day 63): 63 of 73 strays had 35, the other ten 36. |
-| **Best pairs** | Every two cats in the house that are no kittens, not of the same sex (a neutral cat fits all), with kinship at most 1/16 (§6), and neither with sexuality above 0.9. Order: the expected total of a kitten, Σ over the stats of §7's expected value at the Stimulation of the room they share, else of the room with the most. Each cat is used once. With the rooms' stats not known the pairs are compared at Stimulation 0 and the text names no Stimulation. |
+| **Best pairs** | Every two cats in the house that are no kittens, can have kittens together (§31) and have a kinship of at most 0.15 (§6). Order: the value of the litter (§31) at the Stimulation of the room they share, else of the room with the most. Each cat is used once. With the rooms' stats not known the pairs are compared at Stimulation 0 and the text names no Stimulation. |
 | **What it is used for** | The best pair is named when the team is weak. The cats of the two best pairs and the favourites stay home by default ("Leave my best breeders at home") and are never suggested for giving away (§22). |
 | **Status** | Inheritance: as §7. The limits 38 and 42, two pairs and the order: **ESTIMATED**. The strength is a fact about the cats, **not a chance of winning**: in the campaign it was made from, teams of 35 to 37 both came home and died. |
 | **Not weighed** | Abilities, mutations, disorders, age, fertility and whether the two like each other. A house boss that is about to come may need the same cats. |
@@ -420,3 +422,32 @@ An estimate from a simplified simulation, **not a guaranteed number**. The app a
 | **Not in it** | Positions, reach, movement, items, statuses, events, shops, the hard path and its extra battles, champions, weather, most elite traits, abilities gained on the way, how the player plays. The four are simulated with the collars suggested. |
 | **Status** | **ESTIMATED**. |
 | **Tests** | `ExpeditionForecastTests.cs`: winning, losing, health and levels between battles; stronger teams, weaker bosses and lower difficulty give the better chance; the same question gives the same answer; no forecast without levels; the wording never promises. With the game installed: common battles in every area, and no hit of 100 or more. |
+
+### 31. The value of a litter, and the plan for the day (Today)
+
+| | |
+|---|---|
+| **Who can pair** | Two cats of different sexes, neither with sexuality above 0.9; or any two cats when one of them is neutral, because the game then ignores sexuality (**DOCUMENTED**: wiki, Breeding, edited 13 Sep 2026). Until 0.16.0 the app wrongly left out a cat that likes only its own sex even with a neutral partner. |
+| **Litter value** | Good kitten − 10·trouble. *Good kitten*: μ + 1.54·σ of the sum of the seven stats (§7), at most the best possible sum; 1.54 σ is the mean of the best of ten normal draws. *Trouble*: new birth defect from inbreeding (§12) + 0.15 for each parent with a disorder (§10) + 0.5 for each birth defect of a parent (at most 1 for each) + the disorder chance from inbreeding above its base of 2 % (§10). |
+| **Close relatives** | Kinship above 0.15 is never suggested: siblings and parent with child (0.25) are out, half-siblings (0.125) are allowed but pay for the risk. |
+| **Rooms** | At most four cats in a room while there are places. For each cat: the mean over its possible partners in the room, as the game picks partners at random there, of max(0.3, litter value − (best value in the colony − 5)), or −15 for a close relative; +2 when its best partner (§28) is there, +0.3 when it need not move. Starting from where the cats live, the best move or swap is made until none helps (colonies over 80 cats at home keep their rooms). |
+| **Team** | The Adventure Team (§23a) with the player's classes and difficulty. Cats to give away go only when the team would be short without them. |
+| **Food** | Nights ≈ `house_food` / cats at home: one food for each cat and night, **ESTIMATED** from one campaign. |
+| **Headline** | The first that applies: a house boss within a day; food for at most one night; a kitten for Tink today; cats to give away; a team that is out; a full team without serious warnings; else stay home and breed. |
+| **Status** | Odds: as §7, §10 and §12. The cost of trouble, the weights, the limits and the order: **ESTIMATED**. |
+| **Tried on real saves** | One campaign: saves of days 94, 103 and 113, and the cats of days 110 to 113. It agreed on most cats with the advice worked out by hand on those days; a small check, not a proof. |
+| **Not weighed** | Charisma, libido, lovers and Comfort in the chance to mate; fertility; what a kitten inherits besides stats. |
+| **Tests** | `DayAdvisorTests.cs`: litter value by hand, who can pair, places, siblings apart, strays, food, kittens, and (game installed) one place for each living cat. |
+
+### 32. What the player breeds for (Today)
+
+| | |
+|---|---|
+| **Goals** | The value of a stat v in the litter value (§31) and in a cat's own value (§22). *Strong*: v. *Classes*: w·v, with w = 0.5 + 3.5·(class weight / sum of the class's weights, §21), so that the seven w add up to 7; with several classes a cat or pair counts by the one it suits best. *Perfect*: 9 for a 7, else 3 + v/2. Expected totals, best totals and risks shown are never changed by the goal. |
+| **Best pairs** | *Classes*: first the best pair for each wanted class, then the best of the rest; as many as there are classes, at least two and at most four, each cat once. Otherwise as §28. |
+| **Keeping the sevens** | *Perfect*: for each stat, the rarest first, one cat with the highest value there is stays, unless a cat already chosen has it; a resident before a stray, a younger before an old one. The only cat with such a value also stays home from expeditions. A stray that alone has a higher value than every resident is worth taking in. |
+| **Chance of the sevens** | Product over the stats where a parent has a 7 of the chance to inherit it (§7). It is the chance to get all sevens the pair can give, not seven sevens. |
+| **Limit** | A kitten takes each stat from one parent, never more than the better one. **TESTED**: in one campaign 0 of 1 092 stats of bred cats lay above both parents, and every stat of its 261 cats was from 3 to 7. So a 7 that no cat in the house has can only come with a stray: there 37 of 735 stats were 7 (5 %). That 7 is the top is what has been seen, not read from the game. |
+| **Team** | The wanted classes are added to the unlocked ones. Of the teams at most 1 point behind the best, the one with most wanted classes goes. |
+| **Status** | Values of the stats, the pairs kept and the 1 point: **ESTIMATED**. |
+| **Tests** | `DayAdvisorTests.cs`: a wanted class keeps its best cat, a class changes the best pair, sevens counted and kept, a stray with a missing seven, and (game installed) a full plan for every goal. |

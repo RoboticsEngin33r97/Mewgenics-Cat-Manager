@@ -80,7 +80,7 @@ internal sealed class BossPage : ContentPage
 
             var (chosen, weigh) = (_chosen, Weigh);
             var favourites = colony.Cats.Keys.Where(id => cats.Notes(id).Favorite).ToHashSet();
-            var sheet = await Task.Run(() => BossSheet.Of(colony, planner.Kinship, favourites.Contains, chosen, weigh));
+            var sheet = await Task.Run(() => BossSheet.Of(colony, planner.Kinship, favourites.Contains, chosen, weigh, TodayChoice.Goal(colony.Catalog), TodayChoice.CatsToKeep));
             if (turn == _turn)
             {
                 Fill(sheet, cats);

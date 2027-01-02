@@ -13,7 +13,8 @@
         <KeyBinding Gesture="Ctrl+O" Command="{Binding OpenFileCommand}" />
         <KeyBinding Gesture="F5" Command="{Binding ReloadCommand}" />
         <KeyBinding Gesture="Ctrl+F" Command="{Binding FocusSearchCommand}" />
-        <KeyBinding Gesture="Ctrl+1" Command="{Binding NavigateCommand}" CommandParameter="dashboard" />
+        <KeyBinding Gesture="Ctrl+1" Command="{Binding NavigateCommand}" CommandParameter="today" />
+        <KeyBinding Gesture="Ctrl+D" Command="{Binding NavigateCommand}" CommandParameter="dashboard" />
         <KeyBinding Gesture="Ctrl+2" Command="{Binding NavigateCommand}" CommandParameter="registry" />
         <KeyBinding Gesture="Ctrl+3" Command="{Binding NavigateCommand}" CommandParameter="details" />
         <KeyBinding Gesture="Ctrl+4" Command="{Binding NavigateCommand}" CommandParameter="tree" />

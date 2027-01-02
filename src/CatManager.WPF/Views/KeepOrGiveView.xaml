@@ -25,7 +25,7 @@
     <DockPanel Margin="16,8,16,16">
         <TextBlock DockPanel.Dock="Top" Text="Keep or Give Away" Style="{StaticResource PageTitle}" />
         <TextBlock DockPanel.Dock="Top" Margin="0,6,0,10" Style="{StaticResource Muted}" MaxWidth="1100" HorizontalAlignment="Left" TextWrapping="Wrap"
-                   Text="Which living cats are worth keeping for breeding, which you could give away through the pipe, and who would take them. The suggestion is this app's own weighting of stats, rare mutations, possible partners, health and age (ESTIMATED), compared with the rest of your colony. Who takes which cats is from the game." />
+                   Text="Which living cats are worth keeping for breeding, which you could give away through the pipe, and who would take them. The value is this app's own estimate: what the cat's two best litters are worth, its own stats, rare mutations and age (ESTIMATED). The weakest cats above the number you keep are given away. Who takes which cats is from the game." />
 
         <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Recipients}" Margin="0,0,0,8" AutomationProperties.Name="Characters that take cats">
             <ItemsControl.ItemsPanel>
@@ -62,7 +62,7 @@
         </StackPanel>
 
         <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0" MaxWidth="1100" HorizontalAlignment="Left"
-                   Text="Breeding value (ESTIMATED): base stats 40 %, a mutation or passive few other cats have 20 % (a passive counts less: kittens rarely inherit one), partners it is not closely related to 15 %, health 15 % (birth defects, disorders, its own inbreeding), time left 10 % (young, middle-aged, old). The better half of your colony is suggested to keep, the next quarter to consider, the last quarter to give away. Favourites are always kept. The best character is one that takes the cat now and is closest to its next reward. Parasites, Beanies' limit of five side-quest items and whether a cat is a kitten in the game's eyes are not read from the save." />
+                   Text="Breeding value (ESTIMATED), in stat points: two thirds is what the cat's two best litters are worth, minus the risk of birth defects and disorders, and one third its own seven stats added up. A mutation nobody else has adds 1, old age costs 3. Your goal on the Today page decides how the stats count. Favourites, your best breeding pairs and the best cat for each class you chose are always kept. The best character is one that takes the cat now and is closest to its next reward. Parasites, Beanies' limit of five side-quest items and whether a cat is a kitten in the game's eyes are not read from the save." />
 
         <Grid>
             <Grid.ColumnDefinitions>
@@ -102,7 +102,7 @@
                     </DataGridTemplateColumn>
                     <DataGridTextColumn Binding="{Binding Score}" Width="Auto" ElementStyle="{StaticResource CenterCell}">
                         <DataGridTextColumn.Header>
-                            <TextBlock Text="Value" ToolTip="Breeding value from 0 to 1: this app's own weighting (ESTIMATED), see the note below." />
+                            <TextBlock Text="Value" ToolTip="Breeding value in stat points, comparable with a cat's seven stats added up: this app's own estimate (ESTIMATED)." />
                         </DataGridTextColumn.Header>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="Where" Binding="{Binding Where}" Width="Auto" ElementStyle="{StaticResource CenterCell}" />

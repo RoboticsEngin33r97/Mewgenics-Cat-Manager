@@ -25,7 +25,9 @@ internal sealed class SettingsPage : ContentPage
             {
                 Padding = 16,
                 Spacing = 14,
-                Children = { Look.Label("Computer", 18, bold: true), _computer, _pair, _status, Look.Label("Game files", 18, bold: true), keep, Look.Label($"Version {AppInfo.VersionString}", 13, Look.Muted) },
+                Children = { Look.Label("Computer", 18, bold: true), _computer, _pair, _status, Look.Label("Game files", 18, bold: true), keep,
+                    Look.Label("Pages", 18, bold: true), MemberCard.Switch("Show advanced pages: breeding, best pairs, statistics, Team Builder and House Boss", TodayChoice.ShowAdvanced, on => TodayChoice.ShowAdvanced = on),
+                     Look.Label($"Version {AppInfo.VersionString}", 13, Look.Muted) },
             },
         };
     }

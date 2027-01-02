@@ -23,7 +23,7 @@ public sealed partial class MainViewModel : ObservableObject
         Portraits.PortraitService portraits, DashboardViewModel dashboard, CatDetailsViewModel details, FamilyTreeViewModel tree,
         GeneticAnalysisViewModel genetics, BreedingPlannerViewModel breeding, PairRankingViewModel ranking,
         ClassAdvisorViewModel classAdvisor, ColonyStatisticsViewModel statistics, SettingsViewModel settingsPage, RadioViewModel radio,
-        PhotoStudioViewModel photos, LifecycleViewModel lifecycle, KeepOrGiveViewModel keepOrGive, TeamBuilderViewModel team)
+        PhotoStudioViewModel photos, LifecycleViewModel lifecycle, KeepOrGiveViewModel keepOrGive, TeamBuilderViewModel team, TodayViewModel today)
     {
         _colony = colony;
         _settings = settings;
@@ -36,7 +36,7 @@ public sealed partial class MainViewModel : ObservableObject
         details.LifeRequested += (_, id) =>
         {
             lifecycle.ShowCat(id);
-            SelectedNav = NavItems!.First(n => n.Key == "life");
+            Go("life");
         };
         Details = details;
         Radio = radio;
@@ -53,14 +53,16 @@ public sealed partial class MainViewModel : ObservableObject
         classAdvisor.DetailsRequested += (_, id) => OpenDetails(id);
         keepOrGive.DetailsRequested += (_, id) => OpenDetails(id);
         team.DetailsRequested += (_, id) => OpenDetails(id);
+        today.DetailsRequested += (_, id) => OpenDetails(id);
         details.PhotoRequested += (_, id) =>
         {
             photos.ShowPortrait(id);
-            SelectedNav = NavItems!.First(n => n.Key == "photo");
+            Go("photo");
         };
 
         _pages = new Dictionary<string, object>
         {
+            ["today"] = today,
             ["dashboard"] = dashboard,
             ["registry"] = Registry,
             ["details"] = details,
@@ -77,10 +79,11 @@ public sealed partial class MainViewModel : ObservableObject
             ["settings"] = settingsPage,
         };
 
-        NavItems =
+        _allItems =
         [
-            new("dashboard", "Dashboard", "\uE80F", "Ctrl+1"),
-            new("registry", "Cat Registry", "\uE8FD", "Ctrl+2"),
+            new("today", "Today", "\uE80F", "Ctrl+1"),
+            new("dashboard", "Dashboard", "\uE946", "Ctrl+D"),
+            new("registry", "My Cats", "\uE8FD", "Ctrl+2"),
             new("details", "Cat Details", "\uE77B", "Ctrl+3"),
             new("tree", "Family Tree", "\uE8D4", "Ctrl+4"),
             new("breeding", "Breeding Planner", "\uE8C9", "Ctrl+5"),
@@ -94,7 +97,17 @@ public sealed partial class MainViewModel : ObservableObject
             new("life", "Life Cycle", "\uE823", "Ctrl+L"),
             new("settings", "Settings", "\uE713", "Ctrl+0"),
         ];
-        SelectedNav = NavItems[0];
+        NavItems = VisibleItems();
+        Go("today");
+        _settings.Changed += (_, _) =>
+        {
+            if (VisibleItems() is var items && !items.SequenceEqual(NavItems))
+            {
+                var key = _currentKey;
+                NavItems = items;
+                Go(key);
+            }
+        };
 
         _colony.PropertyChanged += (_, e) =>
         {
@@ -115,7 +128,23 @@ public sealed partial class MainViewModel : ObservableObject
         UpdateTitle();
     }
 
-    public IReadOnlyList<NavItem> NavItems { get; }
+    private static readonly HashSet<string> SimplePages = ["today", "registry", "tree", "photo", "settings"];
+    private readonly IReadOnlyList<NavItem> _allItems;
+    private string _currentKey = "today";
+
+    /// <summary>The pages in the side bar: five, or all with advanced information on. The others still open from links and shortcuts.</summary>
+    [ObservableProperty] public partial IReadOnlyList<NavItem> NavItems { get; private set; } = [];
+
+    private List<NavItem> VisibleItems() => [.. _allItems.Where(n => _settings.Current.ShowAdvanced || SimplePages.Contains(n.Key))];
+
+    /// <summary>Opens a page, in the side bar or not.</summary>
+    private void Go(string key)
+    {
+        SelectedNav = NavItems.FirstOrDefault(n => n.Key == key);
+        _currentKey = key;
+        CurrentPage = _pages[key];
+    }
+
     public RegistryViewModel Registry { get; }
     public CatDetailsViewModel Details { get; }
     public FamilyTreeViewModel Tree { get; }
@@ -130,14 +159,21 @@ public sealed partial class MainViewModel : ObservableObject
     public string? LoadError => _colony.LoadError;
     public string? MetadataError => _colony.MetadataError;
 
-    [ObservableProperty] public partial NavItem SelectedNav { get; set; }
+    [ObservableProperty] public partial NavItem? SelectedNav { get; set; }
     [ObservableProperty] public partial object? CurrentPage { get; private set; }
     [ObservableProperty] public partial string WindowTitle { get; private set; } = "Mewgenics Cat Manager";
     [ObservableProperty] public partial string SaveText { get; private set; } = "";
     [ObservableProperty] public partial bool SaveChangedOnDisk { get; private set; }
     [ObservableProperty] public partial bool HasSave { get; private set; }
 
-    partial void OnSelectedNavChanged(NavItem value) => CurrentPage = _pages[value.Key];
+    partial void OnSelectedNavChanged(NavItem? value)
+    {
+        if (value is not null)
+        {
+            _currentKey = value.Key;
+            CurrentPage = _pages[value.Key];
+        }
+    }
 
     /// <summary>True: cats are drawn in their class colours; false: in their own (standard) colours.</summary>
     [ObservableProperty] public partial bool ClassColours { get; set; }
@@ -206,7 +242,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         else
         {
-            SelectedNav = NavItems[0];
+            Go("today");
         }
     }
 
@@ -244,16 +280,16 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void Navigate(string? key)
     {
-        if (NavItems.FirstOrDefault(n => n.Key == key) is { } item)
+        if (key is not null && _pages.ContainsKey(key))
         {
-            SelectedNav = item;
+            Go(key);
         }
     }
 
     [RelayCommand]
     private void FocusSearch()
     {
-        SelectedNav = NavItems[1];
+        Go("registry");
         Registry.RequestSearchFocus();
     }
 
@@ -265,9 +301,9 @@ public sealed partial class MainViewModel : ObservableObject
         {
             _watcher.Watch(path);
             Details.Show(keepCat);
-            if (SelectedNav.Key == "settings")
+            if (_currentKey == "settings")
             {
-                SelectedNav = NavItems[0];
+                Go("today");
             }
         }
     }
@@ -275,19 +311,19 @@ public sealed partial class MainViewModel : ObservableObject
     private void OpenTree(CatId id)
     {
         Tree.ShowCat(id);
-        SelectedNav = NavItems[3];
+        Go("tree");
     }
 
     private void OpenBreeding(CatId a, CatId b)
     {
         Breeding.SetParents(a, b);
-        SelectedNav = NavItems[4];
+        Go("breeding");
     }
 
     private void OpenDetails(CatId id)
     {
         Details.Show(id);
-        SelectedNav = NavItems[2];
+        Go("details");
     }
 
     private void UpdateTitle()

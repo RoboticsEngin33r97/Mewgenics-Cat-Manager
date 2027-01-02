@@ -61,6 +61,7 @@ public partial class App
         services.AddSingleton<PhoneSyncService>();
         services.AddSingleton<DialogService>();
         services.AddSingleton<SaveWatcher>();
+        services.AddSingleton<TodayViewModel>();
         services.AddSingleton<DashboardViewModel>();
         services.AddSingleton<CatDetailsViewModel>();
         services.AddSingleton<FamilyTreeViewModel>();

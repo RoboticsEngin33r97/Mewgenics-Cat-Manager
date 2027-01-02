@@ -188,7 +188,7 @@ u32 count
 count × { i64 cat, String room, f64 unknown_0, f64 unknown_1, f64 unknown_2 }
 ```
 
-Rooms seen: `Floor1_Large`, `Attic` (MewTree also lists `Floor1_Small`, `Floor2_Small`, `Floor2_Large`, `Basement`, and `""` = at the door).
+Rooms seen: `Floor1_Large`, `Floor1_Small`, `Attic` (MewTree also lists `Floor2_Small`, `Floor2_Large`, `Basement`, and `""` = at the door). The two rooms on floor 1 are equally big: `Floor1_Large` is the left one and `Floor1_Small` the right one, and the app names them so. That floor 2 is the same way round is an assumption.
 The three doubles look like position data — UNKNOWN.
 
 ## 6. `files/adventure_state` — TESTED (partly interpreted)

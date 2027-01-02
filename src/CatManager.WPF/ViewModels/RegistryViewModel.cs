@@ -102,7 +102,40 @@ public sealed partial class RegistryViewModel : ObservableObject
                 Refresh();
             }
         };
+        ShowAdvanced = settings.Current.ShowAdvanced;
+        settings.Changed += (_, _) => ShowAdvanced = settings.Current.ShowAdvanced;
+        if (!ShowAdvanced)
+        {
+            ShowLivingOnly();
+        }
+
         Rebuild();
+    }
+
+    /// <summary>Columns shown without advanced information.</summary>
+    public static IReadOnlySet<string> SimpleColumns { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "IsFavorite", "Name", "ClassName", "Sex", "Age", "Strength", "Dexterity", "Constitution", "Intelligence", "Speed", "Charisma", "Luck", "TotalBase",
+    };
+
+    /// <summary>All filters and columns; off: a short list of both, and the living cats to start with.</summary>
+    [ObservableProperty] public partial bool ShowAdvanced { get; private set; }
+
+    partial void OnShowAdvancedChanged(bool value)
+    {
+        ClearFilters(); // a filter must not go on working out of sight
+        if (!value)
+        {
+            ShowLivingOnly();
+        }
+    }
+
+    private void ShowLivingOnly()
+    {
+        foreach (var o in StatusOptions)
+        {
+            o.IsChecked = o.Value is CatStatus.InHouse or CatStatus.OnAdventure;
+        }
     }
 
     /// <summary>Column key (SortMemberPath) and header, in display order.</summary>

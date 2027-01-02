@@ -1,4 +1,5 @@
 using System.Globalization;
+using CatManager.Core.Colony;
 using CatManager.Core.GameData;
 using CatManager.Core.Models;
 using CatManager.Core.Save;
@@ -84,25 +85,12 @@ public static class RoomCalculator
             var flags = pieces.Where(p => p.Placement.TrailingValues is not [_, 1, 1])
                 .Select(p => $"{p.Name} ({string.Join(",", p.Placement.TrailingValues)})").ToList();
             var suppressed = pieces.Any(p => p.Info?.OtherEffects.ContainsKey("BreedSuppression") == true);
-            rooms.Add(new RoomStats(id, DisplayName(id), pieces, cats, totals, -Math.Max(0, cats.Count - CrowdingFreeCats),
+            rooms.Add(new RoomStats(id, Formatting.Room(id), pieces, cats, totals, -Math.Max(0, cats.Count - CrowdingFreeCats),
                 unknown, flags, suppressed));
         }
 
         var appeal = rooms.Sum(r => r.FurnitureTotals[RoomStat.Appeal]);
         return new HouseRooms(rooms, appeal, stored, catalog.IsAvailable);
-    }
-
-    /// <summary>"Floor1_Large" → "Floor 1, large room"; "Attic" → "Attic".</summary>
-    public static string DisplayName(string room)
-    {
-        ArgumentNullException.ThrowIfNull(room);
-        if (room.StartsWith("Floor", StringComparison.Ordinal) && room.Length > 5 && char.IsDigit(room[5]))
-        {
-            var size = room.EndsWith("_Large", StringComparison.Ordinal) ? "large room" : room.EndsWith("_Small", StringComparison.Ordinal) ? "small room" : room[6..];
-            return string.Create(CultureInfo.InvariantCulture, $"Floor {room[5]}, {size}");
-        }
-
-        return room.Replace('_', ' ');
     }
 
     private static int RoomOrder(string room) => room switch

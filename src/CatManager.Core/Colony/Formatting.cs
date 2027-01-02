@@ -58,15 +58,16 @@ public static class Formatting
         _ => r.Value.ToString(),
     };
 
+    /// <summary>A room's name as the player sees the house: the save's "Large" is the left room and "Small" the right one, though they are equally big.</summary>
     public static string Room(string? room) => room switch
     {
         null => "",
         "" => "At the door",
-        "Floor1_Small" => "1st floor, small",
-        "Floor1_Large" => "1st floor, large",
-        "Floor2_Small" => "2nd floor, small",
-        "Floor2_Large" => "2nd floor, large",
-        _ => room,
+        "Floor1_Small" => "Right room",
+        "Floor1_Large" => "Left room",
+        "Floor2_Small" => "Right room, 2nd floor",
+        "Floor2_Large" => "Left room, 2nd floor",
+        _ => room.Replace('_', ' '),
     };
 
     public static string StatShort(StatKind k) => k switch

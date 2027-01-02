@@ -1,5 +1,6 @@
 using CatManager.Breeding.Inheritance;
 using CatManager.Breeding.Rooms;
+using CatManager.Core.Colony;
 using CatManager.Core.GameData;
 using CatManager.Core.Models;
 using CatManager.Core.Save;
@@ -57,7 +58,9 @@ public sealed class RoomAndPoolTests
         var f1 = house.Find("Floor1_Large")!;
         Assert.Equal(4, f1.Stimulation);
         Assert.Equal(-1, f1.Comfort);
-        Assert.Equal("Floor 1, large room", f1.DisplayName);
+        Assert.Equal("Left room", f1.DisplayName);
+        Assert.Equal("Right room", Formatting.Room("Floor1_Small"));
+        Assert.Equal("Left room, 2nd floor", Formatting.Room("Floor2_Large"));
         Assert.True(f1.IsComplete);
         Assert.Equal(1, house.Find("Attic")!.Comfort);
         Assert.Equal(2, house.HouseAppeal); // the bed in storage does not count
